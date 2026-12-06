@@ -12,6 +12,13 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+### Added
+
+- **Keep tables rendered** (Settings → Editor) leaves a table as a table when
+  you click into it or select text inside it, instead of swapping the block to
+  its Markdown source. Typing in the table still reveals the source so in-place
+  edits stay visible, and Source and Edit Table… behave exactly as before.
+
 ## [1.0.30] - 2026-12-02
 
 ### Fixed

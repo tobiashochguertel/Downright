@@ -164,6 +164,11 @@ font size, with a Full width option. The default is 70, and narrow windows fit
 the column to the available space. Reader profiles, HTML export, and Quick Look
 use the saved measure.
 
+In **Settings → Editor**, **Keep tables rendered** leaves a table as a table
+when you click into it or select text inside it; typing in the table still
+shows the Markdown so in-place edits stay visible. **Source** and **Edit
+Table…** are unaffected, so a locked-looking table is still fully editable.
+
 In **Settings → General**, When the last document closes offers **Show start
 window**, **Quit Downright**, and **Do nothing**. The default remains Show start
 window; closing a document with unsaved changes still offers the normal save
