@@ -27,7 +27,12 @@ if ! TEST_SUPPORT_DIRECTORY="$(mktemp -d "${TMPDIR:-/tmp}/downright-test-support
     exit 1
 fi
 export DOWNRIGHT_SUPPORT_DIRECTORY="$TEST_SUPPORT_DIRECTORY"
-trap 'find "$TEST_SUPPORT_DIRECTORY" -depth -delete' EXIT
+# The test job's process group id, written by its first process. Files rather
+# than variables keep the pipeline paths identical: both branches need the
+# group after `swift test` has already exited.
+TEST_PGID_FILE="${TMPDIR:-/tmp}/downright-test-pgid.$$"
+TEST_HOST_STATUS_FILE="${TMPDIR:-/tmp}/downright-test-status.$$"
+trap 'find "$TEST_SUPPORT_DIRECTORY" -depth -delete; rm -f "$TEST_PGID_FILE" "$TEST_HOST_STATUS_FILE"' EXIT
 # UI driver failure snapshots land with the run's evidence, which CI uploads.
 if [ -n "${CHECK_EVIDENCE_DIRECTORY:-}" ] && [ -z "${DOWNRIGHT_UI_TEST_ARTIFACTS:-}" ]; then
     export DOWNRIGHT_UI_TEST_ARTIFACTS="$CHECK_EVIDENCE_DIRECTORY/ui-failures"
@@ -71,25 +76,76 @@ if ! CLI_BIN_DIRECTORY="$(swift build --scratch-path "$SCRATCH" --show-bin-path)
 fi
 export DOWNRIGHT_TEST_CLI_EXECUTABLE="$CLI_BIN_DIRECTORY/down"
 
+# The test job runs under job control, which gives the whole pipeline its own
+# process group. The first process records that group id, so completion can
+# wait for the group — not merely the leader — to empty.
 run_swift_tests() {
     swift test ${VERBOSE_FLAG:+"$VERBOSE_FLAG"} --no-parallel --scratch-path "$TEST_SCRATCH" \
         ${TEST_FLAGS[@]+"${TEST_FLAGS[@]}"} ${TEST_SELECTION[@]+"${TEST_SELECTION[@]}"}
 }
+
+# Give a just-finishing worker a short grace period, then terminate the group
+# and fail the gate: a test process outliving the command is a completion bug,
+# not something to leave running behind the prompt.
+TEST_HOST_LEFT_PROCESSES=0
+wait_for_test_host() {
+    local group deadline
+    [ -s "$TEST_PGID_FILE" ] || return 0
+    group="$(cat "$TEST_PGID_FILE")"
+    deadline=$((SECONDS + 3))
+    while kill -0 -"$group" 2>/dev/null; do
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            echo "test: terminating processes left behind by the test host (group $group)" >&2
+            kill -TERM -"$group" 2>/dev/null || true
+            sleep 0.2
+            kill -KILL -"$group" 2>/dev/null || true
+            TEST_HOST_LEFT_PROCESSES=1
+            return 1
+        fi
+        sleep 0.05
+    done
+    return 0
+}
+
 if [ "${CI:-}" = "true" ]; then
     # Preserve progress and collect stack evidence from this gate's own descendants.
     python3 -u "$ROOT/Scripts/sample-test-processes.py" \
         --parent-pid "$$" --output-prefix "$LOG_PREFIX" &
     TEST_DIAGNOSTICS_PID=$!
-    NSUnbufferedIO=YES run_swift_tests 2>&1 | tee "$TEST_LOG"
-    TEST_STATUS=$?
+    set -m
+    {
+        NSUnbufferedIO=YES run_swift_tests 2>&1
+        printf '%s' "$?" > "$TEST_HOST_STATUS_FILE"
+    } | tee "$TEST_LOG" &
+    TEST_JOB_PID=$!
+    printf '%s' "$(ps -o pgid= -p "$TEST_JOB_PID" | tr -d ' ')" > "$TEST_PGID_FILE"
+    set +m
+    wait "$TEST_JOB_PID" 2>/dev/null || true
     kill "$TEST_DIAGNOSTICS_PID" 2>/dev/null || true
     wait "$TEST_DIAGNOSTICS_PID" 2>/dev/null || true
 else
-    run_swift_tests > "$TEST_LOG" 2>&1
-    TEST_STATUS=$?
+    # Stream a pytest-style progress line per suite instead of going silent
+    # until the end: the app suites create real windows, and a run with no
+    # output is indistinguishable from tests still executing after the command.
+    set -m
+    {
+        run_swift_tests 2>&1
+        printf '%s' "$?" > "$TEST_HOST_STATUS_FILE"
+    } | tee "$TEST_LOG" | grep --line-buffered -aE \
+        "Suite .* (started|passed|failed)|Test run with [0-9]+ tests?|failed after|Expectation failed|error:" &
+    TEST_JOB_PID=$!
+    printf '%s' "$(ps -o pgid= -p "$TEST_JOB_PID" | tr -d ' ')" > "$TEST_PGID_FILE"
+    set +m
+    wait "$TEST_JOB_PID" 2>/dev/null || true
 fi
+TEST_STATUS="$(cat "$TEST_HOST_STATUS_FILE" 2>/dev/null || echo 1)"
+wait_for_test_host || TEST_STATUS=1
 
 grep -aE "Test run|✘|Suite .* (passed|failed)|error:|failed after" "$TEST_LOG" | tail -40
+if [ "$TEST_HOST_LEFT_PROCESSES" -ne 0 ]; then
+    echo "    TESTS LEFT PROCESSES RUNNING — the test host outlived its command"
+    exit 1
+fi
 if [ "$TEST_STATUS" -ne 0 ]; then
     echo "    Failure details"
     grep -aE -A 3 "✘|Expectation failed|Issue recorded|error:|failed after" "$TEST_LOG" | head -120

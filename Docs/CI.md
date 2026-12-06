@@ -65,7 +65,12 @@ and waits for hosted CI. Use `--fast` for local lint only.
 - `Scripts/test.sh [--filter REGEX]`: serial Swift tests with CLT framework
   flags when needed and a fresh Application Support sandbox each run. A filter
   that matches zero executed tests fails. Use the same `SCRATCH` as the source
-  gate to reuse build products.
+  gate to reuse build products. The run streams one progress line per suite, so
+  a window-creating suite is visibly running rather than silent. The test host
+  runs in its own process group; before the command reports completion it waits
+  for that group to empty, then terminates anything left with a failure. The
+  command exiting therefore means no test process — and no test window — is
+  still running.
 - `Scripts/check.sh`: complete source gate and informational debug benchmark.
   `--source-only` and `--bench-only` run the independent CI gates. The latter
   always enforces the release performance budgets.
