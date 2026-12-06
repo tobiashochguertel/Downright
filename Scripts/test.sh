@@ -99,16 +99,20 @@ fi
 
 # Read completed Swift Testing summaries, subtracting skipped tests. XCTest
 # can also emit a successful zero count on a Swift Testing-only toolchain.
+# Match the message, not its leading glyph: Swift Testing 6.4 emits private-use
+# symbols (U+1007C8 started, U+10105B passed/failed) where older toolchains
+# printed `◇`, `✔` and `✘`, and a glyph-anchored regex counts zero runs on the
+# newer toolchain.
 COUNT="$(LC_ALL=en_US.UTF-8 awk '
-    /^[✔✘] Test run with [0-9]+ tests?/ { count += $5 }
-    /^➜ Test .* skipped/ { skipped++ }
+    / Test run with [0-9]+ tests?/ { count += $5 }
+    / Test .* skipped/ { skipped++ }
     END { print count - skipped }
 ' "$TEST_LOG")"
 # A test runner can stop after AppKit event posting without a summary yet exit
 # 0 (https://github.com/swiftlang/swift/issues/91716). Every started Swift
 # Testing run must reach its completion line, or its tests did not all run.
-STARTED="$(grep -ac '^◇ Test run started' "$TEST_LOG")"
-FINISHED="$(grep -acE '^[✔✘] Test run with [0-9]+ tests?' "$TEST_LOG")"
+STARTED="$(grep -ac 'Test run started' "$TEST_LOG")"
+FINISHED="$(grep -acE 'Test run with [0-9]+ tests?' "$TEST_LOG")"
 if [ "$STARTED" -ne "$FINISHED" ]; then
     echo "    INCOMPLETE — $STARTED Swift Testing runs started but $FINISHED finished ($TEST_LOG)"
     exit 1
