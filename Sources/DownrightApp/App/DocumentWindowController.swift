@@ -165,7 +165,7 @@ final class DocumentWindowController: NSWindowController {
     private var isClearingDisabledPathState = false
     let findSession = FindSession()
     let jumpHistory = JumpHistory()
-    var activeStyleSheet = DocumentWindowController.makeStyleSheet(
+    var activeStyleSheet = DocumentWindowController.baseStyleSheet(
         theme: ThemeStore.shared.current,
         appearance: NSApp.effectiveAppearance
     )
@@ -306,7 +306,7 @@ final class DocumentWindowController: NSWindowController {
 
     // MARK: - Construction
 
-    private static func makeStyleSheet(theme: Theme, appearance: NSAppearance) -> StyleSheet {
+    static func baseStyleSheet(theme: Theme, appearance: NSAppearance) -> StyleSheet {
         var configuredTheme = theme
         configuredTheme.typography = Preferences.shared.effectiveTypography
         return StyleSheet(theme: configuredTheme, appearance: appearance)
@@ -944,7 +944,7 @@ final class DocumentWindowController: NSWindowController {
         themeObservation = ThemeStore.shared.observe { [weak self] theme in
             guard let self, let window = self.window else { return }
             window.applyThemeAppearance(for: theme)
-            self.activeStyleSheet = Self.makeStyleSheet(theme: theme, appearance: window.effectiveAppearance)
+            self.activeStyleSheet = self.makeStyleSheet(theme: theme, appearance: window.effectiveAppearance)
             self.applyStyleSheet()
         }
         NotificationCenter.default.addObserver(
@@ -959,7 +959,7 @@ final class DocumentWindowController: NSWindowController {
 
     @objc private func accessibilityDisplayOptionsDidChange() {
         guard let window else { return }
-        activeStyleSheet = Self.makeStyleSheet(
+        activeStyleSheet = makeStyleSheet(
             theme: ThemeStore.shared.current,
             appearance: window.effectiveAppearance
         )
@@ -971,7 +971,7 @@ final class DocumentWindowController: NSWindowController {
         let pathResolutionChanged = shouldResolvePathTokens != resolvesPathTokens
         resolvesPathTokens = shouldResolvePathTokens
         window?.applyThemeAppearance(for: ThemeStore.shared.current)
-        activeStyleSheet = Self.makeStyleSheet(
+        activeStyleSheet = makeStyleSheet(
             theme: ThemeStore.shared.current,
             appearance: window?.effectiveAppearance ?? NSApp.effectiveAppearance
         )

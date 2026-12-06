@@ -73,6 +73,18 @@ final class ReaderProfilePickerView: NSView, PanelSurface {
         delegate?.readerProfilePicker(self, didPreview: profile)
     }
 
+    /// Establish the selection and the Revert baseline without applying it.
+    /// Opening the panel is a look, not a change; the profile it shows is
+    /// whatever the window is already presenting (or, before a profile has
+    /// ever been chosen, the default the panel starts on).
+    func primeSelection(id: String) {
+        guard let profile = profiles.first(where: { $0.id == id }) else { return }
+        selectedProfile = profile
+        if initialProfile == nil { initialProfile = profile }
+        reloadProfileList()
+        updateRevertState()
+    }
+
     func updatePreview() {
         delegate?.readerProfilePicker(self, didPreview: selectedProfile)
     }
