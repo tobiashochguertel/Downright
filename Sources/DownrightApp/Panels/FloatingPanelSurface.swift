@@ -187,7 +187,10 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
         // the document's paper colour and disappearing into the page.
         fallback.usesSurfaceFill = true
         fallback.opaqueSurfaceColor = Self.opaqueFallbackColor(styleSheet)
-        fallback.veilAlpha = 0
+        // The pre-glass path needs the same readable body. Its veil is drawn
+        // in the theme background, so the surface colour would not survive a
+        // theme that tints them differently; the alpha is what matters here.
+        fallback.veilAlpha = Self.panelWashAlpha(styleSheet)
         fallback.autoresizingMask = [.width, .height]
         fallback.frame = bounds
         // Native glass must be the first material the compositor ever sees.
@@ -628,12 +631,24 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
         1
     }
 
-    private static func clearGlassDimmingColor(_: StyleSheet) -> NSColor {
+    /// The wash under the panel body. Clear glass alone leaves the document
+    /// at text contrast behind the card, so labels and help text compete with
+    /// the prose underneath. This keeps the material's texture but restores a
+    /// text surface; Increase Contrast makes it effectively opaque.
+    static func panelWashAlpha(_ styleSheet: StyleSheet) -> CGFloat {
+        styleSheet.increaseContrast ? 0.97 : 0.86
+    }
+
+    static func panelWashColor(_ styleSheet: StyleSheet) -> NSColor {
+        styleSheet.surface.withAlphaComponent(panelWashAlpha(styleSheet))
+    }
+
+    private static func clearGlassDimmingColor(_ styleSheet: StyleSheet) -> NSColor {
         // The child window already gives the native effect its optical
-        // boundary. Do not paint a veil above that effect: even a small fill
-        // suppresses the document's visible lensing and makes the panel read
-        // as a dark acrylic card.
-        .clear
+        // boundary. The wash is readability, not decoration: it sits between
+        // the glass and the content, so the lensing still shows at the edges
+        // while body text keeps a stable background.
+        panelWashColor(styleSheet)
     }
 
     private static func isDarkBackground(_ color: NSColor) -> Bool {
