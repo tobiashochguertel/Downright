@@ -111,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         hasFinishedLaunching = false
+        installTerminationSignalHandler()
         reportUnavailableStorage(AppPaths.prepareAll())
         // Counted before anything can read it, so first-run affordances all
         // agree about which launch this is.
@@ -618,6 +619,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var fullScreen: Bool?
     }
 
+    private func installTerminationSignalHandler() {
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { [weak self] in
+            guard let self else { exit(0) }
+            self.saveSession()
+            for controller in self.windowControllers { controller.documentWillClose() }
+            exit(0)
+        }
+        source.resume()
+        terminationSignalSource = source
+    }
+
     private func saveSession() {
         var groupIDs: [ObjectIdentifier: Int] = [:]
         var nextGroupID = 0
@@ -660,6 +674,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing several windows in a row rewrites the whole session file each
     /// time; coalesce to one write once the burst settles.
     private var sessionSaveWorkItem: DispatchWorkItem?
+    /// Retained for the lifetime of the app. A signal termination (killall,
+    /// an update helper, a supervisor) bypasses applicationWillTerminate, so
+    /// the session would not be written; save it before exiting.
+    private var terminationSignalSource: DispatchSourceSignal?
 
     private func scheduleSessionSave() {
         sessionSaveWorkItem?.cancel()
