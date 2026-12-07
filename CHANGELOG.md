@@ -12,6 +12,17 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-07
+
+### Fixed
+
+- The inspector refits when you switch tabs, so Document no longer opens at
+  the Tasks strip height and Profiles no longer inherits a previous section's
+  frame.
+- The floating panel uses a larger share of the window (78%) and the Document
+  outline declares a usable minimum. A form taller than a short window still
+  scrolls.
+
 ## [1.1.5] - 2026-12-07
 
 ### Fixed
