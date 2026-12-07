@@ -229,7 +229,11 @@
 "Copy Code" = "拷贝代码";
 "Copy Diagnostics" = "拷贝诊断信息";
 "Copy Link to Section" = "拷贝章节链接";
+"Copy File Name" = "拷贝文件名";
+"Copy File Path" = "拷贝文件路径";
 "Copy Path" = "拷贝路径";
+"Copied file name" = "已拷贝文件名";
+"Copied file path" = "已拷贝文件路径";
 "Copy Section" = "拷贝章节";
 "Copy Section as Rich Text" = "将章节拷贝为富文本";
 "Copy Status Report" = "拷贝状态报告";

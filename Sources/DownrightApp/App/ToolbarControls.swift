@@ -221,6 +221,9 @@ final class ToolbarDocumentIdentityView: NSView {
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
 
+        let titleClick = NSClickGestureRecognizer(target: self, action: #selector(identityClicked(_:)))
+        textColumn.addGestureRecognizer(titleClick)
+
         NSLayoutConstraint.activate([
             proxyButton.leadingAnchor.constraint(equalTo: leadingAnchor),
             proxyButton.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -324,11 +327,29 @@ final class ToolbarDocumentIdentityView: NSView {
     }
 
     @objc private func showPathMenu(_ sender: Any?) {
-        guard let window = hostWindow, let url = window.representedURL else {
+        guard let menu = makePathMenu() else {
             NSSound.beep()
             return
         }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY), in: self)
+    }
+
+    /// A left click on the title text is a document action, not a drag. The
+    /// proxy icon keeps its own button; the text column gets its own click
+    /// target so the whole name is reachable.
+    @objc private func identityClicked(_ recognizer: NSClickGestureRecognizer) {
+        showPathMenu(nil)
+    }
+
+    /// The document menu: copy actions first, then the path chain and Reveal.
+    /// `Document Path` was previously only reachable from the 16pt icon.
+    func makePathMenu() -> NSMenu? {
+        guard let url = hostWindow?.representedURL else { return nil }
         let menu = NSMenu(title: L10n.tr("Document Path"))
+        menu.addItem(pathActionItem(L10n.tr("Copy File Path"), #selector(copyPath(_:))))
+        menu.addItem(pathActionItem(L10n.tr("Copy File Name"), #selector(copyFileName(_:))))
+        menu.addItem(.separator())
+
         var current = url.absoluteURL
         var urls: [URL] = []
         while current.path != "/" {
@@ -358,7 +379,32 @@ final class ToolbarDocumentIdentityView: NSView {
         reveal.target = self
         reveal.representedObject = url
         menu.addItem(reveal)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY), in: self)
+        return menu
+    }
+
+    private func pathActionItem(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular))
+        return item
+    }
+
+    @objc private func copyPath(_ sender: Any?) {
+        guard let url = hostWindow?.representedURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.path, forType: .string)
+    }
+
+    @objc private func copyFileName(_ sender: Any?) {
+        guard let url = hostWindow?.representedURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.lastPathComponent, forType: .string)
+    }
+
+    /// Test seam: the menu is built without being presented.
+    func pathMenuTitlesForTesting() -> [String] {
+        makePathMenu()?.items.map(\.title) ?? []
     }
 
     @objc private func openPathComponent(_ sender: NSMenuItem) {

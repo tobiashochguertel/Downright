@@ -221,6 +221,8 @@ extension DocumentWindowController: CommandResponder {
         case .save: _ = saveDocument()
         case .saveAs: saveAs()
         case .close: window?.performClose(nil)
+        case .copyPath:
+            copyDocumentFilePath()
         case .revealInFinder:
             guard let url = markdownDocument.url else { return true }
             authorizeLocalEffect(.launchPathOrEditor, target: url) {
