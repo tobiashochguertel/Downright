@@ -272,7 +272,7 @@ struct WindowChromeTests {
         #expect(toolbar.centeredItemIdentifier?.rawValue == "presentation-mode")
         let flexibleSpace = NSToolbarItem.Identifier.flexibleSpace.rawValue
         #expect(controller.toolbarDefaultItemIdentifiers(toolbar).map(\.rawValue) == [
-            "document-identity", flexibleSpace,
+            "document-identity", "vertical-tabs", flexibleSpace,
             "presentation-mode", flexibleSpace,
             "trailing-cluster",
         ])
@@ -407,8 +407,11 @@ struct WindowChromeTests {
         #expect(controller.barStack.arrangedSubviews.count == 1)
         #expect(controller.changeSummaryBar?.superview !== controller.barStack)
         #expect(controller.barStack.frame.height > 0)
-        #expect(controller.primaryContainer.frame.minY >= controller.barStack.frame.maxY - 0.5)
         let root = try #require(controller.barStack.superview)
+        let primaryInRoot = controller.primaryContainer.convert(
+            controller.primaryContainer.bounds, to: root
+        )
+        #expect(primaryInRoot.minY >= controller.barStack.frame.maxY - 0.5)
         let stackTop = root.isFlipped
             ? controller.barStack.frame.minY
             : controller.barStack.frame.maxY

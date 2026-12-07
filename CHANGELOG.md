@@ -12,6 +12,16 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+### Added
+
+- **Vertical tabs**, opt-in under Settings → General → Tabs. A structural
+  sidebar beside the editor lists every open document; it collapses to an
+  icon-only rail from the button next to the document name and can sit on the
+  left or the right. Selecting a row activates its window/tab; closing uses the
+  normal save/discard flow. Tree tabs remain a later opt-in.
+
 ## [1.3.1] - 2026-12-07
 
 ### Fixed

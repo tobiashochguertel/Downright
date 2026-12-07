@@ -1147,3 +1147,14 @@
 "typographyScale::Large" = "较大";
 "typographyScale::Standard" = "标准";
 "↑ ↓ Move   Return Open   Esc Close" = "↑ ↓ 移动   Return 打开   Esc 关闭";
+
+"Tabs" = "标签页";
+"Vertical tab sidebar" = "垂直标签栏";
+"Vertical Tabs" = "垂直标签页";
+"Toggle Vertical Tabs" = "切换垂直标签页";
+"Show or collapse the vertical tab sidebar" = "显示或收起垂直标签栏";
+"Sidebar side" = "侧边栏位置";
+"Show open documents in a vertical sidebar beside the editor instead of a horizontal tab bar. Off keeps native window tabs." = "在编辑器旁以垂直侧边栏显示打开的文档，而不是水平标签栏。关闭时保留原生窗口标签页。";
+"Open tabs" = "打开的标签页";
+"Close Tab" = "关闭标签页";
+"Untitled" = "未命名";

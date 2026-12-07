@@ -55,6 +55,13 @@ final class DocumentWindowController: NSWindowController {
     var splitContainer: MarkdownContainerView?
     var splitViewContainer: ThemedSplitView?
 
+    // Vertical tabs (structural chrome, outside the text surface)
+    var documentArea: NSView!
+    var verticalTabsSidebar: VerticalTabsSidebarView!
+    var contentRow: NSStackView!
+    var sidebarWidthConstraint: NSLayoutConstraint!
+    weak var toolbarVerticalTabsButton: ToolbarActionButton?
+
     // Persistent chrome
     let breadcrumbView = BreadcrumbView()
     let densityGutterView = DensityGutterView()
@@ -379,6 +386,7 @@ final class DocumentWindowController: NSWindowController {
         window?.title = url.lastPathComponent
         window?.subtitle = url.deletingLastPathComponent().lastPathComponent
         window?.representedURL = url
+        OpenDocumentsModel.shared.refresh()
         applyMode(requestedMode)
         applyRenderConfiguration()
         primaryContainer.textView.zoomLevel = markdownDocument.state.zoomLevel
@@ -698,6 +706,26 @@ final class DocumentWindowController: NSWindowController {
         rootView = DocumentRootView(backgroundColor: activeStyleSheet.background)
         let toolbarGlassBand = ToolbarGlassBand(styleSheet: activeStyleSheet)
         self.toolbarGlassBand = toolbarGlassBand
+        documentArea = NSView()
+        documentArea.translatesAutoresizingMaskIntoConstraints = false
+        verticalTabsSidebar = VerticalTabsSidebarView(styleSheet: activeStyleSheet)
+        verticalTabsSidebar.translatesAutoresizingMaskIntoConstraints = false
+        verticalTabsSidebar.onSelect = { [weak self] id in
+            OpenDocumentsModel.shared.activate(id)
+            self?.window?.makeKey()
+        }
+        verticalTabsSidebar.onClose = { id in
+            OpenDocumentsModel.shared.close(id)
+        }
+        contentRow = NSStackView()
+        contentRow.orientation = .horizontal
+        contentRow.spacing = 0
+        contentRow.distribution = .fill
+        contentRow.detachesHiddenViews = true
+        contentRow.translatesAutoresizingMaskIntoConstraints = false
+        contentRow.addArrangedSubview(verticalTabsSidebar)
+        contentRow.addArrangedSubview(documentArea)
+
         barStack = NSStackView()
         barStack.orientation = .vertical
         barStack.spacing = 0
@@ -707,10 +735,12 @@ final class DocumentWindowController: NSWindowController {
         statusBarView = DocumentStatusBarView(styleSheet: activeStyleSheet)
         statusBarView.isVisible = Preferences.shared.values.showStatusBar
 
-        for view in [toolbarGlassBand, primaryContainer, barStack, statusBarView] as [NSView] {
+        for view in [toolbarGlassBand, barStack, contentRow, statusBarView] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             rootView.addSubview(view)
         }
+        primaryContainer.translatesAutoresizingMaskIntoConstraints = false
+        documentArea.addSubview(primaryContainer)
         // Keep transient bars (conflict, find) off the very top edge so a
         // centred find bar does not feel nailed to the toolbar.
         barStack.edgeInsets = NSEdgeInsets(top: 14, left: 0, bottom: 0, right: 0)
@@ -731,18 +761,30 @@ final class DocumentWindowController: NSWindowController {
         installFloatingOverlayHost()
         installFloatingSurfaceRetargeting()
 
+        sidebarWidthConstraint = verticalTabsSidebar.widthAnchor.constraint(equalToConstant: 220)
+        sidebarWidthConstraint.isActive = true
         NSLayoutConstraint.activate([
-            primaryContainer!.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
-            primaryContainer.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
-            primaryContainer.topAnchor.constraint(equalTo: barStack.bottomAnchor),
-            primaryContainer.bottomAnchor.constraint(equalTo: statusBarView.topAnchor),
+            primaryContainer!.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
+            primaryContainer.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
+            primaryContainer.topAnchor.constraint(equalTo: documentArea.topAnchor),
+            primaryContainer.bottomAnchor.constraint(equalTo: documentArea.bottomAnchor),
 
-            statusBarView.leadingAnchor.constraint(equalTo: primaryContainer!.leadingAnchor),
-            statusBarView.trailingAnchor.constraint(equalTo: primaryContainer.trailingAnchor),
+            contentRow.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
+            contentRow.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
+            contentRow.topAnchor.constraint(equalTo: barStack.bottomAnchor),
+            contentRow.bottomAnchor.constraint(equalTo: statusBarView.topAnchor),
+
+            // A horizontal stack centres arranged views at their intrinsic
+            // height by default; the document and the rail must fill the row.
+            documentArea.heightAnchor.constraint(equalTo: contentRow.heightAnchor),
+            verticalTabsSidebar.heightAnchor.constraint(equalTo: contentRow.heightAnchor),
+
+            statusBarView.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
+            statusBarView.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
             statusBarView.bottomAnchor.constraint(equalTo: rootView.bottomAnchor),
 
-            barStack.leadingAnchor.constraint(equalTo: primaryContainer!.leadingAnchor),
-            barStack.trailingAnchor.constraint(equalTo: primaryContainer.trailingAnchor),
+            barStack.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
+            barStack.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
             barStack.topAnchor.constraint(equalTo: rootView.safeAreaLayoutGuide.topAnchor),
 
             toolbarGlassBand.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
@@ -750,6 +792,13 @@ final class DocumentWindowController: NSWindowController {
             toolbarGlassBand.topAnchor.constraint(equalTo: rootView.topAnchor),
             toolbarGlassBand.bottomAnchor.constraint(equalTo: rootView.safeAreaLayoutGuide.topAnchor),
         ])
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(openDocumentsDidChange),
+            name: OpenDocumentsModel.didChange, object: nil
+        )
+        applyVerticalTabsPreference()
+        OpenDocumentsModel.shared.refresh()
 
         buildToolbar()
     }
@@ -968,7 +1017,51 @@ final class DocumentWindowController: NSWindowController {
         applyStyleSheet()
     }
 
+    @objc private func openDocumentsDidChange() {
+        verticalTabsSidebar?.update(items: OpenDocumentsModel.shared.items)
+    }
+
+    /// First press opts in and expands; later presses collapse the rail.
+    func toggleVerticalTabs() {
+        if !Preferences.shared.values.verticalTabsEnabled {
+            Preferences.shared.update {
+                $0.verticalTabsEnabled = true
+                $0.verticalTabsCollapsed = false
+            }
+        } else {
+            Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
+        }
+    }
+
+    /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
+    /// not a panel: the document keeps its own view and only loses width.
+    func applyVerticalTabsPreference() {
+        guard let sidebar = verticalTabsSidebar, let contentRow else { return }
+        let values = Preferences.shared.values
+        let enabled = values.verticalTabsEnabled
+        sidebar.position = values.verticalTabsPosition
+        sidebar.isCollapsed = values.verticalTabsCollapsed
+        sidebar.isHidden = !enabled
+        sidebarWidthConstraint.constant = enabled
+            ? (values.verticalTabsCollapsed ? sidebar.preferredWidth : 220)
+            : 0
+        window?.minSize = NSSize(width: enabled ? 780 : 520, height: 400)
+        if enabled {
+            contentRow.removeArrangedSubview(sidebar)
+            sidebar.removeFromSuperview()
+            let index = values.verticalTabsPosition == .left ? 0 : contentRow.arrangedSubviews.count
+            contentRow.insertArrangedSubview(sidebar, at: index)
+        }
+        toolbarVerticalTabsButton?.isOn = enabled && !values.verticalTabsCollapsed
+        toolbarVerticalTabsButton?.setSymbol(
+            values.verticalTabsPosition == .left ? "sidebar.left" : "sidebar.right"
+        )
+        sidebar.update(items: OpenDocumentsModel.shared.items)
+        window?.toolbar?.validateVisibleItems()
+    }
+
     @objc private func preferencesDidChange() {
+        applyVerticalTabsPreference()
         let shouldResolvePathTokens = Preferences.shared.values.resolvePathTokens
         let pathResolutionChanged = shouldResolvePathTokens != resolvesPathTokens
         resolvesPathTokens = shouldResolvePathTokens
@@ -1065,6 +1158,7 @@ final class DocumentWindowController: NSWindowController {
     func applyStyleSheet() {
         primaryContainer.styleSheet = activeStyleSheet
         splitContainer?.styleSheet = activeStyleSheet
+        verticalTabsSidebar?.styleSheet = activeStyleSheet
         splitViewContainer?.styleSheet = activeStyleSheet
         breadcrumbView.styleSheet = activeStyleSheet
         densityGutterView.styleSheet = activeStyleSheet
@@ -2797,12 +2891,12 @@ final class DocumentWindowController: NSWindowController {
             splitViewContainer = nil
             splitContainer = nil
             primaryContainer.translatesAutoresizingMaskIntoConstraints = false
-            rootView.addSubview(primaryContainer)
+            documentArea.addSubview(primaryContainer)
             NSLayoutConstraint.activate([
-                primaryContainer.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
-                primaryContainer.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
-                primaryContainer.topAnchor.constraint(equalTo: barStack.bottomAnchor),
-                primaryContainer.bottomAnchor.constraint(equalTo: statusBarView.topAnchor),
+                primaryContainer.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
+                primaryContainer.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
+                primaryContainer.topAnchor.constraint(equalTo: documentArea.topAnchor),
+                primaryContainer.bottomAnchor.constraint(equalTo: documentArea.bottomAnchor),
             ])
             rootView.layoutSubtreeIfNeeded()
             primaryContainer.textView.resizeToFitContent()
@@ -2843,12 +2937,12 @@ final class DocumentWindowController: NSWindowController {
         second.translatesAutoresizingMaskIntoConstraints = true
         split.addArrangedSubview(primaryContainer)
         split.addArrangedSubview(second)
-        rootView.addSubview(split)
+        documentArea.addSubview(split)
         NSLayoutConstraint.activate([
-            split.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
-            split.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
-            split.topAnchor.constraint(equalTo: barStack.bottomAnchor),
-            split.bottomAnchor.constraint(equalTo: statusBarView.topAnchor),
+            split.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
+            split.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
+            split.topAnchor.constraint(equalTo: documentArea.topAnchor),
+            split.bottomAnchor.constraint(equalTo: documentArea.bottomAnchor),
         ])
         rootView.layoutSubtreeIfNeeded()
         split.setPosition(max(1, split.bounds.width / 2), ofDividerAt: 0)

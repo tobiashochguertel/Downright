@@ -1,0 +1,73 @@
+import AppKit
+
+/// The open documents, in the order they were opened, for the vertical tab
+/// sidebar. AppKit still owns the windows and native tab groups; this is a
+/// read-only projection plus the two actions a tab row needs.
+@MainActor
+final class OpenDocumentsModel {
+    struct Item: Identifiable {
+        let id: ObjectIdentifier
+        let title: String
+        let subtitle: String
+        let url: URL?
+        let isActive: Bool
+        weak var window: NSWindow?
+    }
+
+    static let shared = OpenDocumentsModel()
+    static let didChange = Notification.Name("com.ezzy.downright.openDocumentsDidChange")
+
+    private(set) var items: [Item] = []
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        for name in [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification,
+            NSWindow.didBecomeMainNotification,
+            NSWindow.didResignMainNotification,
+        ] {
+            observers.append(center.addObserver(
+                forName: name, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            })
+        }
+    }
+
+    func refresh() {
+        guard let delegate = NSApp.delegate as? AppDelegate else { return }
+        let key = NSApp.keyWindow
+        let next = delegate.documentControllers.compactMap { controller -> Item? in
+            guard let window = controller.window, window.isVisible else { return nil }
+            let url = controller.markdownDocument.url
+            return Item(
+                id: ObjectIdentifier(window),
+                title: window.title.isEmpty
+                    ? (url?.lastPathComponent ?? L10n.tr("Untitled"))
+                    : window.title,
+                subtitle: window.subtitle,
+                url: url,
+                isActive: window === key || (key == nil && window === NSApp.mainWindow),
+                window: window
+            )
+        }
+        items = next
+        NotificationCenter.default.post(name: Self.didChange, object: self)
+    }
+
+    func activate(_ id: ObjectIdentifier) {
+        guard let window = items.first(where: { $0.id == id })?.window else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if let group = window.tabGroup { group.selectedWindow = window }
+        window.makeKeyAndOrderFront(nil)
+        refresh()
+    }
+
+    /// Closing goes through the window so unsaved-changes prompts keep their
+    /// normal path; the sidebar refreshes when the window actually closes.
+    func close(_ id: ObjectIdentifier) {
+        items.first(where: { $0.id == id })?.window?.performClose(nil)
+    }
+}

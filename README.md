@@ -149,6 +149,16 @@ shown in the conflict. A newer external edit prompts you to review it first.
 If Downright can’t load an external change, it keeps your open text and shows
 a warning in the title bar until it can read the file again.
 
+## Vertical tabs
+
+**Settings → General → Tabs → Vertical tab sidebar** is opt-in. It adds a
+structural sidebar beside the editor/viewer — not a floating panel — listing
+every open document in open order: icon and filename when expanded, an icon-only
+rail when collapsed. The button next to the document name collapses or expands
+it, and **Sidebar side** moves it to the left (default) or right. Selecting a row
+activates that window/tab; the close control uses the normal save/discard flow.
+Tree tabs are planned as a later, separate opt-in.
+
 ## Reading and window preferences
 
 In **Settings → Typography**, the Reading preset sets the body in New York and
