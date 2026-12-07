@@ -12,6 +12,17 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-07
+
+### Fixed
+
+- Tasks keeps the inspector's tab strip from the first open. History and
+  Document stay visible but disabled until visited, instead of the whole tab
+  bar appearing only after one of them had been opened.
+- Reader Profiles reopens on the first invocation after it has been closed.
+  Choosing it while Tasks is showing switches to the Document tab instead of
+  tearing the inspector down.
+
 ## [1.1.2] - 2026-12-07
 
 ### Fixed
