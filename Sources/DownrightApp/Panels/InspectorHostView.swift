@@ -49,6 +49,16 @@ final class InspectorHostView: NSView {
     /// title for the switcher, which then *is* the title (and carries the
     /// close button), unless a command renamed the surface and the name row
     /// still earns its line.
+    /// The switchable sections are the inspector's identity, not a function of
+    /// how many have been visited: a Tasks-only host still shows the tab strip
+    /// with History and Document disabled.
+    private var showsSectionSwitcher: Bool {
+        views.keys.contains { Self.switcherSections.contains($0) }
+    }
+
+    /// Test seam for the header shape.
+    var switcherIsVisibleForTesting: Bool { !sectionControl.isHidden }
+
     private var titleHeight: NSLayoutConstraint!
     private var switcherHeight: NSLayoutConstraint!
     /// The close button rides whichever row is on screen.
@@ -293,7 +303,7 @@ final class InspectorHostView: NSView {
 
     private var headerFittingHeight: CGFloat {
         guard let section = selectedSection else { return 0 }
-        let switcherVisible = Self.switcherSections.filter { views[$0] != nil }.count > 1
+        let switcherVisible = showsSectionSwitcher
         let title = sectionTitles[section] ?? section.title
         let titleVisible = !switcherVisible
             || title != section.title
@@ -319,13 +329,16 @@ final class InspectorHostView: NSView {
 
     /// One header, three shapes:
     ///
-    /// * one surface — a slim title-plus-close row.  A one-segment switcher
-    ///   would be a tab strip with nothing to switch to.
-    /// * several surfaces — the switcher carries the close button, and the
+    /// * a switchable surface — the switcher carries the close button and the
     ///   title row collapses, because a header saying "Tasks" above a segment
-    ///   saying "Tasks" is the same line twice.
-    /// * several surfaces and a command-named one ("Review") — the title row
-    ///   stays, because it says something the switcher cannot.
+    ///   saying "Tasks" is the same line twice.  The switcher is visible even
+    ///   when Tasks is the only installed section: History and Document are
+    ///   greyed, not absent, so the inspector does not change identity just
+    ///   because nothing else has been opened this session.
+    /// * a command-named switchable surface ("Review") — the title row stays,
+    ///   because it says something the switcher cannot.
+    /// * a search-only host — a slim title-plus-close row; Search is outside
+    ///   the switchable set and a one-segment strip would say nothing.
     private func updateHeaderChrome() {
         guard let section = selectedSection else {
             titleLabel.stringValue = ""
@@ -340,7 +353,7 @@ final class InspectorHostView: NSView {
             ruleBelowSwitcher.isActive = false
             return
         }
-        let switcherVisible = Self.switcherSections.filter { views[$0] != nil }.count > 1
+        let switcherVisible = showsSectionSwitcher
         let title = sectionTitles[section] ?? section.title
         let titleVisible = !switcherVisible
             || title != section.title
