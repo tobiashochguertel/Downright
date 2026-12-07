@@ -12,6 +12,19 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+
+### Fixed
+
+- Floating panels — Tasks, Reader Profiles and the inspector host — keep a
+  readable body over document text in both appearances. The glass texture is
+  unchanged, but a themed wash now sits between it and the content instead of
+  letting the prose behind the panel stay legible through it.
+- A Reader Profile's measure (including `120 characters` and `Full width`), type
+  scale and motion preference now survive theme, appearance and Settings
+  changes. Opening Reader Profiles no longer changes the document, and does not
+  need to be reopened to restore the chosen width.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added
