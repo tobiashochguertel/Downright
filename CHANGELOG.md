@@ -12,6 +12,16 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-07
+
+### Fixed
+
+- Open windows survive a forced quit. `SIGTERM` — `killall`, an updater helper,
+  a deploy script — now writes the session before exiting, so **Restore windows
+  from the last session** also works after an update or a `killall` deployment.
+  A normal Cmd-Q already did this. Unsaved contents are still not written by a
+  forced quit.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
