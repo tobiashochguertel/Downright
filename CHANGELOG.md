@@ -12,6 +12,16 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- **Copy File Path** and **Copy File Name** in the editor context menu, the
+  document menu, and the File menu (also in the command palette).
+- Clicking the document name or its folder subtitle now opens the document
+  menu, not just the small proxy icon. The menu keeps the folder chain and
+  **Reveal in Finder**, with the copy actions first.
+
 ## [1.1.6] - 2026-12-07
 
 ### Fixed
