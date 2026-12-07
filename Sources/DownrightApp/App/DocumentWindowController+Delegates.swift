@@ -442,6 +442,16 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
             menu.addItem(.separator())
             add(.tidyDocument, to: menu)
         }
+        if markdownDocument.url != nil {
+            menu.addItem(.separator())
+            menu.addItem(actionItem(L10n.tr("Copy File Path")) { [weak self] in
+                self?.copyDocumentFilePath()
+            })
+            menu.addItem(actionItem(L10n.tr("Copy File Name")) { [weak self] in
+                self?.copyDocumentFileName()
+            })
+            add(.revealInFinder, to: menu)
+        }
         return menu.items.isEmpty ? nil : menu
     }
 

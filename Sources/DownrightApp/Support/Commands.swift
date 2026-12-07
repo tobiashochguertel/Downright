@@ -48,7 +48,7 @@ enum Command: String, CaseIterable, Codable {
     case indentList, outdentList, toggleTaskAtCaret
 
     // Files and export (§9.5)
-    case newDocument, open, save, saveAs, revealInFinder, openInEditor, close
+    case newDocument, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
     /// Previews the file the caret is on — a path token, or a link to a local
     /// file — in the system Quick Look panel, the same affordance Space gives
     /// in Finder.  Embedded images take the app's own lightbox instead.
@@ -78,6 +78,7 @@ enum Command: String, CaseIterable, Codable {
     var englishTitle: String {
         switch self {
         case .sourceMode: return "Source Focus"
+        case .copyPath: return "Copy File Path"
         case .splitView: return "Split View"
         case .pinWindow: return "Pin Window"
         case .focusMode: return "Focus Mode"
@@ -220,7 +221,7 @@ enum Command: String, CaseIterable, Codable {
 
     var menu: Menu {
         switch self {
-        case .newDocument, .open, .save, .saveAs, .close, .revealInFinder, .openInEditor,
+        case .newDocument, .open, .save, .saveAs, .close, .revealInFinder, .openInEditor, .copyPath,
              .printDocument, .exportHTML, .exportPDF, .exportSelectionAsImage, .compareFiles,
              .versionTimeline, .share, .shareAsPDF, .quickLook:
             return .file
@@ -297,7 +298,7 @@ enum Command: String, CaseIterable, Codable {
             return .speaking
         case .tableEditor:
             return .tableAtCaret
-        case .revealInFinder, .openInEditor, .versionTimeline, .copySectionLink, .findInSiblings:
+        case .revealInFinder, .openInEditor, .copyPath, .versionTimeline, .copySectionLink, .findInSiblings:
             return .documentWithFile
         case .useSelectionForFind, .exportSelectionAsImage:
             return .selection

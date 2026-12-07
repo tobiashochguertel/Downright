@@ -66,6 +66,23 @@ extension DocumentWindowController {
         }
     }
 
+    /// Puts the open file's absolute path on the pasteboard. The title is
+    /// often truncated, so the menu is the reliable place to get the real
+    /// path of what is on screen.
+    func copyDocumentFilePath() {
+        guard let url = markdownDocument.url else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.path, forType: .string)
+        announceTransientStatus(L10n.tr("Copied file path"))
+    }
+
+    func copyDocumentFileName() {
+        guard let url = markdownDocument.url else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.lastPathComponent, forType: .string)
+        announceTransientStatus(L10n.tr("Copied file name"))
+    }
+
     func copyCurrentSection() {
         guard let index = currentHeadingIndex() else { return }
         copy(range: markdownDocument.parsed.headings[index].sectionRange, flavour: .markdown)
