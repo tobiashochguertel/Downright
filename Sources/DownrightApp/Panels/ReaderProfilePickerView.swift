@@ -10,7 +10,7 @@ protocol ReaderProfilePickerDelegate: AnyObject {
 /// A transient, keyboard-first profile picker. Profiles own reader metrics;
 /// themes and colors stay in ThemeStore.
 @MainActor
-final class ReaderProfilePickerView: NSView, PanelSurface {
+final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasuring {
     weak var delegate: ReaderProfilePickerDelegate?
 
     var styleSheet: StyleSheet {
@@ -40,6 +40,7 @@ final class ReaderProfilePickerView: NSView, PanelSurface {
     private let doneButton = NSButton(title: L10n.tr("Done"), target: nil, action: nil)
     private let measureChoices = TypographyConfig.measureChoices.map(Int.init)
     private var controls: [NSPopUpButton] = []
+    private var controlLabels: [NSTextField] = []
     private var isReloading = false
 
     convenience init() { self.init(store: JSONReaderProfileStore(url: AppPaths.supportDirectory.appendingPathComponent("reader-profiles.json"))) }
@@ -186,6 +187,7 @@ final class ReaderProfilePickerView: NSView, PanelSurface {
         popup.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         popup.translatesAutoresizingMaskIntoConstraints = false
         controls.append(popup)
+        controlLabels.append(name)
         addSubview(name)
         addSubview(popup)
         let previous = controls.dropLast().last
@@ -198,6 +200,42 @@ final class ReaderProfilePickerView: NSView, PanelSurface {
             popup.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 8),
             popup.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
         ])
+    }
+
+    // MARK: - FloatingContentMeasuring
+
+    /// Every row's height is intrinsic and known before the panel is attached
+    /// to its window. `fittingSize` off-window can report zero for a popup or
+    /// a bezelled button, which collapsed this chain and let the rows overlap;
+    /// the panel's height is therefore declared from the same metrics its
+    /// constraints use.
+    var fittedContentHeight: CGFloat {
+        let top = 10 + intrinsicHeight(titleLabel) + 2 + intrinsicHeight(detailLabel)
+        let profile = 12 + intrinsicHeight(profilePopup)
+        let name = 8 + intrinsicHeight(nameField)
+        let actions = 6 + max(intrinsicHeight(saveButton), intrinsicHeight(deleteButton))
+        let rows = zip(controlLabels, controls).reduce(CGFloat(0)) { total, row in
+            total + 10 + max(intrinsicHeight(row.0), intrinsicHeight(row.1))
+        }
+        let dismiss = 14 + max(intrinsicHeight(revertButton), intrinsicHeight(doneButton))
+        let declared = top + profile + name + actions + rows + dismiss + PanelMetrics.inset
+        // Never undercut the constraints the rows actually use. Off-window
+        // `fittingSize` can be zero (the bug this replaces); once laid out it
+        // can be a few points larger than the intrinsic sum, and the panel
+        // must follow the larger value.
+        let measured = fittingSize.height
+        return max(declared, measured.isFinite ? measured : 0)
+    }
+
+    /// The window cap may not squeeze a form below the height its own rows
+    /// need; unlike a scrolling list, this panel has nowhere to put the extra.
+    var minimumFloatingContentHeight: CGFloat { fittedContentHeight }
+
+    private func intrinsicHeight(_ view: NSView) -> CGFloat {
+        let intrinsic = view.intrinsicContentSize.height
+        if intrinsic.isFinite, intrinsic > 0 { return intrinsic }
+        let fitted = view.fittingSize.height
+        return fitted.isFinite && fitted > 0 ? fitted : 0
     }
 
     private func reloadProfileList() {
