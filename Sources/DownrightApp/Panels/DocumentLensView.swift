@@ -399,3 +399,11 @@ private final class DocumentLensRowView: NSView {
         }
     }
 }
+
+/// The outline is a list, so its natural content can be arbitrarily tall; the
+/// surface uses a fixed desired height and a usable minimum instead of asking
+/// the list for its full measure.
+extension DocumentLensView: FloatingContentMeasuring {
+    var fittedContentHeight: CGFloat { 520 }
+    var minimumFloatingContentHeight: CGFloat { 320 }
+}
