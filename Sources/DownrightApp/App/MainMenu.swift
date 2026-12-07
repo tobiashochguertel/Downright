@@ -255,7 +255,7 @@ enum MainMenu {
                         keyEquivalent: "f", modifiers: [.control, .command]
                     ),
                 ]),
-                .commands([.sourceMode]),
+                .commands([.sourceMode, .verticalTabs]),
                 .commands([.zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4, .zoomLevel5, .zoomIn, .zoomOut]),
                 .commands([.increaseTextSize, .decreaseTextSize, .resetTextSize]),
                 .commands([.taskPanel]),

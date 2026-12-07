@@ -354,11 +354,13 @@ enum CodeFileExtensions {
 extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbarItemValidation {
     private static let identityItem = NSToolbarItem.Identifier("document-identity")
     static let modeItem = NSToolbarItem.Identifier("presentation-mode")
+    private static let verticalTabsItem = NSToolbarItem.Identifier("vertical-tabs")
     private static let clusterItem = NSToolbarItem.Identifier("trailing-cluster")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             Self.identityItem,
+            Self.verticalTabsItem,
             .flexibleSpace,
             Self.modeItem,
             .flexibleSpace,
@@ -385,6 +387,26 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             item.isBordered = false
             item.label = L10n.tr("Document", context: "renderMode")
             item.visibilityPriority = .high
+            return item
+
+        case Self.verticalTabsItem:
+            let values = Preferences.shared.values
+            let button = ToolbarActionButton(
+                symbol: values.verticalTabsPosition == .left ? "sidebar.left" : "sidebar.right",
+                label: L10n.tr("Toggle Vertical Tabs"),
+                help: L10n.tr("Show or collapse the vertical tab sidebar"),
+                target: self,
+                action: #selector(toolbarToggleVerticalTabs(_:))
+            )
+            button.styleSheet = activeStyleSheet
+            button.isOn = values.verticalTabsEnabled && !values.verticalTabsCollapsed
+            toolbarVerticalTabsButton = button
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.view = button
+            item.isBordered = false
+            item.label = L10n.tr("Vertical Tabs")
+            item.visibilityPriority = .high
+            wireToolbarAction(item, title: L10n.tr("Toggle Vertical Tabs"), action: #selector(toolbarToggleVerticalTabs(_:)))
             return item
 
         case Self.modeItem:
@@ -646,6 +668,10 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         toggleTaskPanel()
     }
 
+    @objc private func toolbarToggleVerticalTabs(_ sender: Any?) {
+        toggleVerticalTabs()
+    }
+
     @objc private func toolbarToggleSourceFocus(_ sender: Any?) {
         changePresentation(to: primaryContainer.textView.sourceFocus == .none ? 1 : 0)
     }
@@ -762,6 +788,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     /// control that opens a panel and then says nothing about it is how a
     /// toolbar stops being trustworthy.
     func refreshToolbarPanelButtons() {
+        toolbarVerticalTabsButton?.styleSheet = activeStyleSheet
         toolbarFindButton?.styleSheet = activeStyleSheet
         toolbarFindButton?.isOn = findBar != nil
     }
@@ -792,6 +819,9 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
 
     func commandState(_ command: Command) -> Bool {
         switch command {
+        case .verticalTabs:
+            return Preferences.shared.values.verticalTabsEnabled
+                && !Preferences.shared.values.verticalTabsCollapsed
         case .loadRemoteImages: return containerTextView.remoteImageLoader != nil
         case .focusMode: return isFocusModeEnabled
         case .splitView: return splitViewContainer != nil

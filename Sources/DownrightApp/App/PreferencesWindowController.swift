@@ -737,6 +737,21 @@ enum PreferencesForms {
         // with no explanation, so the list is what this Mac actually has.
         let editors = ExternalEditor.allCases.filter(\.isInstalled)
         return [
+            .section(L10n.tr("Tabs")),
+            .toggle(L10n.tr("Vertical tab sidebar"),
+                    help: L10n.tr("Show open documents in a vertical sidebar beside the editor instead of a horizontal tab bar. Off keeps native window tabs."),
+                    get: { Preferences.shared.values.verticalTabsEnabled },
+                    set: { value in Preferences.shared.update { $0.verticalTabsEnabled = value } }),
+            .choice(L10n.tr("Sidebar side"), help: nil,
+                    options: VerticalTabsPosition.allCases.map(\.title),
+                    get: {
+                        .index(VerticalTabsPosition.allCases.firstIndex(of: Preferences.shared.values.verticalTabsPosition) ?? 0)
+                    },
+                    set: { index in
+                        guard VerticalTabsPosition.allCases.indices.contains(index) else { return }
+                        Preferences.shared.update { $0.verticalTabsPosition = VerticalTabsPosition.allCases[index] }
+                    }),
+
             .section(L10n.tr("On open")),
             .toggle(L10n.tr("Restore windows from the last session"), help: nil,
                     get: { Preferences.shared.values.restoreSession },

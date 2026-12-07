@@ -1,0 +1,287 @@
+import AppKit
+import MarkdownRender
+
+/// The structural vertical tab strip. It lists every open document window in
+/// open order and mirrors the native tab groups rather than owning them.
+@MainActor
+final class VerticalTabsSidebarView: NSView {
+    var styleSheet: StyleSheet {
+        didSet {
+            applyStyle()
+            rows.forEach { $0.styleSheet = styleSheet }
+        }
+    }
+
+    var isCollapsed: Bool = false {
+        didSet {
+            guard isCollapsed != oldValue else { return }
+            rows.forEach { $0.isCollapsed = isCollapsed }
+            needsLayout = true
+        }
+    }
+
+    var position: VerticalTabsPosition = .left {
+        didSet {
+            guard position != oldValue else { return }
+            updateSeparatorSide()
+            needsDisplay = true
+        }
+    }
+
+    var onSelect: ((ObjectIdentifier) -> Void)?
+    var onClose: ((ObjectIdentifier) -> Void)?
+
+    private(set) var items: [OpenDocumentsModel.Item] = []
+    private var rows: [VerticalTabRowView] = []
+
+    private let scrollView = NSScrollView()
+    private let documentView = FlippedSidebarContainer()
+    private let stack = NSStackView()
+    private let separator = NSView()
+    private var separatorLeading: NSLayoutConstraint!
+    private var separatorTrailing: NSLayoutConstraint!
+
+    var preferredWidth: CGFloat { isCollapsed ? 46 : 220 }
+    var rowCountForTesting: Int { rows.count }
+
+    init(styleSheet: StyleSheet) {
+        self.styleSheet = styleSheet
+        super.init(frame: .zero)
+        wantsLayer = true
+
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scrollView)
+
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 2
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 6, bottom: 8, right: 6)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        documentView.translatesAutoresizingMaskIntoConstraints = false
+        documentView.addSubview(stack)
+        scrollView.documentView = documentView
+
+        separator.wantsLayer = true
+        separator.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(separator)
+
+        separatorLeading = separator.leadingAnchor.constraint(equalTo: leadingAnchor)
+        separatorTrailing = separator.trailingAnchor.constraint(equalTo: trailingAnchor)
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+
+            documentView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
+            documentView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
+            documentView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: documentView.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: documentView.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: documentView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: documentView.bottomAnchor),
+
+            separator.widthAnchor.constraint(equalToConstant: 1),
+            separator.topAnchor.constraint(equalTo: topAnchor),
+            separator.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        updateSeparatorSide()
+        applyStyle()
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(L10n.tr("Open tabs"))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    func update(items: [OpenDocumentsModel.Item]) {
+        self.items = items
+        for row in rows { row.removeFromSuperview() }
+        rows = []
+        for item in items {
+            let row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
+            row.onSelect = { [weak self] id in self?.onSelect?(id) }
+            row.onClose = { [weak self] id in self?.onClose?(id) }
+            stack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12).isActive = true
+            rows.append(row)
+        }
+        needsLayout = true
+    }
+
+    private func applyStyle() {
+        layer?.backgroundColor = styleSheet.surface.cgColor
+        separator.layer?.backgroundColor = styleSheet.rule.cgColor
+    }
+
+    private func updateSeparatorSide() {
+        separatorLeading.isActive = false
+        separatorTrailing.isActive = false
+        if position == .left {
+            separatorTrailing.isActive = true
+        } else {
+            separatorLeading.isActive = true
+        }
+    }
+}
+
+private final class FlippedSidebarContainer: NSView {
+    override var isFlipped: Bool { true }
+}
+
+/// One document row: icon, name and folder when expanded; icon only in the
+/// rail. Selecting goes through the model so tab groups stay coherent.
+@MainActor
+private final class VerticalTabRowView: NSView {
+    let id: ObjectIdentifier
+    var styleSheet: StyleSheet { didSet { applyStyle() } }
+    var isCollapsed: Bool = false {
+        didSet {
+            guard isCollapsed != oldValue else { return }
+            textStack.isHidden = isCollapsed
+            closeButton.isHidden = isCollapsed || !isHovered
+            needsLayout = true
+        }
+    }
+    var onSelect: ((ObjectIdentifier) -> Void)?
+    var onClose: ((ObjectIdentifier) -> Void)?
+
+    private let item: OpenDocumentsModel.Item
+    private let iconView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private let textStack = NSStackView()
+    private let closeButton: NSButton
+    private var trackingArea: NSTrackingArea?
+    private var isHovered = false {
+        didSet {
+            guard isHovered != oldValue else { return }
+            closeButton.isHidden = isCollapsed || !isHovered
+            applyStyle()
+        }
+    }
+
+    init(item: OpenDocumentsModel.Item, styleSheet: StyleSheet, collapsed: Bool) {
+        self.id = item.id
+        self.item = item
+        self.styleSheet = styleSheet
+        closeButton = NSButton(
+            image: NSImage(systemSymbolName: "xmark", accessibilityDescription: L10n.tr("Close Tab"))
+                ?? NSImage(),
+            target: nil,
+            action: nil
+        )
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 7
+        layer?.cornerCurve = .continuous
+
+        iconView.image = item.url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.stringValue = item.title
+        titleLabel.font = .systemFont(ofSize: 12, weight: item.isActive ? .semibold : .regular)
+        titleLabel.lineBreakMode = .byTruncatingMiddle
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.textColor = styleSheet.text
+
+        subtitleLabel.stringValue = item.subtitle
+        subtitleLabel.font = .systemFont(ofSize: 10)
+        subtitleLabel.lineBreakMode = .byTruncatingMiddle
+        subtitleLabel.maximumNumberOfLines = 1
+        subtitleLabel.textColor = styleSheet.textFaint
+        subtitleLabel.isHidden = item.subtitle.isEmpty
+
+        textStack.orientation = .vertical
+        textStack.alignment = .leading
+        textStack.spacing = 1
+        textStack.detachesHiddenViews = true
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+        textStack.addArrangedSubview(titleLabel)
+        textStack.addArrangedSubview(subtitleLabel)
+
+        closeButton.isBordered = false
+        closeButton.imagePosition = .imageOnly
+        closeButton.contentTintColor = styleSheet.textSecondary
+        closeButton.target = self
+        closeButton.action = #selector(closeTab(_:))
+        closeButton.toolTip = L10n.tr("Close Tab")
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        closeButton.isHidden = true
+
+        addSubview(iconView)
+        addSubview(textStack)
+        addSubview(closeButton)
+
+        let expandedHeight: CGFloat = 44
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: expandedHeight),
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 16),
+            iconView.heightAnchor.constraint(equalToConstant: 16),
+
+            textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 9),
+            textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            textStack.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -4),
+
+            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            closeButton.widthAnchor.constraint(equalToConstant: 18),
+            closeButton.heightAnchor.constraint(equalToConstant: 18),
+        ])
+
+        isCollapsed = collapsed
+        applyStyle()
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(
+            item.subtitle.isEmpty ? item.title : "\(item.title), \(item.subtitle)"
+        )
+        toolTip = item.url?.path ?? item.title
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+
+    override func mouseDown(with event: NSEvent) {
+        onSelect?(id)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    @objc private func closeTab(_ sender: Any?) {
+        onClose?(id)
+    }
+
+    private func applyStyle() {
+        if item.isActive {
+            layer?.backgroundColor = styleSheet.accent.withAlphaComponent(0.16).cgColor
+        } else if isHovered {
+            layer?.backgroundColor = styleSheet.text.withAlphaComponent(0.06).cgColor
+        } else {
+            layer?.backgroundColor = NSColor.clear.cgColor
+        }
+    }
+}

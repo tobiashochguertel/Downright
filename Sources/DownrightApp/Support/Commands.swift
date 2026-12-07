@@ -9,7 +9,7 @@ import AppKit
 /// and discoverable without touching four files.
 enum Command: String, CaseIterable, Codable {
     // Modes and views
-    case sourceMode, splitView, pinWindow, focusMode, typewriterScrolling
+    case sourceMode, verticalTabs, splitView, pinWindow, focusMode, typewriterScrolling
     case statusBar
     case taskPanel, versionTimeline, compareFiles
     case frontMatterEditor, tableEditor, assetDoctor
@@ -78,6 +78,7 @@ enum Command: String, CaseIterable, Codable {
     var englishTitle: String {
         switch self {
         case .sourceMode: return "Source Focus"
+        case .verticalTabs: return "Vertical Tabs"
         case .copyPath: return "Copy File Path"
         case .splitView: return "Split View"
         case .pinWindow: return "Pin Window"
@@ -235,7 +236,7 @@ enum Command: String, CaseIterable, Codable {
              .promoteHeading, .demoteHeading, .headingLevel1, .headingLevel2, .headingLevel3,
              .headingLevel4, .headingLevel5, .headingLevel6, .headingToBody:
             return .format
-        case .sourceMode, .zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4,
+        case .sourceMode, .verticalTabs, .zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4,
              .zoomLevel5, .zoomIn, .zoomOut, .increaseTextSize, .decreaseTextSize, .resetTextSize,
              .focusMode, .typewriterScrolling, .statusBar, .taskPanel,
              .reloadTheme, .commandPalette, .documentLens,

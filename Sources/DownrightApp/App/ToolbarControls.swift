@@ -1315,6 +1315,14 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Swap the glyph for a state change (sidebar side, play/pause, …).
+    func setSymbol(_ name: String) {
+        let configured = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .medium))
+        image = configured
+        if glass != nil { symbolView.image = configured }
+    }
+
     override var intrinsicContentSize: NSSize {
         NSSize(width: Metrics.side, height: Metrics.side)
     }

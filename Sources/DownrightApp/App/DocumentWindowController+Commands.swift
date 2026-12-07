@@ -105,6 +105,8 @@ extension DocumentWindowController: CommandResponder {
         switch command {
 
         // MARK: Modes
+        case .verticalTabs:
+            toggleVerticalTabs()
         case .sourceMode:
             if containerTextView.sourceFocus == .none {
                 containerTextView.focusEntireSource()

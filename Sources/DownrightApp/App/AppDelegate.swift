@@ -75,6 +75,9 @@ enum WelcomeDocument {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowControllers: [DocumentWindowController] = []
+
+    /// Open documents in open order, for the vertical tab sidebar.
+    var documentControllers: [DocumentWindowController] { windowControllers }
     private var preferencesWindow: NSWindowController?
     private var startWindow: StartWindowController?
     private var setupWindow: SetupWindowController?
@@ -436,6 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func adopt(_ controller: DocumentWindowController) {
         windowControllers.append(controller)
+        OpenDocumentsModel.shared.refresh()
         controller.focusOpenDocument = { [weak self] url in
             self?.focusOpenDocument(at: url)
         }
@@ -446,6 +450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onClose = { [weak self, weak controller] in
             guard let self, let controller else { return }
             self.windowControllers.removeAll { $0 === controller }
+            OpenDocumentsModel.shared.refresh()
             self.scheduleSessionSave()
             guard self.windowControllers.isEmpty else { return }
             switch Preferences.shared.values.lastDocumentCloseBehavior {

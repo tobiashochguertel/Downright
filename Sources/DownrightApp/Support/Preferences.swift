@@ -16,6 +16,17 @@ enum LastDocumentCloseBehavior: String, Codable, CaseIterable {
     }
 }
 
+enum VerticalTabsPosition: String, Codable, CaseIterable, Sendable {
+    case left, right
+
+    var title: String {
+        switch self {
+        case .left: L10n.tr("Left")
+        case .right: L10n.tr("Right")
+        }
+    }
+}
+
 final class Preferences {
     static let shared = Preferences()
 
@@ -58,6 +69,11 @@ final class Preferences {
         /// The rendered document stays editable; Source is an explicit choice.
         var defaultMode: RenderMode = .live
         var restoreSession: Bool = true
+        /// Opt-in vertical tab sidebar, Arc-style. Off by default.
+        var verticalTabsEnabled: Bool = false
+        var verticalTabsPosition: VerticalTabsPosition = .left
+        /// The icon-only rail is a collapsed sidebar, not a hidden one.
+        var verticalTabsCollapsed: Bool = false
         var lastDocumentCloseBehavior: LastDocumentCloseBehavior = .showStartWindow
         var language: AppLanguage = .system
 
@@ -131,6 +147,9 @@ final class Preferences {
             codeBlockCollapseThreshold = get(.codeBlockCollapseThreshold, 20)
             defaultMode = get(.defaultMode, RenderMode.live).normalizedForEditing
             restoreSession = get(.restoreSession, true)
+            verticalTabsEnabled = get(.verticalTabsEnabled, false)
+            verticalTabsPosition = get(.verticalTabsPosition, .left)
+            verticalTabsCollapsed = get(.verticalTabsCollapsed, false)
             lastDocumentCloseBehavior = get(.lastDocumentCloseBehavior, .showStartWindow)
             language = get(.language, .system)
             externalEditor = get(.externalEditor, ExternalEditor.systemDefault)
