@@ -12,6 +12,16 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-07
+
+### Fixed
+
+- Reader Profiles scrolls its form in a short window instead of compressing
+  the rows, so the profile popup, custom-name field, setting rows and
+  Revert/Done no longer overlap.
+- Reader Profiles has its own **Profiles** inspector tab instead of appearing
+  under **Document**. The Document tab keeps document-scoped panels.
+
 ## [1.1.3] - 2026-12-07
 
 ### Fixed
