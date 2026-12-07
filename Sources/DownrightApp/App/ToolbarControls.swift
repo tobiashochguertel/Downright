@@ -221,9 +221,6 @@ final class ToolbarDocumentIdentityView: NSView {
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let titleClick = NSClickGestureRecognizer(target: self, action: #selector(identityClicked(_:)))
-        textColumn.addGestureRecognizer(titleClick)
-
         NSLayoutConstraint.activate([
             proxyButton.leadingAnchor.constraint(equalTo: leadingAnchor),
             proxyButton.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -272,7 +269,11 @@ final class ToolbarDocumentIdentityView: NSView {
         }
     }
 
-    override var mouseDownCanMoveWindow: Bool { true }
+    /// A click on the name opens the document menu. Letting the window own the
+    /// gesture (`true`) consumed the click for dragging before this view saw
+    /// it, which is why the title felt inert; the toolbar background is still
+    /// a window-drag target.
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         // `point` is in the superview's coordinate space.
@@ -326,19 +327,35 @@ final class ToolbarDocumentIdentityView: NSView {
         beginDraggingSession(with: [item], event: event, source: self)
     }
 
+    override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        if textColumn.frame.contains(local) {
+            showPathMenu(nil)
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        if textColumn.frame.contains(local) {
+            showPathMenu(nil)
+            return
+        }
+        super.rightMouseDown(with: event)
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(textColumn.frame, cursor: .pointingHand)
+    }
+
     @objc private func showPathMenu(_ sender: Any?) {
         guard let menu = makePathMenu() else {
             NSSound.beep()
             return
         }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY), in: self)
-    }
-
-    /// A left click on the title text is a document action, not a drag. The
-    /// proxy icon keeps its own button; the text column gets its own click
-    /// target so the whole name is reachable.
-    @objc private func identityClicked(_ recognizer: NSClickGestureRecognizer) {
-        showPathMenu(nil)
     }
 
     /// The document menu: copy actions first, then the path chain and Reveal.
