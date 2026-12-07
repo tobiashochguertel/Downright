@@ -12,6 +12,18 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-07
+
+### Fixed
+
+- Reader Profiles no longer opens with overlapping or clipped rows. The picker
+  declares its floating height from its own row metrics instead of being
+  measured before it is attached, so the profile popup, custom-name field,
+  setting rows and Revert/Done always have room.
+- Floating panels are now effectively opaque — `0.95` alpha, `0.99` with
+  Increase Contrast — rather than letting the document ghost through the body.
+  Only the rim and lensing remain as material cues.
+
 ## [1.1.1] - 2026-12-07
 
 ### Fixed
