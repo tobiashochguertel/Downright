@@ -12,6 +12,15 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-07
+
+### Fixed
+
+- Every inspector tab — Tasks, History, Profiles, Document — is available from
+  the first open, whether the panel came from the toolbar button or a menu.
+  Choosing an unvisited tab materializes its panel; Document lands on the
+  outline until a document panel replaces it.
+
 ## [1.1.4] - 2026-12-07
 
 ### Fixed
