@@ -12,6 +12,16 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-07
+
+### Fixed
+
+- The whole document identity opens the document menu: icon, name, folder
+  subtitle and the space between them. The title area previously handed the
+  click to the window-drag gesture, so only the small proxy icon worked.
+- The document menu itself offers **Copy File Path** and **Copy File Name**
+  before the folder chain and Reveal in Finder.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
