@@ -155,6 +155,32 @@ struct ReaderProfileTests {
         #expect(picker.selectedProfile.name == "Presentation")
         #expect(delegate.previewed.isEmpty)
     }
+
+    // MARK: - Floating panel measurement
+
+    @Test
+    func pickerDeclaresItsHeightWithoutAWindow() {
+        let picker = ReaderProfilePickerView(store: InMemoryReaderProfileStore(), styleSheet: .current)
+
+        // Four setting rows plus the name, actions and dismiss rows. The exact
+        // number depends on the host's control metrics; the point is that it is
+        // a real height, not the zero `fittingSize` returned off-window.
+        #expect(picker.fittedContentHeight > 300)
+        #expect(picker.minimumFloatingContentHeight == picker.fittedContentHeight)
+    }
+
+    @Test
+    func presentingThePickerAsksForItsDeclaredHeight() {
+        let picker = ReaderProfilePickerView(store: InMemoryReaderProfileStore(), styleSheet: .current)
+        let host = InspectorHostView()
+        host.styleSheet = .current
+        host.setContent(picker, section: .context, title: "Reader Profiles")
+
+        #expect(host.floatingFittingHeight >= picker.fittedContentHeight,
+                "the inspector must ask for at least the form's own height")
+        #expect(picker.fittedContentHeight >= picker.fittingSize.height - 0.5,
+                "the declared height must never undercut the laid-out constraints")
+    }
 }
 
 @MainActor
