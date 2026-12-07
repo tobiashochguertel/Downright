@@ -633,10 +633,12 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
 
     /// The wash under the panel body. Clear glass alone leaves the document
     /// at text contrast behind the card, so labels and help text compete with
-    /// the prose underneath. This keeps the material's texture but restores a
-    /// text surface; Increase Contrast makes it effectively opaque.
+    /// the prose underneath. The default is effectively opaque: a panel is a
+    /// place to read, not a window onto the page. The remaining few percent
+    /// keep the rim and lensing from reading as a flat card; Increase
+    /// Contrast closes that too.
     static func panelWashAlpha(_ styleSheet: StyleSheet) -> CGFloat {
-        styleSheet.increaseContrast ? 0.97 : 0.86
+        styleSheet.increaseContrast ? 0.99 : 0.95
     }
 
     static func panelWashColor(_ styleSheet: StyleSheet) -> NSColor {
