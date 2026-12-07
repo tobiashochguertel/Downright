@@ -1,0 +1,40 @@
+# Development tasks for the Downright fork.
+#
+# `mise run downright:deploy` builds the Release bundle, quits every running
+# Downright, and installs the result into /Applications. `downright:run` does
+# the same and opens the installed app, so the next window is the new build.
+#
+# PRODUCTION stays off: this fork must not adopt upstream's Sparkle feed, or
+# the next update would replace it with ezzy1630's release. The real bundle
+# identifier is kept so Launch Services, Quick Look and the `down` CLI keep
+# resolving to this app.
+[env]
+PRODUCTION = "0"
+DOWNRIGHT_HOST_BUNDLE_IDENTIFIER = "com.ezzy.downright"
+
+[tasks."downright:build"]
+description = "Build Downright.app (Release, full Quick Look and thumbnail extensions)"
+run = "Scripts/bundle-xcode-app.sh"
+
+[tasks."downright:test"]
+description = "Run the Swift suites through the repository test gate"
+run = "Scripts/test.sh"
+
+[tasks."downright:check"]
+description = "Run the full source gate: tests, versions, theme contrast"
+run = "Scripts/check.sh"
+
+[tasks."downright:deploy"]
+description = "Build, quit every running Downright, and install into /Applications"
+depends = ["downright:build"]
+run = [
+  # The installer refuses to swap a running app, and this task's contract is
+  # that the next launch is the build it just made.
+  "killall Downright 2>/dev/null || true",
+  'APP_SOURCE="$PWD/.build-xcode/Build/Products/Release/Downright.app" Scripts/install.sh',
+]
+
+[tasks."downright:run"]
+description = "Deploy, then open the freshly installed Downright"
+depends = ["downright:deploy"]
+run = "open -a /Applications/Downright.app"
