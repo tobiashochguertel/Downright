@@ -74,6 +74,87 @@ struct ReaderProfileTests {
         #expect(store.profiles[0].name == "Team")
         #expect(!store.profiles[0].isBuiltIn)
     }
+
+    // MARK: - The chosen profile is presentation, not a transient preview
+
+    @Test
+    func profileMeasureSurvivesAPreferenceChange() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+
+        let wide = ReaderProfile(id: "wide", name: "Wide", measureCharacters: 120)
+        controller.applyReaderProfile(wide)
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters == 120)
+
+        NotificationCenter.default.post(name: Preferences.didChange, object: nil)
+
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters == 120,
+                "a preference notification rebuilds the sheet; it must not drop the profile")
+        #expect(controller.readerProfile.measureCharacters == 120)
+    }
+
+    @Test
+    func profileMeasureSurvivesAThemeSwitch() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let originalTheme = ThemeStore.shared.current.name
+        defer { ThemeStore.shared.select(named: originalTheme) }
+
+        let wide = ReaderProfile(id: "wide", name: "Wide", measureCharacters: 120)
+        controller.applyReaderProfile(wide)
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters == 120)
+
+        let otherTheme = try #require(
+            ThemeStore.shared.themes.map(\.name).first { $0 != originalTheme }
+        )
+        ThemeStore.shared.select(named: otherTheme)
+
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters == 120,
+                "switching the theme must keep the reader's measure")
+        #expect(controller.primaryContainer.textView.styleSheet.theme.typography.measureCharacters == 120)
+    }
+
+    @Test
+    func fullWidthSurvivesAPreferenceChange() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+
+        let full = ReaderProfile(
+            id: "full", name: "Full",
+            measureCharacters: TypographyConfig.fullWidthMeasure
+        )
+        controller.applyReaderProfile(full)
+
+        NotificationCenter.default.post(name: Preferences.didChange, object: nil)
+
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters
+                == TypographyConfig.fullWidthMeasure)
+    }
+
+    @Test
+    func openingThePickerDoesNotChangeThePresentation() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let before = controller.activeStyleSheet.theme.typography.measureCharacters
+
+        controller.showReaderProfiles()
+
+        #expect(controller.activeStyleSheet.theme.typography.measureCharacters == before,
+                "opening Reader Profiles is a look, not a change")
+    }
+
+    @Test
+    func primeSelectionDoesNotPreview() {
+        let store = InMemoryReaderProfileStore()
+        let picker = ReaderProfilePickerView(store: store, styleSheet: .current)
+        let delegate = ReaderProfileDelegateSpy()
+        picker.delegate = delegate
+
+        picker.primeSelection(id: ReaderProfileID.presentation.rawValue)
+
+        #expect(picker.selectedProfile.name == "Presentation")
+        #expect(delegate.previewed.isEmpty)
+    }
 }
 
 @MainActor

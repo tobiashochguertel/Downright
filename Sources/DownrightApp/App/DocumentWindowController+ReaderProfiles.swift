@@ -4,7 +4,10 @@ import ObjectiveC
 
 private final class ReaderProfileControllerState: NSObject {
     var profile = ReaderProfile.builtIns[0]
-    var baseTheme: Theme?
+    /// True once the reader has chosen a profile in this window. Until then the
+    /// app's Typography settings own the measure; after it, the profile is the
+    /// presentation and every style-sheet rebuild must carry it.
+    var isApplied = false
     /// The open picker, so the command can close the one it opened.  The
     /// picker's delegate reference back to the controller is weak.
     var picker: ReaderProfilePickerView?
@@ -30,6 +33,28 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
     /// markdown document and does not select or modify a color theme.
     var readerProfile: ReaderProfile { readerProfileState.profile }
 
+    /// The one place a style sheet is composed for this window.
+    ///
+    /// Theme, appearance and preference changes all rebuild the sheet from the
+    /// theme; an active Reader Profile is an overlay on that base, not a
+    /// transient preview. Without this the measure and type scale vanished on
+    /// the next theme switch until the picker reapplied them.
+    func makeStyleSheet(theme: Theme, appearance: NSAppearance) -> StyleSheet {
+        let state = readerProfileState
+        guard state.isApplied else {
+            return Self.baseStyleSheet(theme: theme, appearance: appearance)
+        }
+        var configured = theme
+        configured.typography = Preferences.shared.effectiveTypography
+        configured.typography.bodySize *= state.profile.typographyScale.value
+        configured.typography.measureCharacters = state.profile.measureCharacters
+        return StyleSheet(
+            theme: configured,
+            appearance: appearance,
+            reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil
+        )
+    }
+
     /// The command toggles, like every other panel command.  Building a fresh
     /// picker on each invocation replaced the panel instead of closing it, so
     /// the command had no off state.
@@ -42,31 +67,24 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         let picker = ReaderProfilePickerView(store: readerProfileState.store, styleSheet: activeStyleSheet)
         picker.delegate = self
         readerProfileState.picker = picker
-        // Establishes the Revert baseline: without a selection the picker has
-        // nothing to revert a preview to.
-        picker.selectProfile(id: readerProfile.id)
+        // Establishes the selection and the Revert baseline without applying
+        // it. Opening the panel must not change the document's presentation.
+        picker.primeSelection(id: readerProfile.id)
         installTrailing(picker, title: Command.readerProfiles.panelTitle)
     }
 
     func applyReaderProfile(_ profile: ReaderProfile) {
         let state = readerProfileState
         state.profile = profile
-        if state.baseTheme == nil || state.baseTheme?.name != activeStyleSheet.theme.name {
-            state.baseTheme = activeStyleSheet.theme
-        }
+        state.isApplied = true
 
-        var theme = state.baseTheme ?? activeStyleSheet.theme
-        var typography = theme.typography
-        typography.bodySize = max(10, min(28, typography.bodySize * profile.typographyScale.value))
-        typography.measureCharacters = profile.measureCharacters
-        theme.typography = typography
-        let reduceMotion = profile.motionPreference == .reduced ? true : nil
-        let sheet = StyleSheet(
-            theme: theme,
-            appearance: window?.effectiveAppearance ?? NSApp.effectiveAppearance,
-            reduceMotionOverride: reduceMotion
+        // Always compose from the theme itself. `activeStyleSheet` already
+        // carries the profile's scaled type, so deriving a "base" from it made
+        // repeated previews compound the scale.
+        activeStyleSheet = makeStyleSheet(
+            theme: ThemeStore.shared.current,
+            appearance: window?.effectiveAppearance ?? NSApp.effectiveAppearance
         )
-        activeStyleSheet = sheet
         applyStyleSheet()
 
         window?.toolbar?.displayMode = .iconOnly
