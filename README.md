@@ -169,6 +169,11 @@ when you click into it or select text inside it; typing in the table still
 shows the Markdown so in-place edits stay visible. **Source** and **Edit
 Table…** are unaffected, so a locked-looking table is still fully editable.
 
+Also in **Settings → Editor**, **Keep single newlines as line breaks** follows
+the CommonMark "breaks" option: each source line of a paragraph is rendered on
+its own line in the viewer and in HTML/PDF export, instead of being joined with
+spaces. The file is never changed, and explicit hard breaks keep working.
+
 In **Settings → General**, When the last document closes offers **Show start
 window**, **Quit Downright**, and **Do nothing**. The default remains Show start
 window; closing a document with unsaved changes still offers the normal save

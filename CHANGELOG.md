@@ -12,6 +12,15 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-07
+
+### Added
+
+- **Keep single newlines as line breaks** (Settings → Editor). CommonMark joins
+  the lines of a paragraph with spaces; this option renders each source line on
+  its own line in the viewer and in HTML/PDF export. The file is never changed.
+  Explicit hard breaks (two trailing spaces or a backslash) behave as before.
+
 ## [1.2.1] - 2026-12-07
 
 ### Fixed
