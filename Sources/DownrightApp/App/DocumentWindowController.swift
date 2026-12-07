@@ -2012,6 +2012,12 @@ final class DocumentWindowController: NSWindowController {
         surface.layoutSubtreeIfNeeded()
     }
 
+    /// Test seam for the floating height policy.
+    func floatingHeightCapForTesting() -> CGFloat? {
+        guard let surface = floatingSurface, let target = window?.contentView else { return nil }
+        return floatingHeightCap(in: target, for: surface)
+    }
+
     /// Task edits reshape the list's rows; a floating surface re-fits itself
     /// to the new content next turn, once the parse has repopulated the panel.
     /// Internal: the panel delegate lives in a sibling file.
@@ -2180,6 +2186,10 @@ final class DocumentWindowController: NSWindowController {
     private func inspectorSelectionDidChange(_ section: InspectorSection?) {
         progressRing.isActive = section == .tasks
         refreshToolbarSelectionState()
+        // Each section has its own height (a form, a list, the outline). The
+        // tab switch used to keep the previous section's frame, which is why
+        // Document could open as a 200pt strip.
+        refitFloatingSurface()
         cancelSiblingSearch()
         if let bar = visibleFindBar, searchInspector != nil {
             runFind(bar.currentQuery, scrollToMatch: false)

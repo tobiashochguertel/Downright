@@ -80,7 +80,7 @@ final class FloatingPanelWindow: NSPanel {
 final class FloatingPanelSurface: Motion.SpringSurfaceView {
     enum Top {
         /// The ceiling leaves a readable document margin below the toolbar.
-        static let windowHeightFraction: CGFloat = 0.6
+        static let windowHeightFraction: CGFloat = 0.78
         static let minimumContentHeight: CGFloat = 132
         static let pourSliverHeight: CGFloat = 22
         static let cornerRadius: CGFloat = PanelMetrics.floatingSurfaceRadius

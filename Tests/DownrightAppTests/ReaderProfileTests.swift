@@ -308,6 +308,33 @@ struct ReaderProfileTests {
         #expect(host.content(for: .context) is DocumentLensView)
     }
 
+    @Test
+    func switchingTabsGivesTheSelectedSectionAUsableHeight() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.setContentSize(NSSize(width: 1020, height: 700))
+        window.layoutIfNeeded()
+
+        controller.toggleTaskPanel()
+        let surface = try #require(controller.floatingSurface)
+        surface.settleForTesting()
+        let host = try #require(controller.inspectorHost)
+
+        host.select(.context)
+        surface.settleForTesting()
+        let facts = "cap=\(controller.floatingHeightCapForTesting() ?? -1) min=\(host.floatingMinimumHeight) fit=\(host.floatingFittingHeight)"
+        #expect(host.selectedSection == .context)
+        #expect(host.floatingFittingHeight >= 400, "the Document outline needs room; \(facts)")
+        #expect(host.floatingMinimumHeight >= 300, "the Document pane needs a usable minimum; \(facts)")
+        #expect((controller.floatingHeightCapForTesting() ?? 0) >= 400,
+                "the height cap must let the outline use the taller pane; \(facts)")
+
+        host.select(.readerProfiles)
+        #expect(host.floatingFittingHeight >= 300)
+        #expect(host.floatingMinimumHeight >= 300)
+    }
+
 }
 
 @MainActor
