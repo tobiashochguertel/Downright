@@ -277,6 +277,37 @@ struct ReaderProfileTests {
                 "a short window must scroll the form, not compress its rows; \(facts)")
     }
 
+    @Test
+    func everyInspectorTabIsAvailableBeforeItHasBeenVisited() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.toggleTaskPanel()
+        let host = try #require(controller.inspectorHost)
+
+        #expect(host.switcherEnabledStatesForTesting.allSatisfy { $0 },
+                "opening Tasks must not leave History, Profiles or Document disabled")
+    }
+
+    @Test
+    func choosingAnUnvisitedTabMaterializesItsPanel() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.toggleTaskPanel()
+        let host = try #require(controller.inspectorHost)
+
+        host.select(.readerProfiles)
+        #expect(host.selectedSection == .readerProfiles)
+        #expect(host.content(for: .readerProfiles) is ReaderProfilePickerView)
+
+        host.select(.history)
+        #expect(host.selectedSection == .history)
+        #expect(host.content(for: .history) is HistoryInspectorView)
+
+        host.select(.context)
+        #expect(host.selectedSection == .context)
+        #expect(host.content(for: .context) is DocumentLensView)
+    }
+
 }
 
 @MainActor

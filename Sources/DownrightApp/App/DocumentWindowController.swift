@@ -2051,23 +2051,35 @@ final class DocumentWindowController: NSWindowController {
             closeTaskPanel()
             return
         }
-        let panel = taskPanel ?? TaskPanelView()
-        if taskPanel == nil {
-            panel.delegate = self
-            panel.styleSheet = activeStyleSheet
-            panel.onContentSizeChange = { [weak self] in self?.refitFloatingSurface() }
-            panel.onImmediateContentSizeChange = { [weak self] in
+        showInInspector(ensureTaskPanel(), section: .tasks)
+        progressRing.isActive = true
+    }
+
+    /// The Tasks body, created once per window. The inspector's tab provider
+    /// uses this too, so choosing Tasks from the tab strip is the same panel
+    /// the toolbar button opens.
+    @discardableResult
+    func ensureTaskPanel() -> TaskPanelView {
+        let panel: TaskPanelView
+        if let existing = taskPanel {
+            panel = existing
+        } else {
+            let created = TaskPanelView()
+            created.delegate = self
+            created.styleSheet = activeStyleSheet
+            created.onContentSizeChange = { [weak self] in self?.refitFloatingSurface() }
+            created.onImmediateContentSizeChange = { [weak self] in
                 self?.refitFloatingSurface(animated: false)
             }
-            taskPanel = panel
+            created.onClose = { [weak self] in self?.closeTaskPanel() }
+            taskPanel = created
+            panel = created
         }
         // Build the final row model before the floating surface measures its
         // target. Measuring while the empty model is still installed reserves
         // the empty-state height and leaves dead space after the rows arrive.
         panel.update(tasks: markdownDocument.parsed.tasks, headings: markdownDocument.parsed.headings)
-        panel.onClose = { [weak self] in self?.closeTaskPanel() }
-        showInInspector(panel, section: .tasks)
-        progressRing.isActive = true
+        return panel
     }
 
     /// `⌘N` normally belongs to the application New Document command. While
@@ -2138,8 +2150,14 @@ final class DocumentWindowController: NSWindowController {
             created.onSelectionChange = { [weak self] section in
                 self?.inspectorSelectionDidChange(section)
             }
+            created.contentProvider = { [weak self] section in
+                self?.inspectorContent(for: section)
+            }
             inspectorHost = created
             host = created
+        }
+        host.contentProvider = { [weak self] section in
+            self?.inspectorContent(for: section)
         }
         if floatingSurface == nil {
             floatingFocusRestoreView = window?.firstResponder as? NSView
@@ -2160,6 +2178,8 @@ final class DocumentWindowController: NSWindowController {
     }
 
     private func inspectorSelectionDidChange(_ section: InspectorSection?) {
+        progressRing.isActive = section == .tasks
+        refreshToolbarSelectionState()
         cancelSiblingSearch()
         if let bar = visibleFindBar, searchInspector != nil {
             runFind(bar.currentQuery, scrollToMatch: false)
