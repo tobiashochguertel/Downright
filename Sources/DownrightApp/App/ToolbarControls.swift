@@ -329,25 +329,28 @@ final class ToolbarDocumentIdentityView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
-        if textColumn.frame.contains(local) {
-            showPathMenu(nil)
+        if proxyButton.frame.insetBy(dx: -2, dy: -2).contains(local) {
+            super.mouseDown(with: event)
             return
         }
-        super.mouseDown(with: event)
+        // The whole identity is the target: icon, name, subtitle and the
+        // padding between them. A title that only responds on its glyphs
+        // reads as broken.
+        showPathMenu(nil)
     }
 
     override func rightMouseDown(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
-        if textColumn.frame.contains(local) {
-            showPathMenu(nil)
+        if proxyButton.frame.insetBy(dx: -2, dy: -2).contains(local) {
+            super.rightMouseDown(with: event)
             return
         }
-        super.rightMouseDown(with: event)
+        showPathMenu(nil)
     }
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        addCursorRect(textColumn.frame, cursor: .pointingHand)
+        addCursorRect(bounds, cursor: .pointingHand)
     }
 
     @objc private func showPathMenu(_ sender: Any?) {
