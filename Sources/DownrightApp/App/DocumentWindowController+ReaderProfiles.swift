@@ -59,11 +59,23 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
     /// picker on each invocation replaced the panel instead of closing it, so
     /// the command had no off state.
     func showReaderProfiles() {
-        if let picker = readerProfileState.picker {
-            dismissTrailing(picker)
-            readerProfileState.picker = nil
+        // The cached picker is only a live panel while a surface is up and the
+        // host still owns it. The close button dismisses the surface without
+        // clearing this reference, so trusting it turned the next menu click
+        // into a no-op cleanup and only the one after that opened the panel.
+        if let picker = readerProfileState.picker, floatingSurface != nil,
+           inspectorHost?.content(for: .context) === picker {
+            if inspectorHost?.selectedSection == .context {
+                dismissTrailing(picker)
+                readerProfileState.picker = nil
+            } else {
+                // The command opened the inspector on another tab; show the
+                // picker instead of tearing the whole surface down.
+                showInInspector(picker, section: .context, title: Command.readerProfiles.panelTitle)
+            }
             return
         }
+        readerProfileState.picker = nil
         let picker = ReaderProfilePickerView(store: readerProfileState.store, styleSheet: activeStyleSheet)
         picker.delegate = self
         readerProfileState.picker = picker

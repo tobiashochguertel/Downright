@@ -181,6 +181,72 @@ struct ReaderProfileTests {
         #expect(picker.fittedContentHeight >= picker.fittingSize.height - 0.5,
                 "the declared height must never undercut the laid-out constraints")
     }
+
+    // MARK: - Inspector presentation state
+
+    @Test
+    func tasksAloneStillShowsTheInspectorTabs() {
+        let host = InspectorHostView()
+        host.setContent(NSView(), section: .tasks)
+
+        #expect(host.switcherIsVisibleForTesting,
+                "a Tasks-only inspector keeps its tab strip; unvisited tabs are disabled")
+        host.removeContent(section: .tasks)
+        #expect(!host.switcherIsVisibleForTesting)
+    }
+
+    @Test
+    func searchOnlyHostKeepsTheSlimHeader() {
+        let host = InspectorHostView()
+        host.setContent(NSView(), section: .search)
+
+        #expect(!host.switcherIsVisibleForTesting)
+    }
+
+    @Test
+    func readerProfilesReopensOnTheFirstClickAfterClose() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.showReaderProfiles()
+        let surface = controller.floatingSurface
+        #expect(surface != nil)
+        controller.closeInspector()
+        surface?.settleForTesting()
+        #expect(controller.floatingSurface == nil)
+
+        controller.showReaderProfiles()
+
+        #expect(controller.floatingSurface != nil,
+                "the first invocation after a close must open, not just clear stale state")
+        #expect(controller.inspectorHost?.selectedSection == .context)
+    }
+
+    @Test
+    func readerProfilesSwitchesBackFromTasksInsteadOfClosing() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.toggleTaskPanel()
+        #expect(controller.inspectorHost?.selectedSection == .tasks)
+
+        controller.showReaderProfiles()
+
+        #expect(controller.floatingSurface != nil)
+        #expect(controller.inspectorHost?.selectedSection == .context)
+    }
+
+    @Test
+    func readerProfilesTogglesOffWhenAlreadyShowing() {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.showReaderProfiles()
+        let surface = controller.floatingSurface
+        #expect(surface != nil)
+
+        controller.showReaderProfiles()
+        surface?.settleForTesting()
+
+        #expect(controller.floatingSurface == nil)
+    }
 }
 
 @MainActor
