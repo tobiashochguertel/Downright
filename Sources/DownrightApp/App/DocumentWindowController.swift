@@ -2098,15 +2098,19 @@ final class DocumentWindowController: NSWindowController {
 
     /// `title` names the surface after the command that opened it; without one
     /// the header keeps the section's generic name.
-    func installTrailing(_ view: NSView, title: String? = nil) {
+    func installTrailing(
+        _ view: NSView,
+        section: InspectorSection = .context,
+        title: String? = nil
+    ) {
         // The title must be in place before the surface measures its header:
         // with Tasks mounted, the switcher hides a generic title row but not
         // a command name, and a title set afterwards left the body 22pt short.
-        showInInspector(view, section: .context, title: title)
+        showInInspector(view, section: section, title: title)
     }
 
-    func dismissTrailing(_ view: NSView) {
-        inspectorHost?.removeContent(view, section: .context)
+    func dismissTrailing(_ view: NSView, section: InspectorSection = .context) {
+        inspectorHost?.removeContent(view, section: section)
         if inspectorHost?.hasContent != true { closeInspector() }
         else { refreshToolbarSelectionState() }
     }

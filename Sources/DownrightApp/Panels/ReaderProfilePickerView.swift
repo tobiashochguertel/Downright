@@ -7,6 +7,13 @@ protocol ReaderProfilePickerDelegate: AnyObject {
     func readerProfilePicker(_ picker: ReaderProfilePickerView, didSelect profile: ReaderProfile)
 }
 
+/// A flipped form container. The picker's content is taller than a short
+/// window allows; scrolling it keeps every row at its intrinsic height instead
+/// of letting Auto Layout compress the rows into each other.
+private final class ReaderProfileFormView: NSView {
+    override var isFlipped: Bool { true }
+}
+
 /// A transient, keyboard-first profile picker. Profiles own reader metrics;
 /// themes and colors stay in ThemeStore.
 @MainActor
@@ -41,6 +48,11 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
     private let measureChoices = TypographyConfig.measureChoices.map(Int.init)
     private var controls: [NSPopUpButton] = []
     private var controlLabels: [NSTextField] = []
+    private let scrollView = NSScrollView()
+    private let form = ReaderProfileFormView()
+    /// Drives the document view's height so the scroll view knows how much
+    /// content it is scrolling.
+    private var formHeight: NSLayoutConstraint!
     private var isReloading = false
 
     convenience init() { self.init(store: JSONReaderProfileStore(url: AppPaths.supportDirectory.appendingPathComponent("reader-profiles.json"))) }
@@ -98,37 +110,57 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
     private func buildInterface() {
         installBackdrop(backdrop)
 
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scrollView)
+        form.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.documentView = form
+        formHeight = form.heightAnchor.constraint(equalToConstant: 1)
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            form.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
+            form.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
+            form.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
+            formHeight,
+        ])
+
         for (field, font) in [(titleLabel, PanelFont.title), (detailLabel, PanelFont.secondary)] {
             field.font = font
             field.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(field)
+            form.addSubview(field)
         }
 
         profilePopup.target = self
         profilePopup.action = #selector(profileChanged(_:))
         profilePopup.setAccessibilityLabel(L10n.tr("Reader profile"))
         profilePopup.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(profilePopup)
+        form.addSubview(profilePopup)
 
         nameField.placeholderString = L10n.tr("Custom profile name")
         nameField.font = PanelFont.row
         nameField.setAccessibilityLabel(L10n.tr("Custom profile name"))
         nameField.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(nameField)
+        form.addSubview(nameField)
 
         saveButton.bezelStyle = .rounded
         saveButton.target = self
         saveButton.action = #selector(saveCustom(_:))
         saveButton.setAccessibilityLabel(L10n.tr("Save reader profile as custom"))
         saveButton.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(saveButton)
+        form.addSubview(saveButton)
 
         deleteButton.bezelStyle = .rounded
         deleteButton.target = self
         deleteButton.action = #selector(deleteCustom(_:))
         deleteButton.setAccessibilityLabel(L10n.tr("Delete custom reader profile"))
         deleteButton.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(deleteButton)
+        form.addSubview(deleteButton)
 
         addControl(label: L10n.tr("Typography scale"), titles: ReaderTypographyScale.allCases.map(\.title))
         addControl(label: L10n.tr("Measure width"), titles: measureChoices.map { L10n.measureTitle(CGFloat($0)) })
@@ -154,24 +186,24 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
         dismissRow.alignment = .centerY
         dismissRow.spacing = 8
         dismissRow.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(dismissRow)
+        form.addSubview(dismissRow)
 
         NSLayoutConstraint.activate([
-            dismissRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -PanelMetrics.inset),
-            dismissRow.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: PanelMetrics.inset),
+            dismissRow.trailingAnchor.constraint(equalTo: form.trailingAnchor, constant: -PanelMetrics.inset),
+            dismissRow.leadingAnchor.constraint(greaterThanOrEqualTo: form.leadingAnchor, constant: PanelMetrics.inset),
             dismissRow.topAnchor.constraint(
                 equalTo: (controls.last ?? saveButton).bottomAnchor, constant: 14
             ),
-            dismissRow.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -PanelMetrics.inset),
+            dismissRow.bottomAnchor.constraint(lessThanOrEqualTo: form.bottomAnchor, constant: -PanelMetrics.inset),
         ])
 
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: PanelMetrics.inset),
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            titleLabel.leadingAnchor.constraint(equalTo: form.leadingAnchor, constant: PanelMetrics.inset),
+            titleLabel.topAnchor.constraint(equalTo: form.topAnchor, constant: 10),
             detailLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             detailLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
             profilePopup.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            profilePopup.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -PanelMetrics.inset),
+            profilePopup.trailingAnchor.constraint(equalTo: form.trailingAnchor, constant: -PanelMetrics.inset),
             profilePopup.topAnchor.constraint(equalTo: detailLabel.bottomAnchor, constant: 12),
             nameField.leadingAnchor.constraint(equalTo: profilePopup.leadingAnchor),
             nameField.trailingAnchor.constraint(equalTo: profilePopup.trailingAnchor),
@@ -200,14 +232,14 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
         popup.translatesAutoresizingMaskIntoConstraints = false
         controls.append(popup)
         controlLabels.append(name)
-        addSubview(name)
-        addSubview(popup)
+        form.addSubview(name)
+        form.addSubview(popup)
         let previous = controls.dropLast().last
         let top = previous?.bottomAnchor ?? saveButton.bottomAnchor
         NSLayoutConstraint.activate([
-            name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: PanelMetrics.inset),
+            name.leadingAnchor.constraint(equalTo: form.leadingAnchor, constant: PanelMetrics.inset),
             name.topAnchor.constraint(equalTo: top, constant: 10),
-            popup.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -PanelMetrics.inset),
+            popup.trailingAnchor.constraint(equalTo: form.trailingAnchor, constant: -PanelMetrics.inset),
             popup.centerYAnchor.constraint(equalTo: name.centerYAnchor),
             popup.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 8),
             popup.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
@@ -221,7 +253,15 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
     /// a bezelled button, which collapsed this chain and let the rows overlap;
     /// the panel's height is therefore declared from the same metrics its
     /// constraints use.
-    var fittedContentHeight: CGFloat {
+    var fittedContentHeight: CGFloat { measuredContentHeight() }
+
+    override func layout() {
+        super.layout()
+        let height = measuredContentHeight()
+        if abs(formHeight.constant - height) > 0.5 { formHeight.constant = height }
+    }
+
+    private func measuredContentHeight() -> CGFloat {
         let top = 10 + intrinsicHeight(titleLabel) + 2 + intrinsicHeight(detailLabel)
         let profile = 12 + intrinsicHeight(profilePopup)
         let name = 8 + intrinsicHeight(nameField)
@@ -230,18 +270,16 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
             total + 10 + max(intrinsicHeight(row.0), intrinsicHeight(row.1))
         }
         let dismiss = 14 + max(intrinsicHeight(revertButton), intrinsicHeight(doneButton))
-        let declared = top + profile + name + actions + rows + dismiss + PanelMetrics.inset
-        // Never undercut the constraints the rows actually use. Off-window
-        // `fittingSize` can be zero (the bug this replaces); once laid out it
-        // can be a few points larger than the intrinsic sum, and the panel
-        // must follow the larger value.
-        let measured = fittingSize.height
-        return max(declared, measured.isFinite ? measured : 0)
+        return top + profile + name + actions + rows + dismiss + PanelMetrics.inset
     }
 
     /// The window cap may not squeeze a form below the height its own rows
     /// need; unlike a scrolling list, this panel has nowhere to put the extra.
     var minimumFloatingContentHeight: CGFloat { fittedContentHeight }
+
+    /// The form's laid-out height and the viewport it scrolls inside.
+    var formHeightForTesting: CGFloat { form.frame.height }
+    var visibleFormHeightForTesting: CGFloat { scrollView.contentView.bounds.height }
 
     private func intrinsicHeight(_ view: NSView) -> CGFloat {
         let intrinsic = view.intrinsicContentSize.height

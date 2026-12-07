@@ -64,14 +64,14 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         // clearing this reference, so trusting it turned the next menu click
         // into a no-op cleanup and only the one after that opened the panel.
         if let picker = readerProfileState.picker, floatingSurface != nil,
-           inspectorHost?.content(for: .context) === picker {
-            if inspectorHost?.selectedSection == .context {
-                dismissTrailing(picker)
+           inspectorHost?.content(for: .readerProfiles) === picker {
+            if inspectorHost?.selectedSection == .readerProfiles {
+                dismissTrailing(picker, section: .readerProfiles)
                 readerProfileState.picker = nil
             } else {
                 // The command opened the inspector on another tab; show the
                 // picker instead of tearing the whole surface down.
-                showInInspector(picker, section: .context, title: Command.readerProfiles.panelTitle)
+                showInInspector(picker, section: .readerProfiles, title: Command.readerProfiles.panelTitle)
             }
             return
         }
@@ -82,7 +82,7 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         // Establishes the selection and the Revert baseline without applying
         // it. Opening the panel must not change the document's presentation.
         picker.primeSelection(id: readerProfile.id)
-        installTrailing(picker, title: Command.readerProfiles.panelTitle)
+        installTrailing(picker, section: .readerProfiles)
     }
 
     func applyReaderProfile(_ profile: ReaderProfile) {
