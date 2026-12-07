@@ -14,14 +14,14 @@ struct FloatingPanelLegibilityTests {
         let sheet = StyleSheet.current
         let alpha = FloatingPanelSurface.panelWashAlpha(sheet)
 
-        #expect(alpha >= 0.8, "a wash below 0.8 leaves body text legible through the panel")
-        #expect(alpha < 1, "the panel should keep some glass character, not become a flat card")
+        #expect(alpha >= 0.92, "a panel body below 0.92 still ghosts the document through its text")
+        #expect(alpha < 1, "the rim and lensing should keep a trace of the material")
     }
 
     @Test func theGlassWashIsNotClear() {
         let color = FloatingPanelSurface.panelWashColor(.current)
 
-        #expect(color.alphaComponent >= 0.8)
+        #expect(color.alphaComponent >= 0.92)
         #expect(color.alphaComponent < 1)
     }
 
@@ -32,9 +32,9 @@ struct FloatingPanelLegibilityTests {
         let alpha = FloatingPanelSurface.panelWashAlpha(sheet)
 
         if sheet.increaseContrast {
-            #expect(alpha >= 0.95)
+            #expect(alpha >= 0.98)
         } else {
-            #expect(alpha <= 0.9)
+            #expect(alpha <= 0.97)
         }
     }
 }
