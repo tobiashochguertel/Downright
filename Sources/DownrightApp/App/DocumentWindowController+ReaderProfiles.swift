@@ -58,6 +58,30 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
     /// The command toggles, like every other panel command.  Building a fresh
     /// picker on each invocation replaced the panel instead of closing it, so
     /// the command had no off state.
+    /// The inspector's tab provider. Tasks and History are created by their
+    /// own commands; Reader Profiles and the default Document panel are here.
+    func inspectorContent(for section: InspectorSection) -> NSView? {
+        switch section {
+        case .tasks: return ensureTaskPanel()
+        case .history: return ensureHistoryInspector()
+        case .readerProfiles: return ensureReaderProfilePicker()
+        case .context: return ensureDocumentLensPanel()
+        case .search: return nil
+        }
+    }
+
+    /// The picker, created once per window and reused by both the command and
+    /// the Profiles tab.
+    @discardableResult
+    func ensureReaderProfilePicker() -> ReaderProfilePickerView {
+        if let picker = readerProfileState.picker { return picker }
+        let picker = ReaderProfilePickerView(store: readerProfileState.store, styleSheet: activeStyleSheet)
+        picker.delegate = self
+        readerProfileState.picker = picker
+        picker.primeSelection(id: readerProfile.id)
+        return picker
+    }
+
     func showReaderProfiles() {
         // The cached picker is only a live panel while a surface is up and the
         // host still owns it. The close button dismisses the surface without
@@ -75,14 +99,7 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
             }
             return
         }
-        readerProfileState.picker = nil
-        let picker = ReaderProfilePickerView(store: readerProfileState.store, styleSheet: activeStyleSheet)
-        picker.delegate = self
-        readerProfileState.picker = picker
-        // Establishes the selection and the Revert baseline without applying
-        // it. Opening the panel must not change the document's presentation.
-        picker.primeSelection(id: readerProfile.id)
-        installTrailing(picker, section: .readerProfiles)
+        installTrailing(ensureReaderProfilePicker(), section: .readerProfiles)
     }
 
     func applyReaderProfile(_ profile: ReaderProfile) {

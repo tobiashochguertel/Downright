@@ -33,6 +33,11 @@ final class InspectorHostView: NSView {
     private static let switcherSections: [InspectorSection] = [.tasks, .history, .readerProfiles, .context]
     var onClose: (() -> Void)?
     var onSelectionChange: ((InspectorSection?) -> Void)?
+    /// Materializes a section the first time its tab is chosen. Without it a
+    /// tab stayed disabled until some menu path had opened that panel once,
+    /// so the inspector's own switcher depended on the reader having visited
+    /// four different menus first.
+    var contentProvider: ((InspectorSection) -> NSView?)?
 
     /// The header is chrome like any other panel's, so it follows the theme
     /// rather than the system label colours (§11.3).  A host may assign this;
@@ -67,6 +72,9 @@ final class InspectorHostView: NSView {
 
     /// Test seam for the header shape.
     var switcherIsVisibleForTesting: Bool { !sectionControl.isHidden }
+    var switcherEnabledStatesForTesting: [Bool] {
+        (0..<Self.switcherSections.count).map { sectionControl.isEnabled(segment: $0) }
+    }
 
     private var titleHeight: NSLayoutConstraint!
     private var switcherHeight: NSLayoutConstraint!
@@ -127,7 +135,7 @@ final class InspectorHostView: NSView {
         sectionControl.setAccessibilityLabel(L10n.tr("Inspector sections"))
         sectionControl.setAccessibilityHelp(L10n.tr("Choose which inspector panel is shown"))
         for index in Self.switcherSections.indices {
-            sectionControl.setEnabled(false, forSegment: index)
+            sectionControl.setEnabled(true, forSegment: index)
         }
         sectionControl.translatesAutoresizingMaskIntoConstraints = false
 
@@ -254,6 +262,11 @@ final class InspectorHostView: NSView {
     /// `title` names the surface before the header is laid out, so a floating
     /// body measured right after this already counts a command-named row.
     func setContent(_ view: NSView, section: InspectorSection, title: String? = nil) {
+        install(view, section: section, title: title)
+        select(section)
+    }
+
+    private func install(_ view: NSView, section: InspectorSection, title: String? = nil) {
         if let old = views[section], old !== view { old.removeFromSuperview() }
         views[section] = view
         if let title { sectionTitles[section] = title }
@@ -261,10 +274,12 @@ final class InspectorHostView: NSView {
             sectionControl.setEnabled(true, forSegment: index)
         }
         installIfNeeded(view)
-        select(section)
     }
 
     func select(_ section: InspectorSection) {
+        if views[section] == nil, let provided = contentProvider?(section) {
+            install(provided, section: section)
+        }
         guard views[section] != nil else { return }
         let selectionChanged = selectedSection != section
         selectedSection = section
@@ -388,9 +403,6 @@ final class InspectorHostView: NSView {
     func removeContent(section: InspectorSection) {
         views.removeValue(forKey: section)?.removeFromSuperview()
         sectionTitles.removeValue(forKey: section)
-        if let index = Self.switcherSections.firstIndex(of: section) {
-            sectionControl.setEnabled(false, forSegment: index)
-        }
         guard selectedSection == section else { updateHeaderChrome(); return }
         if let fallback = views.keys.sorted(by: { $0.rawValue < $1.rawValue }).first {
             select(fallback)

@@ -732,13 +732,24 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     }
 
     func showHistoryInspector() {
-        let inspector = historyInspector ?? HistoryInspectorView(styleSheet: activeStyleSheet)
-        if historyInspector == nil {
-            inspector.delegate = self
-            historyInspector = inspector
+        showInInspector(ensureHistoryInspector(), section: .history)
+    }
+
+    /// The History body, created once per window and shared by the command and
+    /// the History tab.
+    @discardableResult
+    func ensureHistoryInspector() -> HistoryInspectorView {
+        let inspector: HistoryInspectorView
+        if let existing = historyInspector {
+            inspector = existing
+        } else {
+            let created = HistoryInspectorView(styleSheet: activeStyleSheet)
+            created.delegate = self
+            historyInspector = created
+            inspector = created
         }
         inspector.versions = markdownDocument.versions()
-        showInInspector(inspector, section: .history)
+        return inspector
     }
 
     func refreshToolbarSelectionState() {

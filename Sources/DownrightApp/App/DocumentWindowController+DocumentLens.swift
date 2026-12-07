@@ -17,24 +17,37 @@ extension DocumentWindowController: DocumentLensViewDelegate {
     }
 
     func toggleDocumentLensPanel() {
-        if let panel = documentLensPanel {
+        if let panel = documentLensPanel, floatingSurface != nil,
+           inspectorHost?.content(for: .context) === panel {
             dismissTrailing(panel)
             documentLensPanel = nil
             objc_setAssociatedObject(self, &documentLensThemeKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             return
         }
+        installTrailing(ensureDocumentLensPanel(), title: Command.documentLens.panelTitle)
+    }
 
-        let panel = DocumentLensView(styleSheet: activeStyleSheet)
-        panel.delegate = self
-        documentLensPanel = panel
-        configureDocumentLens(panel)
-        installTrailing(panel, title: Command.documentLens.panelTitle)
-
-        let observation = ThemeStore.shared.observe { [weak self, weak panel] theme in
-            guard let self, let panel, let window = self.window else { return }
-            panel.styleSheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+    /// The default Document tab. The outline is a useful, document-scoped
+    /// landing surface, and choosing the tab is the same panel the Contents
+    /// command opens.
+    @discardableResult
+    func ensureDocumentLensPanel() -> DocumentLensView {
+        let panel: DocumentLensView
+        if let existing = documentLensPanel {
+            panel = existing
+        } else {
+            let created = DocumentLensView(styleSheet: activeStyleSheet)
+            created.delegate = self
+            documentLensPanel = created
+            let observation = ThemeStore.shared.observe { [weak self, weak created] theme in
+                guard let self, let created, let window = self.window else { return }
+                created.styleSheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+            }
+            objc_setAssociatedObject(self, &documentLensThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            panel = created
         }
-        objc_setAssociatedObject(self, &documentLensThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        configureDocumentLens(panel)
+        return panel
     }
 
     func configureDocumentLens(_ panel: DocumentLensView) {
