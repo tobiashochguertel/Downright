@@ -50,7 +50,7 @@ struct ReaderProfileTests {
         store.saveCustomProfiles([profile])
         let picker = ReaderProfilePickerView(store: store)
         picker.selectProfile(id: profile.id)
-        let popup = try #require(picker.subviews.compactMap { $0 as? NSPopUpButton }.first { $0.accessibilityLabel() == "Measure width" })
+        let popup = try #require(allSubviews(of: picker).compactMap { $0 as? NSPopUpButton }.first { $0.accessibilityLabel() == "Measure width" })
         #expect(popup.titleOfSelectedItem == "83 characters")
         #expect(popup.itemTitles.contains("60 characters"))
         #expect(popup.itemTitles.contains("110 characters"))
@@ -174,7 +174,7 @@ struct ReaderProfileTests {
         let picker = ReaderProfilePickerView(store: InMemoryReaderProfileStore(), styleSheet: .current)
         let host = InspectorHostView()
         host.styleSheet = .current
-        host.setContent(picker, section: .context, title: "Reader Profiles")
+        host.setContent(picker, section: .readerProfiles, title: "Reader Profiles")
 
         #expect(host.floatingFittingHeight >= picker.fittedContentHeight,
                 "the inspector must ask for at least the form's own height")
@@ -218,7 +218,7 @@ struct ReaderProfileTests {
 
         #expect(controller.floatingSurface != nil,
                 "the first invocation after a close must open, not just clear stale state")
-        #expect(controller.inspectorHost?.selectedSection == .context)
+        #expect(controller.inspectorHost?.selectedSection == .readerProfiles)
     }
 
     @Test
@@ -231,7 +231,7 @@ struct ReaderProfileTests {
         controller.showReaderProfiles()
 
         #expect(controller.floatingSurface != nil)
-        #expect(controller.inspectorHost?.selectedSection == .context)
+        #expect(controller.inspectorHost?.selectedSection == .readerProfiles)
     }
 
     @Test
@@ -247,6 +247,36 @@ struct ReaderProfileTests {
 
         #expect(controller.floatingSurface == nil)
     }
+    @Test
+    func readerProfilesHasItsOwnInspectorSection() {
+        #expect(InspectorSection.readerProfiles.title == "Reader Profiles")
+        #expect(InspectorSection.readerProfiles.tabTitle == "Profiles",
+                "the tab strip stays short; the panel keeps the full name")
+    }
+
+    @Test
+    func shortWindowScrollsThePickerInsteadOfCompressingIt() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.setContentSize(NSSize(width: 1020, height: 360))
+        window.layoutIfNeeded()
+
+        controller.showReaderProfiles()
+        let surface = try #require(controller.floatingSurface)
+        surface.settleForTesting()
+        let host = try #require(controller.inspectorHost)
+        let picker = try #require(host.content(for: .readerProfiles) as? ReaderProfilePickerView)
+        let facts = "surface=\(surface.bounds.height) form=\(picker.formHeightForTesting) visible=\(picker.visibleFormHeightForTesting) fit=\(picker.fittedContentHeight)"
+
+        #expect(host.selectedSection == .readerProfiles)
+        #expect(picker.fittedContentHeight > 300, "\(facts)")
+        #expect(picker.formHeightForTesting >= picker.fittedContentHeight - 1,
+                "the form must keep its full height; \(facts)")
+        #expect(picker.formHeightForTesting > picker.visibleFormHeightForTesting,
+                "a short window must scroll the form, not compress its rows; \(facts)")
+    }
+
 }
 
 @MainActor
@@ -256,4 +286,8 @@ private final class ReaderProfileDelegateSpy: ReaderProfilePickerDelegate {
         previewed.append(profile)
     }
     func readerProfilePicker(_ picker: ReaderProfilePickerView, didSelect profile: ReaderProfile) { }
+}
+
+private func allSubviews(of view: NSView) -> [NSView] {
+    view.subviews + view.subviews.flatMap(allSubviews)
 }

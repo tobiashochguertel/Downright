@@ -4,16 +4,25 @@ import MarkdownRender
 enum InspectorSection: Int, CaseIterable, Equatable {
     case tasks = 0
     case history = 1
-    case context = 2
-    case search = 3
+    /// Reader presentation belongs to its own tab; it is not a document tool.
+    case readerProfiles = 2
+    case context = 3
+    case search = 4
 
     var title: String {
         switch self {
         case .search: L10n.tr("Search")
         case .tasks: L10n.tr("Tasks")
         case .history: L10n.tr("History")
+        case .readerProfiles: L10n.tr("Reader Profiles")
         case .context: L10n.tr("Document", context: "renderMode")
         }
+    }
+
+    /// Tab-strip label. The panel keeps the full title; the segment stays short
+    /// enough for four tabs in the floating width.
+    var tabTitle: String {
+        self == .readerProfiles ? L10n.tr("Profiles") : title
     }
 }
 
@@ -21,7 +30,7 @@ enum InspectorSection: Int, CaseIterable, Equatable {
 /// this view owns only its header, close affordance, and content lifecycle.
 @MainActor
 final class InspectorHostView: NSView {
-    private static let switcherSections: [InspectorSection] = [.tasks, .history, .context]
+    private static let switcherSections: [InspectorSection] = [.tasks, .history, .readerProfiles, .context]
     var onClose: (() -> Void)?
     var onSelectionChange: ((InspectorSection?) -> Void)?
 
@@ -83,7 +92,7 @@ final class InspectorHostView: NSView {
             firesOnMouseDown: true
         )
         sectionControl = PanelSegmentedControl(
-            items: Self.switcherSections.map(\.title),
+            items: Self.switcherSections.map(\.tabTitle),
             styleSheet: .current
         )
         super.init(frame: frameRect)
@@ -230,7 +239,7 @@ final class InspectorHostView: NSView {
             } else {
                 window?.makeFirstResponder(self)
             }
-        case .history, .search, nil:
+        case .history, .readerProfiles, .search, nil:
             window?.makeFirstResponder(self)
         }
     }
