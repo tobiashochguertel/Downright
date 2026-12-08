@@ -17,6 +17,25 @@ final class OpenDocumentsModel {
     static let shared = OpenDocumentsModel()
     static let didChange = Notification.Name("com.ezzy.downright.openDocumentsDidChange")
 
+    /// Brings one document window to the front. Selecting the tab-group member
+    /// first is what swaps a tab; `makeKeyAndOrderFront` then covers a window
+    /// that is not part of any group. Test seam: an offscreen fixture replaces
+    /// this so a click never asks the WindowServer for focus.
+    static var present: @MainActor (NSWindow) -> Void = { window in
+        if let group = window.tabGroup, group.selectedWindow !== window {
+            group.selectedWindow = window
+        }
+        if !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// The open documents, in open order. Production asks the app delegate;
+    /// tests register their own controllers instead of building an app.
+    static var openDocuments: @MainActor () -> [DocumentWindowController] = {
+        (NSApp.delegate as? AppDelegate)?.documentControllers ?? []
+    }
+
     private(set) var items: [Item] = []
     private var observers: [NSObjectProtocol] = []
 
@@ -37,9 +56,8 @@ final class OpenDocumentsModel {
     }
 
     func refresh() {
-        guard let delegate = NSApp.delegate as? AppDelegate else { return }
         let key = NSApp.keyWindow
-        let next = delegate.documentControllers.compactMap { controller -> Item? in
+        let next = Self.openDocuments().compactMap { controller -> Item? in
             guard let window = controller.window, window.isVisible else { return nil }
             let url = controller.markdownDocument.url
             return Item(
@@ -59,9 +77,7 @@ final class OpenDocumentsModel {
 
     func activate(_ id: ObjectIdentifier) {
         guard let window = items.first(where: { $0.id == id })?.window else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        if let group = window.tabGroup { group.selectedWindow = window }
-        window.makeKeyAndOrderFront(nil)
+        Self.present(window)
         refresh()
     }
 

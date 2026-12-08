@@ -44,6 +44,14 @@ final class VerticalTabsSidebarView: NSView {
     var preferredWidth: CGFloat { isCollapsed ? 46 : 220 }
     var rowCountForTesting: Int { rows.count }
 
+    /// Test seam: a point in the row's leading padding, in window coordinates.
+    /// The padding is the one spot no subview covers, so a synthetic click
+    /// reaches the row's own `mouseDown`.
+    func rowClickPointForTesting(_ id: ObjectIdentifier) -> NSPoint? {
+        guard let row = rows.first(where: { $0.id == id }) else { return nil }
+        return row.convert(NSPoint(x: row.bounds.minX + 3, y: row.bounds.midY), to: nil)
+    }
+
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
         super.init(frame: .zero)
