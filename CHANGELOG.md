@@ -10,6 +10,30 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.0] - 2026-12-08
+
+### Changed
+
+- **Documents live inside the window, not in windows of their own.** A window
+  is now a workspace: it owns its position, size, full-screen state and Space,
+  and only the document behind the tab bar changes. Moving or resizing the
+  window and then selecting a document keeps that window exactly where you put
+  it.
+- The horizontal tab bar is Downright's own strip, drawn inside the window.
+  Native macOS window tabs are left for what they are: joining two Downright
+  windows, each a full workspace with its own documents.
+- Ctrl-Tab and Ctrl-Shift-Tab cycle documents in both placements. Cmd-W closes
+  the document, not the window; the window's close button closes the workspace,
+  prompting for any unsaved document.
+- The session file records one window per workspace with its document list, and
+  upgrades a session written when every document was its own window.
+
+### Removed
+
+- The workaround that hid the native tab bar by dissolving tab groups and
+  ordering document windows out. It existed because AppKit no longer lets an app
+  hide a tab group's strip; not creating the group is the fix.
+
 ## [1.6.3] - 2026-12-08
 
 ### Fixed

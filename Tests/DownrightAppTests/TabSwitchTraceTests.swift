@@ -4,8 +4,8 @@ import Testing
 
 @testable import DownrightApp
 
-/// The switch measurement: a click is recorded where the surface sees it, and
-/// the same "became key" point finishes it for the sidebar and the native bar.
+/// The switch measurement: the surface records the click on the row, and the
+/// activation that follows reports click → document visible.
 @Suite("Tab switch trace", .serialized)
 @MainActor
 struct TabSwitchTraceTests {
@@ -13,9 +13,7 @@ struct TabSwitchTraceTests {
         var messages: [String] = []
     }
 
-    private func withCapture(
-        _ body: (Capture) throws -> Void
-    ) throws {
+    private func withCapture(_ body: (Capture) throws -> Void) throws {
         let suiteName = "tabswitch.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         let previousDefaults = AppLog.defaults
@@ -36,82 +34,55 @@ struct TabSwitchTraceTests {
         try body(capture)
     }
 
-    private func window() -> NSWindow {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: true
-        )
-        window.orderBack(nil)
-        return window
-    }
-
-    @Test func aSidebarClickIsMeasuredFromTheRowToTheKeyWindow() throws {
-        let source = window()
-        let target = window()
-        defer {
-            source.orderOut(nil)
-            target.orderOut(nil)
-        }
-
+    @Test func aVerticalClickIsMeasuredToTheDocumentThatAppears() throws {
+        let clicked = ObjectIdentifier(NSObject())
         try withCapture { capture in
-            // The row is drawn by the window being left, so that is the click.
-            TabSwitchTrace.noteVerticalClick(window: source)
-            TabSwitchTrace.becameKey(target)
+            TabSwitchTrace.noteVerticalClick(document: clicked)
+            TabSwitchTrace.finish(activated: clicked)
 
             #expect(capture.messages.count == 2)
-            #expect(capture.messages.first == "click source=vertical group=0")
+            #expect(capture.messages.first == "click source=vertical")
             #expect(capture.messages.last?.hasPrefix("switched source=vertical") == true)
-            #expect(capture.messages.last?.contains("same=false") == true)
-        }
-    }
-
-    @Test func switchingToTheWindowThatWasClickedReportsSame() throws {
-        let target = window()
-        defer { target.orderOut(nil) }
-
-        try withCapture { capture in
-            TabSwitchTrace.noteVerticalClick(window: target)
-            TabSwitchTrace.becameKey(target)
-
-            #expect(capture.messages.count == 2)
             #expect(capture.messages.last?.contains("same=true") == true)
         }
     }
 
-    @Test func aNativeBarClickUsesTheSameMeasurement() throws {
-        let target = window()
-        defer { target.orderOut(nil) }
-
+    @Test func switchingToADifferentDocumentReportsSameFalse() throws {
+        let clicked = NSObject()
+        let activated = NSObject()
         try withCapture { capture in
-            TabSwitchTrace.note(.horizontal, window: target, groupSize: 2)
-            TabSwitchTrace.becameKey(target)
+            TabSwitchTrace.noteVerticalClick(document: ObjectIdentifier(clicked))
+            TabSwitchTrace.finish(activated: ObjectIdentifier(activated))
 
-            #expect(capture.messages.count == 2)
+            #expect(capture.messages.last?.contains("same=false") == true)
+        }
+    }
+
+    @Test func aHorizontalBarClickUsesTheSameMeasurement() throws {
+        let clicked = ObjectIdentifier(NSObject())
+        try withCapture { capture in
+            TabSwitchTrace.noteHorizontalClick(document: clicked)
+            TabSwitchTrace.finish(activated: clicked)
+
             #expect(capture.messages.last?.contains("source=horizontal") == true)
-            #expect(capture.messages.last?.contains("group=2") == true)
         }
     }
 
     @Test func anOldClickIsNotReportedAsASwitch() throws {
-        let target = window()
-        defer { target.orderOut(nil) }
-
+        let clicked = ObjectIdentifier(NSObject())
         try withCapture { capture in
             TabSwitchTrace.staleAfter = .zero
-            TabSwitchTrace.noteVerticalClick(window: target)
-            TabSwitchTrace.becameKey(target)
+            TabSwitchTrace.noteVerticalClick(document: clicked)
+            TabSwitchTrace.finish(activated: clicked)
 
             #expect(capture.messages.count == 1, "only the click line; the switch is stale")
             #expect(TabSwitchTrace.pending == nil)
         }
     }
 
-    @Test func aKeyChangeWithoutAClickReportsNothing() throws {
-        let target = window()
-        defer { target.orderOut(nil) }
-
+    @Test func anActivationWithoutAClickReportsNothing() throws {
         try withCapture { capture in
-            TabSwitchTrace.becameKey(target)
+            TabSwitchTrace.finish(activated: ObjectIdentifier(NSObject()))
 
             #expect(capture.messages.isEmpty)
         }

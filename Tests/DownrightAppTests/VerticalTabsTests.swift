@@ -116,11 +116,11 @@ struct VerticalTabsTests {
         let items = [
             OpenDocumentsModel.Item(
                 id: ObjectIdentifier(NSObject()), title: "One.md", subtitle: "docs",
-                url: nil, isActive: true, window: nil
+                url: nil, isActive: true
             ),
             OpenDocumentsModel.Item(
                 id: ObjectIdentifier(NSObject()), title: "Two.md", subtitle: "",
-                url: nil, isActive: false, window: nil
+                url: nil, isActive: false
             ),
         ]
 
@@ -130,120 +130,5 @@ struct VerticalTabsTests {
         #expect(sidebar.preferredWidth == 220)
         sidebar.isCollapsed = true
         #expect(sidebar.preferredWidth == 46)
-    }
-}
-
-/// Grouping is the chrome decision: horizontal tabs are one tab group, a
-/// vertical placement is one window per document. AppKit can no longer hide a
-/// group's strip, so the vertical mode must not create the group.
-@Suite("Tab grouping", .serialized)
-@MainActor
-struct TabGroupingTests {
-    private func groupedPair() throws -> (first: DocumentWindowController, second: DocumentWindowController, firstWindow: NSWindow, secondWindow: NSWindow) {
-        let first = DocumentWindowController()
-        let second = DocumentWindowController()
-        let firstWindow = try #require(first.window)
-        let secondWindow = try #require(second.window)
-        firstWindow.animationBehavior = .none
-        secondWindow.animationBehavior = .none
-        // A previous test may have left the placement vertical, which sets
-        // `.disallowed` on new windows; this fixture needs a real group.
-        firstWindow.tabbingMode = .preferred
-        secondWindow.tabbingMode = .preferred
-        firstWindow.orderBack(nil)
-        secondWindow.orderBack(nil)
-        firstWindow.addTabbedWindow(secondWindow, ordered: .above)
-        let group = try #require(firstWindow.tabGroup, "the windows did not join a tab group")
-        group.selectedWindow = firstWindow
-        #expect(group.windows.count == 2)
-        return (first, second, firstWindow, secondWindow)
-    }
-
-    @Test func aVerticalPlacementTakesTheWindowsOutOfTheTabGroup() throws {
-        let pair = try groupedPair()
-        defer {
-            pair.first.close()
-            pair.second.close()
-        }
-
-        TabGrouping.adopt(
-            placement: .verticalLeading,
-            windows: [pair.firstWindow, pair.secondWindow],
-            active: pair.firstWindow
-        )
-
-        #expect(pair.firstWindow.tabGroup?.windows.count ?? 0 == 1)
-        #expect(pair.secondWindow.tabGroup?.windows.count ?? 0 == 1)
-        #expect(pair.firstWindow.tabGroup?.isTabBarVisible == false, "no group, no strip")
-        #expect(pair.secondWindow.isVisible, "a document that leaves the group stays open")
-    }
-
-    @Test func theHorizontalPlacementPutsThemBackIntoTabs() throws {
-        let pair = try groupedPair()
-        defer {
-            pair.first.close()
-            pair.second.close()
-        }
-        let windows = [pair.firstWindow, pair.secondWindow]
-        TabGrouping.adopt(placement: .verticalTrailing, windows: windows, active: pair.firstWindow)
-        #expect(pair.firstWindow.tabGroup?.windows.count ?? 0 == 1)
-
-        TabGrouping.adopt(placement: .horizontal, windows: windows, active: pair.firstWindow)
-
-        #expect(pair.firstWindow.tabGroup?.windows.count == 2)
-        #expect(pair.firstWindow.tabGroup?.isTabBarVisible == true)
-    }
-
-    @Test func aVerticalWindowIsCreatedWithoutTabGrouping() throws {
-        let previous = Preferences.shared.values
-        defer { Preferences.shared.update { $0 = previous } }
-
-        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
-        let vertical = DocumentWindowController()
-        defer { vertical.close() }
-        #expect(vertical.window?.tabbingMode == .disallowed, "a vertical document must not auto-tab")
-
-        Preferences.shared.update { $0.tabPlacement = .horizontal }
-        let horizontal = DocumentWindowController()
-        defer { horizontal.close() }
-        #expect(horizontal.window?.tabbingMode == .preferred)
-    }
-
-    @Test func revealingOneDocumentOrdersTheOthersOut() throws {
-        let first = DocumentWindowController()
-        let second = DocumentWindowController()
-        defer {
-            first.close()
-            second.close()
-        }
-        let firstWindow = try #require(first.window)
-        let secondWindow = try #require(second.window)
-        firstWindow.orderBack(nil)
-        secondWindow.orderBack(nil)
-
-        TabGrouping.reveal(secondWindow, windows: [firstWindow, secondWindow])
-
-        #expect(secondWindow.isVisible)
-        #expect(!firstWindow.isVisible)
-    }
-
-    @Test func aVerticalResizeCarriesOverToTheStackedDocuments() throws {
-        let first = DocumentWindowController()
-        let second = DocumentWindowController()
-        defer {
-            first.close()
-            second.close()
-        }
-        let firstWindow = try #require(first.window)
-        let secondWindow = try #require(second.window)
-        firstWindow.orderBack(nil)
-        secondWindow.orderBack(nil)
-        secondWindow.setFrame(NSRect(x: 100, y: 100, width: 400, height: 300), display: false)
-        let target = NSRect(x: 60, y: 80, width: 900, height: 700)
-
-        firstWindow.setFrame(target, display: false)
-        TabGrouping.syncFrame(from: firstWindow, windows: [firstWindow, secondWindow])
-
-        #expect(secondWindow.frame == target)
     }
 }
