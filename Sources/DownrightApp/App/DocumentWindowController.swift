@@ -719,15 +719,11 @@ final class DocumentWindowController: NSWindowController {
         documentArea.translatesAutoresizingMaskIntoConstraints = false
         verticalTabsSidebar = VerticalTabsSidebarView(styleSheet: activeStyleSheet)
         verticalTabsSidebar.translatesAutoresizingMaskIntoConstraints = false
-        // Selecting a row hands the whole switch to the model. Re-keying the
-        // window that owns this sidebar would undo it: when both documents
-        // share a tab group the second makeKey reselects the clicked-from
-        // tab, and for separate windows it pulls the old window back in front.
         verticalTabsSidebar.onSelect = { id in
-            OpenDocumentsModel.shared.activate(id)
+            DocumentActivationService.shared.activate(id)
         }
         verticalTabsSidebar.onClose = { id in
-            OpenDocumentsModel.shared.close(id)
+            DocumentActivationService.shared.close(id)
         }
         contentRow = NSStackView()
         contentRow.orientation = .horizontal
@@ -3155,6 +3151,8 @@ final class DocumentWindowController: NSWindowController {
 
 extension DocumentWindowController: NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
+        // The switch itself is finished by DocumentActivationService, which
+        // observes the same notification so both tab surfaces share one path.
         if let window { WindowTrace.shown(window) }
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()

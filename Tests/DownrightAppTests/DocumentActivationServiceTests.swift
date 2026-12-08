@@ -1,0 +1,102 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import DownrightApp
+
+/// Both tab surfaces must end in one implementation: the sidebar asks the
+/// service to activate a row, AppKit's native bar arrives as a focus change,
+/// and both refresh the projection the same way. Only the sidebar presents.
+@Suite("Document activation service", .serialized)
+@MainActor
+struct DocumentActivationServiceTests {
+    final class Spy {
+        var presented: [NSWindow] = []
+        var refreshes = 0
+    }
+
+    private func withIsolatedService(
+        _ controllers: [DocumentWindowController],
+        _ body: (DocumentActivationService, Spy) throws -> Void
+    ) throws {
+        let previousDocuments = OpenDocumentsModel.openDocuments
+        let previousService = DocumentActivationService.shared
+        defer {
+            OpenDocumentsModel.openDocuments = previousDocuments
+            DocumentActivationService.shared = previousService
+            OpenDocumentsModel.shared.refresh()
+        }
+        OpenDocumentsModel.openDocuments = { controllers }
+        OpenDocumentsModel.shared.refresh()
+
+        let spy = Spy()
+        let service = DocumentActivationService(
+            present: { spy.presented.append($0) },
+            refresh: { spy.refreshes += 1 }
+        )
+        DocumentActivationService.shared = service
+        try body(service, spy)
+    }
+
+    @Test func bothTabSurfacesRefreshThroughTheSameService() throws {
+        let clicked = DocumentWindowController()
+        let target = DocumentWindowController()
+        defer {
+            clicked.close()
+            target.close()
+        }
+        let clickedWindow = try #require(clicked.window)
+        let targetWindow = try #require(target.window)
+        clickedWindow.orderBack(nil)
+        targetWindow.orderBack(nil)
+
+        try withIsolatedService([clicked, target]) { service, spy in
+            // Vertical sidebar: the app asks for the switch.
+            service.activate(ObjectIdentifier(targetWindow), origin: .sidebar)
+            #expect(spy.presented.count == 1)
+            #expect(spy.presented.first === targetWindow)
+            #expect(spy.refreshes == 1)
+
+            // Native bar: AppKit switched already, the service only observes.
+            service.focusChanged(targetWindow, becameKey: true)
+            #expect(spy.presented.count == 1, "observing a switch must not present again")
+            #expect(spy.refreshes == 2, "both surfaces refresh the projection")
+        }
+    }
+
+    @Test func aRowThatIsNoLongerOpenIsIgnored() throws {
+        try withIsolatedService([]) { service, spy in
+            service.activate(ObjectIdentifier(NSObject()), origin: .sidebar)
+
+            #expect(spy.presented.isEmpty)
+            #expect(spy.refreshes == 0)
+        }
+    }
+
+    @Test func anAlreadyOpenDocumentIsPresentedByWindow() throws {
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.orderBack(nil)
+
+        try withIsolatedService([controller]) { service, spy in
+            service.activate(window: window, origin: .existingDocument)
+
+            #expect(spy.presented.count == 1)
+            #expect(spy.presented.first === window)
+            #expect(spy.refreshes == 1)
+        }
+    }
+
+    @Test func closingGoesThroughTheWindow() throws {
+        let controller = DocumentWindowController()
+        let window = try #require(controller.window)
+        window.orderBack(nil)
+
+        try withIsolatedService([controller]) { service, _ in
+            service.close(ObjectIdentifier(window))
+
+            #expect(!window.isVisible, "the window's own close path owns the switch")
+        }
+    }
+}

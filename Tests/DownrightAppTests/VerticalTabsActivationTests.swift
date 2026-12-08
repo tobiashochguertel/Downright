@@ -5,7 +5,7 @@ import Testing
 
 @testable import DownrightApp
 
-/// A click on a sidebar row must hand the whole window switch to the model.
+/// A click on a sidebar row must hand the whole window switch to the service.
 /// The regression this guards: the sidebar used to re-key the window it lives
 /// in after activating the target, which reselects the clicked-from tab in a
 /// native tab group and pulls the old window back in front otherwise, so the
@@ -16,10 +16,10 @@ struct VerticalTabsActivationTests {
     @Test func clickingARowPresentsThatDocumentAndNothingElse() throws {
         let previousPreferences = Preferences.shared.values
         let previousDocuments = OpenDocumentsModel.openDocuments
-        let previousPresent = OpenDocumentsModel.present
+        let previousService = DocumentActivationService.shared
         defer {
             OpenDocumentsModel.openDocuments = previousDocuments
-            OpenDocumentsModel.present = previousPresent
+            DocumentActivationService.shared = previousService
             Preferences.shared.update { $0 = previousPreferences }
             OpenDocumentsModel.shared.refresh()
         }
@@ -49,7 +49,9 @@ struct VerticalTabsActivationTests {
         #expect(model.items.count == 2)
 
         var presented: [NSWindow] = []
-        OpenDocumentsModel.present = { presented.append($0) }
+        DocumentActivationService.shared = DocumentActivationService(
+            present: { presented.append($0) }
+        )
 
         clickedWindow.layoutIfNeeded()
         let sidebar = try #require(clicked.verticalTabsSidebar)

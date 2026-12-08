@@ -13,7 +13,11 @@ import Testing
 struct TabGroupActivationTests {
     @Test func activatingATabGroupMemberSelectsIt() throws {
         let previousDocuments = OpenDocumentsModel.openDocuments
-        defer { OpenDocumentsModel.openDocuments = previousDocuments }
+        let previousService = DocumentActivationService.shared
+        defer {
+            OpenDocumentsModel.openDocuments = previousDocuments
+            DocumentActivationService.shared = previousService
+        }
 
         let first = DocumentWindowController()
         let second = DocumentWindowController()
@@ -37,7 +41,12 @@ struct TabGroupActivationTests {
         OpenDocumentsModel.shared.refresh()
         #expect(OpenDocumentsModel.shared.items.count == 2)
 
-        OpenDocumentsModel.shared.activate(ObjectIdentifier(secondWindow))
+        // The production presenter: tab selection plus ordering front.
+        DocumentActivationService.shared = DocumentActivationService()
+        DocumentActivationService.shared.activate(
+            ObjectIdentifier(secondWindow),
+            origin: .sidebar
+        )
 
         #expect(firstWindow.tabGroup?.selectedWindow === secondWindow)
         #expect(!NSApp.isActive, "a tab switch must not take system focus")

@@ -142,6 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // whether the file sink is on. Logging is read live from defaults, so
         // this is the only place that has to state the starting point.
         AppLog.write(.info, "app", "launch version=\(Self.runningVersion) logging=\(AppLog.level.rawValue) fileLog=\(DebugLogging.isEnabled)")
+        // One service owns "a document came forward", for both tab surfaces.
+        // Installed before any window exists so session restore is covered.
+        DocumentActivationService.shared.installObservers()
         // Start the Sparkle updater after launch, as the spec requires.  Dev
         // bundles without the Sparkle Info.plist block make this a no-op.
         UpdateCoordinator.shared.start()
@@ -427,8 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }) else { return nil }
         existing.showWindow(nil)
         if let window = existing.window {
-            window.tabGroup?.selectedWindow = window
-            window.makeKeyAndOrderFront(nil)
+            DocumentActivationService.shared.activate(window: window, origin: .existingDocument)
         }
         dismissStartWindow()
         return existing
@@ -774,8 +776,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             restored += 1
         }
+        // The saved selected tab is the same use case as a tab click: let the
+        // one service select it instead of writing to the tab group here.
         for window in selectedWindows {
-            window.tabGroup?.selectedWindow = window
+            DocumentActivationService.shared.activate(window: window, origin: .existingDocument)
         }
         reportSkippedSessionFiles(missing)
         return restored > 0

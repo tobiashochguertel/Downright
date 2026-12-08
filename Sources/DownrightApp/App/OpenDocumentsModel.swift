@@ -2,7 +2,8 @@ import AppKit
 
 /// The open documents, in the order they were opened, for the vertical tab
 /// sidebar. AppKit still owns the windows and native tab groups; this is a
-/// read-only projection plus the two actions a tab row needs.
+/// read-only projection. Switching and closing are use cases and live in
+/// `DocumentActivationService`, so both tab surfaces share one implementation.
 @MainActor
 final class OpenDocumentsModel {
     struct Item: Identifiable {
@@ -17,19 +18,6 @@ final class OpenDocumentsModel {
     static let shared = OpenDocumentsModel()
     static let didChange = Notification.Name("com.ezzy.downright.openDocumentsDidChange")
 
-    /// Brings one document window to the front. Selecting the tab-group member
-    /// first is what swaps a tab; `makeKeyAndOrderFront` then covers a window
-    /// that is not part of any group. Test seam: an offscreen fixture replaces
-    /// this so a click never asks the WindowServer for focus.
-    static var present: @MainActor (NSWindow) -> Void = { window in
-        if let group = window.tabGroup, group.selectedWindow !== window {
-            group.selectedWindow = window
-        }
-        if !window.isKeyWindow {
-            window.makeKeyAndOrderFront(nil)
-        }
-    }
-
     /// The open documents, in open order. Production asks the app delegate;
     /// tests register their own controllers instead of building an app.
     static var openDocuments: @MainActor () -> [DocumentWindowController] = {
@@ -37,23 +25,8 @@ final class OpenDocumentsModel {
     }
 
     private(set) var items: [Item] = []
-    private var observers: [NSObjectProtocol] = []
 
-    private init() {
-        let center = NotificationCenter.default
-        for name in [
-            NSWindow.didBecomeKeyNotification,
-            NSWindow.didResignKeyNotification,
-            NSWindow.didBecomeMainNotification,
-            NSWindow.didResignMainNotification,
-        ] {
-            observers.append(center.addObserver(
-                forName: name, object: nil, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            })
-        }
-    }
+    private init() {}
 
     func refresh() {
         let key = NSApp.keyWindow
@@ -71,35 +44,21 @@ final class OpenDocumentsModel {
                 window: window
             )
         }
+        guard next != items else { return }
         items = next
         NotificationCenter.default.post(name: Self.didChange, object: self)
     }
+}
 
-    func activate(_ id: ObjectIdentifier) {
-        guard let window = items.first(where: { $0.id == id })?.window else {
-            AppLog.write(.debug, "tabs", "activate missed rows=\(items.count)")
-            return
-        }
-        let start = ContinuousClock.now
-        // Recorded before the switch: whether the target was already the
-        // selected tab, and whether the app ended up with it as key window, is
-        // what separates "the click did nothing" from "the click was never
-        // delivered".
-        let groupSize = window.tabGroup?.windows.count ?? 0
-        let wasSelected = window.tabGroup?.selectedWindow === window
-        Self.present(window)
-        refresh()
-        AppLog.timing(
-            "tabs",
-            "activate rows=\(items.count) group=\(groupSize) wasSelected=\(wasSelected)"
-                + " keyIsTarget=\(window.isKeyWindow)",
-            start.duration(to: .now)
-        )
-    }
-
-    /// Closing goes through the window so unsaved-changes prompts keep their
-    /// normal path; the sidebar refreshes when the window actually closes.
-    func close(_ id: ObjectIdentifier) {
-        items.first(where: { $0.id == id })?.window?.performClose(nil)
+extension OpenDocumentsModel.Item: Equatable {
+    /// Identity, text and active state: what a row draws. A refresh that finds
+    /// nothing new must not rebuild every row, because a rebuild during a
+    /// mouse-down destroys the view AppKit is still tracking.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id
+            && lhs.title == rhs.title
+            && lhs.subtitle == rhs.subtitle
+            && lhs.url == rhs.url
+            && lhs.isActive == rhs.isActive
     }
 }

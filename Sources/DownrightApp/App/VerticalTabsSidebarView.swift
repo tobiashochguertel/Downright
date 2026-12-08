@@ -274,6 +274,9 @@ private final class VerticalTabRowView: NSView {
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func mouseDown(with event: NSEvent) {
+        // The click is the start of a switch measurement; the service finishes
+        // it when the target window is key.
+        TabSwitchTrace.noteVerticalClick(window: window)
         onSelect?(id)
     }
 
