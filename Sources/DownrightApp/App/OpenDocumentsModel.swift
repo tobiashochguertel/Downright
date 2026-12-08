@@ -1,54 +1,48 @@
 import AppKit
 
-/// The open documents, in the order they were opened, for the vertical tab
-/// sidebar. AppKit still owns the windows and native tab groups; this is a
-/// read-only projection. Switching and closing are use cases and live in
-/// `DocumentActivationService`, so both tab surfaces share one implementation.
+/// The open documents of the front workspace, in the order they were opened.
+///
+/// Documents are not windows: an item is identified by its controller, and the
+/// active one is the document its workspace installed in the window. Switching
+/// and closing are use cases and live in `DocumentActivationService` /
+/// `DocumentWorkspace`, so both tab surfaces share one implementation.
 @MainActor
 final class OpenDocumentsModel {
     struct Item: Identifiable {
+        /// The document controller, not its window.
         let id: ObjectIdentifier
         let title: String
         let subtitle: String
         let url: URL?
         let isActive: Bool
-        weak var window: NSWindow?
     }
 
     static let shared = OpenDocumentsModel()
     static let didChange = Notification.Name("com.ezzy.downright.openDocumentsDidChange")
 
-    /// The open documents, in open order. Production asks the app delegate;
-    /// tests register their own controllers instead of building an app.
+    /// The documents the tab surface lists. Production asks the front
+    /// workspace; tests register their own controllers.
     static var openDocuments: @MainActor () -> [DocumentWindowController] = {
-        (NSApp.delegate as? AppDelegate)?.documentControllers ?? []
+        (NSApp.delegate as? AppDelegate)?.activeWorkspace?.documents ?? []
     }
 
+    private(set) var controllers: [DocumentWindowController] = []
     private(set) var items: [Item] = []
 
     private init() {}
 
     func refresh() {
-        let key = NSApp.keyWindow
-        // A vertical placement keeps one window visible and the rest ordered
-        // out; those documents are still open and must stay in the list.
-        let listsHiddenWindows = Preferences.shared.values.tabPlacement.isVertical
-        let next = Self.openDocuments().compactMap { controller -> Item? in
-            guard let window = controller.window,
-                  window.isVisible || listsHiddenWindows
-            else { return nil }
-            let url = controller.markdownDocument.url
-            return Item(
-                id: ObjectIdentifier(window),
-                title: window.title.isEmpty
-                    ? (url?.lastPathComponent ?? L10n.tr("Untitled"))
-                    : window.title,
-                subtitle: window.subtitle,
-                url: url,
-                isActive: window === key || (key == nil && window === NSApp.mainWindow),
-                window: window
+        let nextControllers = Self.openDocuments()
+        let next = nextControllers.map { controller in
+            Item(
+                id: ObjectIdentifier(controller),
+                title: controller.displayTitle,
+                subtitle: controller.displaySubtitle,
+                url: controller.markdownDocument.url,
+                isActive: controller.isActiveDocument
             )
         }
+        controllers = nextControllers
         guard next != items else { return }
         items = next
         NotificationCenter.default.post(name: Self.didChange, object: self)

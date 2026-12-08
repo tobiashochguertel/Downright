@@ -1,0 +1,192 @@
+import AppKit
+import MarkdownRender
+
+/// One window and the documents it shows.
+///
+/// A workspace owns the `NSWindow`, the toolbar slot and the document list.
+/// Documents are hosted view controllers plus their document model — not
+/// windows. Activating a document installs its content view controller and
+/// toolbar into the same window, which is why moving the window, resizing it,
+/// entering full screen or switching Spaces never depends on which document is
+/// showing.
+///
+/// Native macOS window tabs are therefore free for what they are for: the user
+/// can merge two workspaces (two windows) into one tab group. Downright never
+/// puts documents in a window tab group, and never hides a tab strip.
+@MainActor
+final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
+    private(set) var documents: [DocumentWindowController] = []
+    private(set) var active: DocumentWindowController?
+
+    /// The document list changed (added, removed, activated).
+    var onDocumentsChanged: (() -> Void)?
+    /// The last document left the workspace; the window is about to close.
+    var onEmpty: (() -> Void)?
+    /// The window closed; the app drops the workspace from its registry.
+    var onClose: (() -> Void)?
+
+    /// Set while `windowWillClose` tears the workspace down, so a document
+    /// closing cannot be mistaken for a user closing the workspace.
+    private(set) var isClosing = false
+
+    init(frame: NSRect) {
+        let window = DocumentWindow(
+            contentRect: frame,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false
+        )
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        // AppKit's window-transform animations cannot settle in a source host
+        // without NSApplication.run(); a running app keeps the normal policy.
+        if NSApp?.isRunning != true { window.animationBehavior = .none }
+        // `.preferred` here is about *workspaces*: the user may join two
+        // Downright windows into native macOS tabs. Documents never reach this
+        // window as tabs of their own.
+        window.tabbingMode = .preferred
+        // Session restoration is owned by DocumentStateStore, not by AppKit
+        // window archives.
+        window.isRestorable = false
+        window.minSize = NSSize(width: 520, height: 400)
+        super.init(window: window)
+        window.applyThemeAppearance(for: ThemeStore.shared.current)
+        window.backgroundColor = StyleSheet.current.background
+        window.delegate = self
+        window.setContentSize(NSSize(width: 1020, height: 728))
+        if let screen = window.screen ?? NSScreen.main {
+            _ = window.cascadeTopLeft(
+                from: NSPoint(x: screen.visibleFrame.minX + 80, y: screen.visibleFrame.maxY - 60)
+            )
+        } else {
+            window.center()
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    // MARK: - Documents
+
+    @discardableResult
+    func add(_ document: DocumentWindowController, activate: Bool = true) -> DocumentWindowController {
+        documents.append(document)
+        if activate { self.activate(document) }
+        onDocumentsChanged?()
+        return document
+    }
+
+    /// Installs one document into the window. Both tab surfaces call this; it
+    /// is the only place a document becomes visible.
+    func activate(_ document: DocumentWindowController) {
+        guard documents.contains(where: { $0 === document }) else { return }
+        guard let window else { return }
+        let previous = active
+        active = document
+        if window.contentViewController !== document.hostedContentViewController {
+            // Installing a content view controller lets AppKit size the window
+            // to the new content. The window belongs to the workspace, so its
+            // frame is restored immediately: moving it must survive a switch.
+            let frame = window.frame
+            window.contentViewController = document.hostedContentViewController
+            window.setFrame(frame, display: true)
+        }
+        if let toolbar = document.documentToolbar, window.toolbar !== toolbar {
+            window.toolbar = toolbar
+        }
+        document.didBecomeActiveDocument()
+        window.delegate = self
+        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+        previous?.didResignActiveDocument()
+        OpenDocumentsModel.shared.refresh()
+        onDocumentsChanged?()
+    }
+
+    /// Closes one document, leaving the window and the other documents alone.
+    /// `confirm` is the save/discard prompt; tests pass their own decision.
+    @discardableResult
+    func closeDocument(
+        _ document: DocumentWindowController,
+        confirm: @escaping @MainActor (DocumentWindowController) -> Bool = {
+            $0.confirmPendingChangesBeforeClose(markDiscardForWindowClose: false)
+        }
+    ) -> Bool {
+        guard let index = documents.firstIndex(where: { $0 === document }) else { return false }
+        guard confirm(document) else { return false }
+        let wasActive = active === document
+        documents.remove(at: index)
+        document.didResignActiveDocument()
+        _ = document.documentWillClose()
+        if wasActive {
+            active = nil
+            if documents.indices.contains(index) {
+                activate(documents[index])
+            } else if let neighbour = documents.last {
+                activate(neighbour)
+            } else {
+                OpenDocumentsModel.shared.refresh()
+                onEmpty?()
+                return true
+            }
+        }
+        OpenDocumentsModel.shared.refresh()
+        onDocumentsChanged?()
+        return true
+    }
+
+    /// Closes every document, then the window. A cancelled prompt keeps the
+    /// workspace open with the documents that were not closed.
+    @discardableResult
+    func closeWorkspace() -> Bool {
+        for document in documents where document.markdownDocument.isDirty {
+            guard document.confirmPendingChangesBeforeClose(markDiscardForWindowClose: true) else {
+                return false
+            }
+        }
+        isClosing = true
+        window?.close()
+        return true
+    }
+
+    // MARK: - Window delegate: one window, forwarded to the active document
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if isClosing { return true }
+        for document in documents where document.markdownDocument.isDirty {
+            guard document.confirmPendingChangesBeforeClose(markDiscardForWindowClose: true) else {
+                return false
+            }
+        }
+        return true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        isClosing = true
+        let closing = documents
+        documents.removeAll()
+        active = nil
+        for document in closing { _ = document.documentWillClose() }
+        OpenDocumentsModel.shared.refresh()
+        onClose?()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { active?.windowDidBecomeKey(notification) }
+    func windowDidResignKey(_ notification: Notification) { active?.windowDidResignKey(notification) }
+    func windowDidResize(_ notification: Notification) { active?.windowDidResize(notification) }
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        active?.windowDidEnterFullScreen(notification)
+    }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        active?.windowDidExitFullScreen(notification)
+    }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        active?.windowDidDeminiaturize(notification)
+    }
+    func windowDidChangeBackingProperties(_ notification: Notification) {
+        active?.windowDidChangeBackingProperties(notification)
+    }
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        active?.windowDidChangeOcclusionState(notification)
+    }
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        active?.windowWillReturnUndoManager(window)
+    }
+}

@@ -1,194 +1,112 @@
 import AppKit
 import Foundation
+import NativeUITestSupport
 import Testing
 
 @testable import DownrightApp
 
-/// Both tab surfaces must end in one implementation: the sidebar asks the
-/// service to activate a row, AppKit's native bar arrives as a focus change,
-/// and both refresh the projection the same way. Only the sidebar presents.
-@Suite("Document activation service", .serialized)
+/// Both tab surfaces ask the same service, and the service installs the chosen
+/// document in its workspace window. A click on a row is a real AppKit event.
+@Suite("Document activation", .serialized)
 @MainActor
 struct DocumentActivationServiceTests {
-    final class Spy {
-        var presented: [NSWindow] = []
-        var refreshes = 0
-    }
-
-    private func withIsolatedService(
-        _ controllers: [DocumentWindowController],
-        present: ((NSWindow) -> Void)? = nil,
-        refresh: (() -> Void)? = nil,
-        _ body: (DocumentActivationService, Spy) throws -> Void
+    private func withWorkspace(
+        _ names: [String],
+        placement: TabPlacement = .verticalLeading,
+        _ body: (DocumentWorkspace, [DocumentWindowController], URL) throws -> Void
     ) throws {
+        let previousPreferences = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previousPreferences } }
+        Preferences.shared.update { $0.tabPlacement = placement }
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("activation-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
         let previousDocuments = OpenDocumentsModel.openDocuments
-        let previousService = DocumentActivationService.shared
+        let workspace = DocumentWorkspace(frame: NSRect(x: 0, y: 0, width: 900, height: 640))
         defer {
             OpenDocumentsModel.openDocuments = previousDocuments
-            DocumentActivationService.shared = previousService
+            workspace.window?.orderOut(nil)
             OpenDocumentsModel.shared.refresh()
         }
-        OpenDocumentsModel.openDocuments = { controllers }
+
+        var documents: [DocumentWindowController] = []
+        for (index, name) in names.enumerated() {
+            let url = root.appendingPathComponent(name)
+            try Data("# \(name)\n\nBody.\n".utf8).write(to: url)
+            let document = DocumentWindowController(workspace: workspace)
+            try document.open(url, mode: .live)
+            workspace.add(document, activate: index == 0)
+            documents.append(document)
+        }
+        OpenDocumentsModel.openDocuments = { documents }
         OpenDocumentsModel.shared.refresh()
-
-        let spy = Spy()
-        let service = DocumentActivationService(
-            present: { window in
-                spy.presented.append(window)
-                present?(window)
-            },
-            refresh: refresh ?? { spy.refreshes += 1 }
-        )
-        DocumentActivationService.shared = service
-        try body(service, spy)
+        try body(workspace, documents, root)
     }
 
-    @Test func bothTabSurfacesRefreshThroughTheSameService() throws {
-        let clicked = DocumentWindowController()
-        let target = DocumentWindowController()
-        defer {
-            clicked.close()
-            target.close()
-        }
-        let clickedWindow = try #require(clicked.window)
-        let targetWindow = try #require(target.window)
-        clickedWindow.orderBack(nil)
-        targetWindow.orderBack(nil)
+    @Test func activatingSwapsTheDocumentInsideTheSameWindow() throws {
+        try withWorkspace(["One.md", "Two.md"]) { workspace, documents, _ in
+            let window = try #require(workspace.window)
+            window.layoutIfNeeded()
+            window.contentView?.layoutSubtreeIfNeeded()
+            let frame = window.frame
 
-        try withIsolatedService([clicked, target]) { service, spy in
-            // Vertical sidebar: the app asks for the switch.
-            service.activate(ObjectIdentifier(targetWindow), origin: .sidebar)
-            #expect(spy.presented.count == 1)
-            #expect(spy.presented.first === targetWindow)
-            #expect(spy.refreshes == 1)
+            DocumentActivationService.shared.activate(ObjectIdentifier(documents[1]))
 
-            // Native bar: AppKit switched already, the service only observes.
-            service.focusChanged(targetWindow, becameKey: true)
-            #expect(spy.presented.count == 1, "observing a switch must not present again")
-            #expect(spy.refreshes == 2, "both surfaces refresh the projection")
+            #expect(workspace.active === documents[1])
+            #expect(window.contentViewController === documents[1].hostedContentViewController)
+            #expect(window.toolbar === documents[1].documentToolbar)
+            #expect(window.frame == frame)
         }
     }
 
-    @Test func aRowThatIsNoLongerOpenIsIgnored() throws {
-        try withIsolatedService([]) { service, spy in
-            service.activate(ObjectIdentifier(NSObject()), origin: .sidebar)
+    @Test func theKeyboardCycleWalksTheOpenDocuments() throws {
+        try withWorkspace(["One.md", "Two.md"]) { workspace, documents, _ in
+            workspace.activate(documents[0])
 
-            #expect(spy.presented.isEmpty)
-            #expect(spy.refreshes == 0)
+            DocumentActivationService.shared.activateNextDocument()
+            #expect(workspace.active === documents[1])
+
+            DocumentActivationService.shared.activateNextDocument()
+            #expect(workspace.active === documents[0], "cycling wraps")
+
+            DocumentActivationService.shared.activatePreviousDocument()
+            #expect(workspace.active === documents[1])
         }
     }
 
-    @Test func anAlreadyOpenDocumentIsPresentedByWindow() throws {
-        let controller = DocumentWindowController()
-        defer { controller.close() }
-        let window = try #require(controller.window)
-        window.orderBack(nil)
+    @Test func anUnknownDocumentIsIgnored() throws {
+        try withWorkspace(["One.md"]) { workspace, documents, _ in
+            DocumentActivationService.shared.activate(ObjectIdentifier(NSObject()))
 
-        try withIsolatedService([controller]) { service, spy in
-            service.activate(window: window, origin: .existingDocument)
-
-            #expect(spy.presented.count == 1)
-            #expect(spy.presented.first === window)
-            #expect(spy.refreshes == 1)
+            #expect(workspace.active === documents[0])
         }
     }
 
-    @Test func aVerticalActivationLeavesOnlyTheTargetVisible() throws {
-        let previous = Preferences.shared.values
-        defer { Preferences.shared.update { $0 = previous } }
-        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+    @Test func closingThroughTheServiceLeavesTheOtherDocuments() throws {
+        try withWorkspace(["One.md", "Two.md"]) { workspace, documents, _ in
+            #expect(DocumentActivationService.shared.close(ObjectIdentifier(documents[0])))
 
-        let first = DocumentWindowController()
-        let second = DocumentWindowController()
-        defer {
-            first.close()
-            second.close()
-        }
-        let firstWindow = try #require(first.window)
-        let secondWindow = try #require(second.window)
-        firstWindow.orderBack(nil)
-        secondWindow.orderBack(nil)
-
-        try withIsolatedService([first, second], refresh: { OpenDocumentsModel.shared.refresh() }) { service, _ in
-            service.activate(ObjectIdentifier(secondWindow), origin: .sidebar)
-
-            #expect(secondWindow.isVisible)
-            #expect(!firstWindow.isVisible, "the document being left is ordered out, not closed")
-            #expect(OpenDocumentsModel.shared.items.count == 2, "it is still an open document")
+            #expect(workspace.documents.count == 1)
+            #expect(workspace.active === documents[1])
+            #expect(workspace.window?.isVisible == true)
         }
     }
 
-    @Test func aVerticalActivationUsesTheWindowTheReaderMoved() throws {
-        let previous = Preferences.shared.values
-        defer { Preferences.shared.update { $0 = previous } }
-        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+    @Test func clickingAVerticalRowActivatesItsDocument() throws {
+        try withWorkspace(["One.md", "Two.md"]) { workspace, documents, _ in
+            let window = try #require(workspace.window)
+            window.layoutIfNeeded()
+            window.contentView?.layoutSubtreeIfNeeded()
+            let sidebar = try #require(documents[0].verticalTabsSidebar)
+            sidebar.layoutSubtreeIfNeeded()
+            #expect(sidebar.rowCountForTesting == 2)
+            let point = try #require(sidebar.rowClickPointForTesting(ObjectIdentifier(documents[1])))
 
-        let clicked = DocumentWindowController()
-        let target = DocumentWindowController()
-        defer {
-            clicked.close()
-            target.close()
-        }
-        let clickedWindow = try #require(clicked.window)
-        let targetWindow = try #require(target.window)
-        clickedWindow.orderBack(nil)
-        targetWindow.orderBack(nil)
-        let moved = NSRect(x: 240, y: 180, width: 900, height: 690)
-        clickedWindow.setFrame(moved, display: false)
+            try WindowInput(window).click(at: point)
 
-        try withIsolatedService(
-            [clicked, target],
-            present: { $0.orderFront(nil) },
-            refresh: { OpenDocumentsModel.shared.refresh() }
-        ) { service, _ in
-            service.activate(ObjectIdentifier(targetWindow), from: clickedWindow, origin: .sidebar)
-
-            #expect(abs(targetWindow.frame.minX - moved.minX) < 1, "the moved window's position is reused")
-            #expect(abs(targetWindow.frame.minY - moved.minY) < 1)
-            #expect(abs(targetWindow.frame.width - moved.width) < 1)
-            #expect(abs(targetWindow.frame.height - moved.height) < 1)
-            #expect(targetWindow.isVisible)
-        }
-    }
-
-    @Test func cyclingMovesThroughTheOrderedOutDocuments() throws {
-        let previous = Preferences.shared.values
-        defer { Preferences.shared.update { $0 = previous } }
-        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
-
-        let first = DocumentWindowController()
-        let second = DocumentWindowController()
-        defer {
-            first.close()
-            second.close()
-        }
-        let firstWindow = try #require(first.window)
-        let secondWindow = try #require(second.window)
-        firstWindow.orderBack(nil)
-        secondWindow.orderBack(nil)
-
-        try withIsolatedService(
-            [first, second],
-            present: { $0.orderFront(nil) },
-            refresh: { OpenDocumentsModel.shared.refresh() }
-        ) { service, _ in
-            service.activate(ObjectIdentifier(firstWindow), origin: .sidebar)
-            service.activateNextDocument()
-
-            #expect(secondWindow.isVisible)
-            #expect(!firstWindow.isVisible)
-        }
-    }
-
-    @Test func closingGoesThroughTheWindow() throws {
-        let controller = DocumentWindowController()
-        let window = try #require(controller.window)
-        window.orderBack(nil)
-
-        try withIsolatedService([controller]) { service, _ in
-            service.close(ObjectIdentifier(window))
-
-            #expect(!window.isVisible, "the window's own close path owns the switch")
+            #expect(workspace.active === documents[1])
         }
     }
 }

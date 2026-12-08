@@ -74,10 +74,36 @@ enum WelcomeDocument {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var windowControllers: [DocumentWindowController] = []
+    private var workspaces: [DocumentWorkspace] = []
 
-    /// Open documents in open order, for the vertical tab sidebar.
-    var documentControllers: [DocumentWindowController] { windowControllers }
+    /// Documents that live outside a workspace: offscreen fixtures belong to a
+    /// test, not to a window. The app only ever adds to `workspaces`.
+    private var offscreenDocuments: [DocumentWindowController] = []
+
+    /// Open documents across every workspace, in workspace order.
+    var documentControllers: [DocumentWindowController] {
+        workspaces.flatMap(\.documents) + offscreenDocuments
+    }
+
+    /// Registers an offscreen document so app-level lookups (`openInPlace`,
+    /// link following) can find it. Tests use this; the app does not.
+    func adopt(_ document: DocumentWindowController) {
+        offscreenDocuments.append(document)
+        wire(document)
+    }
+
+    /// The workspace a new document, a menu command or `down` should use: the
+    /// one whose window is key (or whose floating panel is), else the front
+    /// visible one, else the last.
+    var activeWorkspace: DocumentWorkspace? {
+        if let key = NSApp.keyWindow,
+           let workspace = workspaces.first(where: {
+               $0.window === key || $0.window === key.parent
+           }) {
+            return workspace
+        }
+        return workspaces.last(where: { $0.window?.isVisible == true }) ?? workspaces.last
+    }
 
     /// Build identity for the diagnostic log. A test process has no app bundle.
     static var runningVersion: String {
@@ -93,9 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var starPrompt = StarPromptCoordinator(
         usage: Preferences.shared.values.starPrompt,
         save: { usage in Preferences.shared.update { $0.starPrompt = usage } },
-        document: { [weak self] in
-            self?.windowControllers.first { $0.window === NSApp.keyWindow }
-        },
+        document: { [weak self] in self?.activeWorkspace?.active },
         openRepository: { [weak self] in self?.openProjectPage(nil) }
     )
     private let servicesProvider = DownrightServicesProvider()
@@ -117,8 +141,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appearanceObservation: NSKeyValueObservation?
     private var warningWindowObserver: NSObjectProtocol?
     private var lastAppliedLanguage: AppLanguage = Preferences.shared.values.language
-    /// The placement the open windows are currently grouped for.
-    private var lastAppliedTabPlacement: TabPlacement = Preferences.shared.values.tabPlacement
     private static let systemThemeChanged = Notification.Name("AppleInterfaceThemeChangedNotification")
 
     // MARK: - Lifecycle
@@ -144,9 +166,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // whether the file sink is on. Logging is read live from defaults, so
         // this is the only place that has to state the starting point.
         AppLog.write(.info, "app", "launch version=\(Self.runningVersion) logging=\(AppLog.level.rawValue) fileLog=\(DebugLogging.isEnabled)")
-        // One service owns "a document came forward", for both tab surfaces.
-        // Installed before any window exists so session restore is covered.
-        DocumentActivationService.shared.installObservers()
         // Start the Sparkle updater after launch, as the spec requires.  Dev
         // bundles without the Sparkle Info.plist block make this a no-op.
         UpdateCoordinator.shared.start()
@@ -218,23 +237,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let showingSetup = presentSetupIfNeeded()
 
         defer {
-            // AppKit may have grouped restored windows before a placement could
-            // be applied; vertical documents must not live in a tab group.
-            if Preferences.shared.values.tabPlacement.isVertical {
-                let windows = windowControllers.compactMap(\.window)
-                TabGrouping.dissolve(windows: windows, keeping: NSApp.keyWindow)
-                // Restore leaves every document ordered front; keep exactly one
-                // on screen so the app opens as a single window.
-                let visible = NSApp.keyWindow ?? windows.last
-                TabGrouping.reveal(visible, windows: windows)
-                AppLog.write(
-                    .debug,
-                    "tabs",
-                    "layout placement=vertical windows=\(windows.count)"
-                        + " visible=\(windows.filter(\.isVisible).count)"
-                        + " grouped=\(windows.filter { ($0.tabGroup?.windows.count ?? 1) > 1 }.count)"
-                )
-            }
+            AppLog.write(
+                .debug,
+                "tabs",
+                "layout placement=\(Preferences.shared.values.tabPlacement.rawValue)"
+                    + " workspaces=\(workspaces.count) documents=\(documentControllers.count)"
+            )
             flushWarnings()
             // Restored documents and the start window each order themselves
             // front as they appear, so the panel is re-raised once the rest of
@@ -242,7 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if showingSetup { setupWindow?.window?.makeKeyAndOrderFront(nil) }
         }
         if drainPendingOpenURLs() { return }
-        guard windowControllers.isEmpty else { return }
+        guard documentControllers.isEmpty else { return }
         // Paths on the command line, for running straight out of `.build`
         // during development.  Launch Services never routes these through
         // `application(_:open:)`, so without this the binary silently falls
@@ -291,12 +299,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows && windowControllers.isEmpty { showStartWindow() }
+        if !hasVisibleWindows && documentControllers.isEmpty { showStartWindow() }
         return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        AppLog.write(.info, "app", "terminate windows=\(windowControllers.count)")
+        AppLog.write(
+            .info,
+            "app",
+            "terminate workspaces=\(workspaces.count) documents=\(documentControllers.count)"
+        )
         starPrompt.stop()
         if let warningWindowObserver {
             NotificationCenter.default.removeObserver(warningWindowObserver)
@@ -307,7 +319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         NSUnregisterServicesProvider("Downright")
         saveSession()
-        for controller in windowControllers { controller.documentWillClose() }
+        for controller in documentControllers { _ = controller.documentWillClose() }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -317,8 +329,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and the silent one commits edits to a file an agent may also be
         // writing.  A failed save still cancels termination, or macOS tears the
         // process down after the alert and the buffer is lost.
-        for controller in windowControllers where controller.markdownDocument.isDirty {
-            controller.window?.makeKeyAndOrderFront(nil)
+        for controller in documentControllers where controller.markdownDocument.isDirty {
+            controller.workspace?.activate(controller)
+            controller.workspace?.window?.makeKeyAndOrderFront(nil)
             guard controller.confirmPendingChangesBeforeClose(markDiscardForWindowClose: true) else {
                 // A Discard answered during this cancelled attempt keeps
                 // holding: the buffer it refused is still on screen, and only
@@ -393,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let urls = pendingOpenURLs
         pendingOpenURLs.removeAll(keepingCapacity: true)
         for url in urls { openDeliveredURL(url) }
-        return urls.contains(where: \.isFileURL) || !windowControllers.isEmpty
+        return urls.contains(where: \.isFileURL) || !workspaces.isEmpty
     }
 
     @discardableResult
@@ -406,36 +419,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tabbingWith explicitHost: NSWindow? = nil,
         origin: StarPromptUsage.OpenOrigin = .user
     ) -> DocumentWindowController? {
-        // One window per file: reopening a file you already have open should
-        // raise it, not give you two buffers over the same bytes.
+        // One buffer per file: reopening a file you already have open should
+        // raise it, not give you two documents over the same bytes.
         if let existing = focusOpenDocument(at: url) {
             existing.applyCommandLineOpen(line: line, review: review)
             return existing
         }
 
-        let placement = Preferences.shared.values.tabPlacement
-        // A vertical placement keeps one window per document: a tab group
-        // would make AppKit draw the strip it no longer lets us hide.
-        let tabHost: NSWindow? = switch disposition {
+        let workspace: DocumentWorkspace
+        switch disposition {
         case .tab:
-            placement.isVertical ? nil : (explicitHost ?? activeDocumentWindow)
+            if let explicitHost,
+               let host = workspaces.first(where: { $0.window === explicitHost }) {
+                workspace = host
+            } else {
+                workspace = activeWorkspace ?? makeWorkspace()
+            }
         case .window:
-            nil
+            workspace = makeWorkspace()
         }
-        // The vertical list switches windows, so a new document covers the same
-        // rectangle instead of cascading over the one it replaces.
-        let coverFrame = placement.isVertical ? activeDocumentWindow?.frame : nil
-        let controller = DocumentWindowController()
+
+        let controller = DocumentWindowController(workspace: workspace)
         do {
             try controller.open(url, mode: mode ?? launchMode ?? Preferences.shared.values.defaultMode)
         } catch {
             presentOpenFailure(error, url: url)
             // Keep or restore the start window when nothing else is open, including
             // race-deleted recent files clicked while the start window was still up.
-            if windowControllers.isEmpty { showStartWindow() }
+            if documentControllers.isEmpty { showStartWindow() }
             return nil
         }
-        adopt(controller)
+        wire(controller)
+        workspace.add(controller, activate: true)
+
         let parsed = controller.markdownDocument.parsed
         // Keep the importer's bounded large-file path. Ordinary documents can
         // index the same immutable snapshot the editor just opened.
@@ -445,79 +461,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             && byteCount.map { $0 <= 2 * 1024 * 1024 } == true
         let metadata = canReuse ? SpotlightMetadataImporter.metadata(for: parsed, url: url) : nil
         SpotlightIndexer.indexOpenedDocument(at: url, metadata: metadata)
+
         dismissStartWindow()
-        if let coverFrame { controller.window?.setFrame(coverFrame, display: false) }
-        controller.showWindow(nil)
-        if let tabHost, let window = controller.window, tabHost !== window {
-            tabHost.addTabbedWindow(window, ordered: .above)
-        }
-        controller.window?.makeKeyAndOrderFront(nil)
-        if placement.isVertical {
-            TabGrouping.reveal(controller.window, windows: windowControllers.compactMap(\.window))
-        }
-        if let window = controller.window { WindowTrace.shown(window) }
+        workspace.showWindow(nil)
+        workspace.window?.makeKeyAndOrderFront(nil)
+        if let window = workspace.window { WindowTrace.shown(window) }
         controller.applyCommandLineOpen(line: line, review: review)
         starPrompt.recordOpen(origin: WelcomeDocument.isTour(openedURL) ? .tour : origin)
         return controller
     }
 
+    /// The workspace that owns a document, for callers that opened one and
+    /// need the window (tests, `down`).
+    private func workspace(owning document: DocumentWindowController) -> DocumentWorkspace? {
+        workspaces.first { $0.documents.contains { $0 === document } }
+    }
+
     private func focusOpenDocument(at url: URL) -> DocumentWindowController? {
-        guard let existing = windowControllers.first(where: {
+        guard let existing = documentControllers.first(where: {
             guard let open = $0.markdownDocument.url else { return false }
             return FileIdentity.sameFile(open, url)
         }) else { return nil }
-        existing.showWindow(nil)
-        if let window = existing.window {
-            DocumentActivationService.shared.activate(window: window, origin: .existingDocument)
+        if let workspace = existing.workspace {
+            workspace.activate(existing)
+            workspace.showWindow(nil)
+            workspace.window?.makeKeyAndOrderFront(nil)
+        } else {
+            // An offscreen document (tests, previews) owns its own window.
+            existing.showWindow(nil)
         }
         dismissStartWindow()
         return existing
     }
 
-    private func documentWindow(owning window: NSWindow) -> NSWindow? {
-        var candidate: NSWindow? = window
-        while let current = candidate {
-            if windowControllers.contains(where: { $0.window === current }) {
-                return current
-            }
-            candidate = current.parent
-        }
-        return nil
+    /// One window and the documents it shows. The workspace owns the window;
+    /// documents are installed into it instead of each owning one.
+    private func makeWorkspace(
+        frame: NSRect = NSRect(x: 0, y: 0, width: 1020, height: 780)
+    ) -> DocumentWorkspace {
+        let workspace = DocumentWorkspace(frame: frame)
+        adopt(workspace)
+        return workspace
     }
 
-    private var activeDocumentWindow: NSWindow? {
-        if let key = NSApp.keyWindow, let document = documentWindow(owning: key) {
-            return document
+    /// Registers a workspace with the app. The app creates them through
+    /// `makeWorkspace`; a test can build one and adopt it.
+    func adopt(_ workspace: DocumentWorkspace) {
+        workspaces.append(workspace)
+        workspace.onDocumentsChanged = { [weak self] in
+            OpenDocumentsModel.shared.refresh()
+            self?.scheduleSessionSave()
         }
-        return windowControllers.compactMap(\.window).last(where: \.isVisible)
-    }
-
-    func adopt(_ controller: DocumentWindowController) {
-        windowControllers.append(controller)
-        OpenDocumentsModel.shared.refresh()
-        controller.focusOpenDocument = { [weak self] url in
-            self?.focusOpenDocument(at: url)
+        workspace.onEmpty = { [weak workspace] in
+            // The last document left: the window has nothing to show.
+            workspace?.window?.close()
         }
-        controller.onDocumentOpen = { [weak self, weak controller] in
-            guard let url = controller?.markdownDocument.url else { return }
-            self?.starPrompt.recordOpen(origin: WelcomeDocument.isTour(url) ? .tour : .user)
-        }
-        controller.onClose = { [weak self, weak controller] in
-            guard let self, let controller else { return }
-            self.windowControllers.removeAll { $0 === controller }
+        workspace.onClose = { [weak self, weak workspace] in
+            guard let self, let workspace else { return }
+            self.workspaces.removeAll { $0 === workspace }
             OpenDocumentsModel.shared.refresh()
             self.scheduleSessionSave()
-            // A vertical placement shows one document at a time; closing it
-            // has to bring the next one forward or the app would look windowless.
-            if Preferences.shared.values.tabPlacement.isVertical,
-               let next = self.windowControllers.first?.window {
-                DocumentActivationService.shared.activate(
-                    window: next,
-                    from: controller.window,
-                    origin: .existingDocument
-                )
-            }
-            guard self.windowControllers.isEmpty else { return }
+            guard self.workspaces.isEmpty else { return }
             switch Preferences.shared.values.lastDocumentCloseBehavior {
             case .showStartWindow: self.showStartWindow()
             case .quit: NSApp.terminate(nil)
@@ -526,19 +530,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Grouping is the chrome decision: horizontal tabs are one tab group,
-    /// the vertical placements are one window per document.
-    private func applyTabPlacementIfChanged() {
-        let placement = Preferences.shared.values.tabPlacement
-        guard placement != lastAppliedTabPlacement else { return }
-        lastAppliedTabPlacement = placement
-        let windows = windowControllers.compactMap(\.window)
-        // Future automatic tabbing follows the placement too; an existing group
-        // is dissolved below, because `tabbingMode` alone does not break one.
-        for window in windows {
-            window.tabbingMode = placement.isVertical ? .disallowed : .preferred
+    private func wire(_ controller: DocumentWindowController) {
+        controller.focusOpenDocument = { [weak self] url in
+            self?.focusOpenDocument(at: url)
         }
-        TabGrouping.adopt(placement: placement, windows: windows, active: NSApp.keyWindow)
+        controller.onDocumentOpen = { [weak self, weak controller] in
+            guard let url = controller?.markdownDocument.url else { return }
+            self?.starPrompt.recordOpen(origin: WelcomeDocument.isTour(url) ? .tour : .user)
+        }
     }
 
     private func presentOpenFailure(_ error: Error, url: URL) {
@@ -694,24 +693,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Session restore (§9.3)
 
-    private struct SessionWindow: Codable {
-        var path: String
-        var frame: String
-        var mode: String
-        var tabGroup: Int?
-        var tabOrder: Int?
-        var selectedTab: Bool?
-        var fullScreen: Bool?
-    }
-
     private func installTerminationSignalHandler() {
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         source.setEventHandler { [weak self] in
             guard let self else { exit(0) }
-            AppLog.write(.info, "app", "terminate signal=SIGTERM windows=\(self.windowControllers.count)")
+            AppLog.write(
+                .info,
+                "app",
+                "terminate signal=SIGTERM workspaces=\(self.workspaces.count)"
+                    + " documents=\(self.documentControllers.count)"
+            )
             self.saveSession()
-            for controller in self.windowControllers { controller.documentWillClose() }
+            for controller in self.documentControllers { _ = controller.documentWillClose() }
             exit(0)
         }
         source.resume()
@@ -720,57 +714,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func saveSession() {
         let start = ContinuousClock.now
+        let snapshot = workspaces.compactMap { workspace -> SessionWorkspace? in
+            guard let window = workspace.window else { return nil }
+            // A document that was never saved to disk has no path to restore.
+            let documents = workspace.documents.compactMap { document -> SessionDocument? in
+                guard let url = document.markdownDocument.url else { return nil }
+                return SessionDocument(path: url.path, mode: document.mode.rawValue)
+            }
+            guard !documents.isEmpty else { return nil }
+            let activePath = workspace.active?.markdownDocument.url?.path
+            return SessionWorkspace(
+                frame: NSStringFromRect(window.frame),
+                fullScreen: window.styleMask.contains(.fullScreen),
+                activeIndex: documents.firstIndex { $0.path == activePath },
+                documents: documents
+            )
+        }
         defer {
             AppLog.timing(
                 "session",
-                "save windows=\(windowControllers.count)",
+                "save workspaces=\(snapshot.count)"
+                    + " documents=\(snapshot.reduce(0) { $0 + $1.documents.count })",
                 start.duration(to: .now)
             )
         }
-        var groupIDs: [ObjectIdentifier: Int] = [:]
-        var nextGroupID = 0
-        let windows = windowControllers.compactMap { controller -> SessionWindow? in
-            guard let url = controller.markdownDocument.url, let frame = controller.window?.frame else { return nil }
-            let groupID: Int?
-            let tabOrder: Int?
-            let selected: Bool?
-            if let group = controller.window?.tabGroup {
-                let identity = ObjectIdentifier(group)
-                if groupIDs[identity] == nil {
-                    groupIDs[identity] = nextGroupID
-                    nextGroupID += 1
-                }
-                groupID = groupIDs[identity]
-                tabOrder = controller.window.flatMap { group.windows.firstIndex(of: $0) }
-                // A group of one has no "selected tab"; the front window is the
-                // one the reader was looking at, which is what restore needs.
-                selected = group.windows.count > 1
-                    ? group.selectedWindow === controller.window
-                    : controller.window === NSApp.keyWindow
-            } else {
-                groupID = nil
-                tabOrder = nil
-                selected = nil
-            }
-            return SessionWindow(
-                path: url.path,
-                frame: NSStringFromRect(frame),
-                mode: controller.mode.rawValue,
-                tabGroup: groupID,
-                tabOrder: tabOrder,
-                selectedTab: selected,
-                fullScreen: controller.window?.styleMask.contains(.fullScreen)
-            )
-        }
-        guard let data = try? JSONEncoder().encode(windows) else { return }
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: AppPaths.sessionFile, options: .atomic)
     }
 
-    /// Every window reopens with its mode, zoom level, scroll position, fold
+    /// Every document reopens with its mode, zoom level, scroll position, fold
     /// state, and sidebar state (§9.3) — the per-document parts come back from
-    /// `DocumentStateStore`, so only the window geometry lives in the session.
-    /// Closing several windows in a row rewrites the whole session file each
-    /// time; coalesce to one write once the burst settles.
+    /// `DocumentStateStore`, so only the window geometry and the document list
+    /// live in the session.
     private var sessionSaveWorkItem: DispatchWorkItem?
     /// Retained for the lifetime of the app. A signal termination (killall,
     /// an update helper, a supervisor) bypasses applicationWillTerminate, so
@@ -789,69 +764,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @discardableResult
     private func restoreSession() -> Bool {
-        guard let data = try? Data(contentsOf: AppPaths.sessionFile),
-              let windows = try? JSONDecoder().decode([SessionWindow].self, from: data),
-              !windows.isEmpty
-        else {
+        guard let data = try? Data(contentsOf: AppPaths.sessionFile) else {
             AppLog.write(.debug, "session", "restore skipped no-session")
             return false
         }
+        if let saved = try? JSONDecoder().decode([SessionWorkspace].self, from: data),
+           !saved.isEmpty {
+            return restore(saved)
+        }
+        if let legacy = try? JSONDecoder().decode([LegacySessionWindow].self, from: data),
+           !legacy.isEmpty {
+            return restore(legacy: legacy)
+        }
+        AppLog.write(.debug, "session", "restore skipped unreadable")
+        return false
+    }
 
+    private func restore(_ saved: [SessionWorkspace]) -> Bool {
         let start = ContinuousClock.now
         var restored = 0
         var missing: [String] = []
-        var groupHosts: [Int: NSWindow] = [:]
-        var selectedWindows: [NSWindow] = []
         defer {
             AppLog.timing(
                 "session",
-                "restore saved=\(windows.count) restored=\(restored) missing=\(missing.count)",
+                "restore workspaces=\(saved.count) documents=\(restored) missing=\(missing.count)",
                 start.duration(to: .now)
             )
         }
-        let ordered = windows.sorted {
-            if $0.tabGroup != $1.tabGroup {
-                return ($0.tabGroup ?? Int.max) < ($1.tabGroup ?? Int.max)
+
+        for entry in saved {
+            let frame = AppDelegate.reachableFrame(NSRectFromString(entry.frame))
+                ?? NSRect(x: 0, y: 0, width: 1020, height: 780)
+            let workspace = makeWorkspace(frame: frame)
+            var selected: DocumentWindowController?
+            for (index, document) in entry.documents.enumerated() {
+                let url = URL(fileURLWithPath: document.path)
+                guard FileManager.default.fileExists(atPath: url.path) else {
+                    missing.append(url.lastPathComponent)
+                    continue
+                }
+                let controller = DocumentWindowController(workspace: workspace)
+                do {
+                    try controller.open(url, mode: RenderMode(rawValue: document.mode) ?? .live)
+                } catch {
+                    missing.append(url.lastPathComponent)
+                    continue
+                }
+                wire(controller)
+                workspace.add(controller, activate: false)
+                if entry.activeIndex == index { selected = controller }
+                restored += 1
             }
-            return ($0.tabOrder ?? 0) < ($1.tabOrder ?? 0)
-        }
-        for entry in ordered {
-            let url = URL(fileURLWithPath: entry.path)
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                missing.append(url.lastPathComponent)
+            guard let first = workspace.documents.first else {
+                workspaces.removeAll { $0 === workspace }
                 continue
             }
-            let host = Preferences.shared.values.tabPlacement.isVertical
-                ? nil
-                : entry.tabGroup.flatMap { groupHosts[$0] }
-            guard let controller = open(
-                url,
-                mode: RenderMode(rawValue: entry.mode),
-                disposition: host == nil ? .window : .tab,
-                tabbingWith: host,
-                origin: .restoration
-            ) else { continue }
-            if let frame = AppDelegate.reachableFrame(NSRectFromString(entry.frame)) {
-                controller.window?.setFrame(frame, display: true)
+            workspace.activate(selected ?? first)
+            workspace.showWindow(nil)
+            workspace.window?.makeKeyAndOrderFront(nil)
+            if entry.fullScreen == true, let window = workspace.window {
+                DispatchQueue.main.async { window.toggleFullScreen(nil) }
             }
-            if entry.fullScreen == true, let restoredWindow = controller.window {
-                DispatchQueue.main.async { restoredWindow.toggleFullScreen(nil) }
-            }
-            if let group = entry.tabGroup, groupHosts[group] == nil, let window = controller.window {
-                groupHosts[group] = window
-            }
-            if entry.selectedTab == true, let window = controller.window {
-                selectedWindows.append(window)
-            }
-            restored += 1
-        }
-        // The saved selected tab is the same use case as a tab click: let the
-        // one service select it instead of writing to the tab group here.
-        for window in selectedWindows {
-            DocumentActivationService.shared.activate(window: window, origin: .existingDocument)
         }
         reportSkippedSessionFiles(missing)
         return restored > 0
+    }
+
+    /// A session written before documents lived inside one window: each former
+    /// tab group becomes the document list of one workspace.
+    private func restore(legacy: [LegacySessionWindow]) -> Bool {
+        restore(SessionWorkspace.migrated(from: legacy))
     }
 
     /// A saved frame, moved onto an attached screen when the screen it was
@@ -997,7 +979,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func preferencesDidChange() {
-        applyTabPlacementIfChanged()
         applySelectedTheme()
         let currentLanguage = Preferences.shared.values.language
         if currentLanguage != lastAppliedLanguage {
@@ -1067,8 +1048,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func handleApplicationCommand(_ command: Command) -> Bool {
         switch command {
         case .newDocument:
-            if let window = activeDocumentWindow,
-               let controller = window.windowController as? DocumentWindowController,
+            if let controller = activeWorkspace?.active,
                controller.handleNewDocumentCommand() {
                 return true
             }
@@ -1077,7 +1057,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .open: showOpenPanel(); return true
         // No document to close, so ⌘W means the window in front — the start
         // window included, which otherwise ignored the key entirely.
-        case .close: NSApp.keyWindow?.performClose(nil); return true
+        case .close:
+            // Cmd-W closes the document, not the window: the workspace and the
+            // other documents stay where they are.
+            if let workspace = activeWorkspace, let document = workspace.active {
+                _ = workspace.closeDocument(document)
+            }
+            return true
         case .preferences: showPreferences(selecting: nil); return true
         case .showKeybindings: showPreferences(selecting: .keys); return true
         case .reloadTheme: ThemeStore.shared.reloadUserThemes(); return true
@@ -1092,9 +1078,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             toggleLightDarkTheme()
             return true
         case .taskPanel:
-            guard let window = activeDocumentWindow,
-                  let controller = window.windowController as? DocumentWindowController
-            else { return false }
+            guard let controller = activeWorkspace?.active else { return false }
             controller.toggleTaskPanel()
             return true
         case .goToLine:
@@ -1323,8 +1307,7 @@ extension AppDelegate: CommandResponder {
     @objc func performDownrightCommand(_ sender: Any?) {
         guard let item = sender as? NSMenuItem, let command = MainMenu.command(for: item) else { return }
         guard !handleApplicationCommand(command) else { return }
-        guard let window = activeDocumentWindow,
-              let controller = window.windowController as? DocumentWindowController else { return }
+        guard let controller = activeWorkspace?.active else { return }
         _ = controller.perform(command)
     }
 }

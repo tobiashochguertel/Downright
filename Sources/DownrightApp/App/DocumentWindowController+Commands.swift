@@ -222,7 +222,12 @@ extension DocumentWindowController: CommandResponder {
         // MARK: Files
         case .save: _ = saveDocument()
         case .saveAs: saveAs()
-        case .close: window?.performClose(nil)
+        case .close:
+            if let workspace {
+                _ = workspace.closeDocument(self)
+            } else {
+                window?.performClose(nil)
+            }
         case .copyPath:
             copyDocumentFilePath()
         case .revealInFinder:

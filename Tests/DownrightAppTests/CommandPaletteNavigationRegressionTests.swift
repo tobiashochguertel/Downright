@@ -15,17 +15,24 @@ struct CommandPaletteNavigationRegressionTests {
         try Data("[Jump to B](B.md#target)\n".utf8).write(to: origin)
         try Data("# B\n\n## Target\n".utf8).write(to: destination)
         let app = AppDelegate()
-        let a = DocumentWindowController()
-        let b = DocumentWindowController()
+        let workspace = DocumentWorkspace(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        app.adopt(workspace)
+        let a = DocumentWindowController(workspace: workspace)
+        let b = DocumentWindowController(workspace: workspace)
         try a.open(origin, mode: .live)
         try b.open(destination, mode: .live)
-        app.adopt(a)
-        app.adopt(b)
+        workspace.add(a, activate: true)
+        workspace.add(b, activate: false)
+        // What AppDelegate.wire installs for the app.
+        a.focusOpenDocument = { url in
+            [a, b].first {
+                $0.markdownDocument.url.map { FileIdentity.sameFile($0, url) } == true
+            }
+        }
         defer {
-            a.documentWillClose()
-            b.documentWillClose()
-            a.close()
-            b.close()
+            _ = a.documentWillClose()
+            _ = b.documentWillClose()
+            workspace.window?.orderOut(nil)
         }
         let history = a.jumpHistory.entries
         #expect(a.openInPlace(destination, fragment: "target") === b)

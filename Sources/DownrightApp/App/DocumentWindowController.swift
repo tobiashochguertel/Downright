@@ -40,6 +40,13 @@ final class SiblingSearchCancellationToken: @unchecked Sendable {
 @MainActor
 final class DocumentWindowController: NSWindowController {
     let markdownDocument = MarkdownDocument()
+    /// The workspace that hosts this document, when the app runs normally.
+    /// A standalone controller (tests, previews) owns its own window instead.
+    weak var workspace: DocumentWorkspace?
+    /// The view controller this document installs into its workspace window.
+    private(set) var hostedContentViewController: NSViewController?
+    /// The toolbar this document installs into its workspace window.
+    private(set) var documentToolbar: NSToolbar?
     // Sibling extensions implement delegate callbacks, so the presentation
     // mode is intentionally internal rather than file-private.
     var mode: RenderMode = .live
@@ -58,8 +65,10 @@ final class DocumentWindowController: NSWindowController {
     // Vertical tabs (structural chrome, outside the text surface)
     var documentArea: NSView!
     var verticalTabsSidebar: VerticalTabsSidebarView!
+    var horizontalTabsBar: HorizontalTabsBarView!
     var contentRow: NSStackView!
     var sidebarWidthConstraint: NSLayoutConstraint!
+    private var horizontalTabsBarHeight: NSLayoutConstraint!
     weak var toolbarVerticalTabsButton: ToolbarActionButton?
 
     // Persistent chrome
@@ -333,6 +342,19 @@ final class DocumentWindowController: NSWindowController {
         )
     }
 
+    /// A document hosted by a workspace: the window belongs to the workspace,
+    /// the document supplies its content view controller and toolbar and the
+    /// workspace installs them when this document becomes active.
+    convenience init(workspace: DocumentWorkspace) {
+        self.init(window: workspace.window)
+        self.workspace = workspace
+        buildInterface()
+        wireDocument()
+        observeTheme()
+    }
+
+    /// A standalone document with its own window. Tests and previews use this;
+    /// the app always hosts documents in a workspace.
     convenience init() {
         let window = DocumentWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 780),
@@ -370,6 +392,68 @@ final class DocumentWindowController: NSWindowController {
         observeTheme()
     }
 
+    // MARK: - Workspace hosting
+
+    /// Whether this document is the one the shared window is showing.
+    var isActiveDocument: Bool { workspace == nil || workspace?.active === self }
+
+    /// Title override for documents that were adopted rather than opened from
+    /// disk (`adopt(text:title:)`, the scratch/compare path).
+    private var windowTitleOverride: String?
+
+    /// What the tab surfaces label this document. It cannot read the shared
+    /// window's title: that belongs to whichever document is active.
+    var displayTitle: String {
+        windowTitleOverride
+            ?? markdownDocument.url?.lastPathComponent
+            ?? L10n.tr("Untitled")
+    }
+
+    var displaySubtitle: String {
+        guard windowTitleOverride == nil else { return "" }
+        return markdownDocument.url?.deletingLastPathComponent().lastPathComponent ?? ""
+    }
+
+    /// Installs this document's identity on the shared window. Only the active
+    /// document writes chrome; a background document must not rename the window
+    /// someone else is reading.
+    func applyWindowChrome() {
+        guard let window else { return }
+        window.title = displayTitle
+        window.subtitle = displaySubtitle
+        window.representedURL = markdownDocument.url
+        window.toolbarStyle = .unified
+        window.titleVisibility = .hidden
+        window.minSize = NSSize(
+            width: Preferences.shared.values.tabPlacement.isVertical ? 780 : 520,
+            height: 400
+        )
+    }
+
+    private func applyWindowIdentity(title: String, subtitle: String, url: URL?) {
+        guard let window else { return }
+        window.title = title
+        window.subtitle = subtitle
+        window.representedURL = url
+    }
+
+    /// The workspace installed this document: refresh everything that belongs
+    /// to the window rather than to the document.
+    func didBecomeActiveDocument() {
+        applyWindowChrome()
+        restoreInitialReadingPositionIfReady()
+        restoreFloatingPanelWindow()
+        refreshToolbarSelectionState()
+        window?.makeFirstResponder(containerTextView)
+        resettleDocumentSurface()
+    }
+
+    func didResignActiveDocument() {
+        // A floating panel belongs to the document that opened it; leaving it
+        // mounted over the next document is how a switch looks broken.
+        removeFloatingSurface()
+    }
+
     // MARK: - Opening
 
     func open(_ url: URL, mode: RenderMode) throws {
@@ -397,9 +481,8 @@ final class DocumentWindowController: NSWindowController {
         pathResolver = PathResolver(documentURL: url)
         configureLocalAssetAccess(for: primaryContainer.textView, documentURL: url)
 
-        window?.title = url.lastPathComponent
-        window?.subtitle = url.deletingLastPathComponent().lastPathComponent
-        window?.representedURL = url
+        windowTitleOverride = nil
+        if workspace == nil { applyWindowChrome() }
         OpenDocumentsModel.shared.refresh()
         applyMode(requestedMode)
         applyRenderConfiguration()
@@ -683,7 +766,8 @@ final class DocumentWindowController: NSWindowController {
 
     func adopt(text: String, title: String) {
         markdownDocument.adopt(text: text, displayURL: nil)
-        window?.title = title
+        windowTitleOverride = title
+        if isActiveDocument { applyWindowChrome() }
         applyMode(.live)
         primaryContainer.textView.update(document: markdownDocument.parsed, dirty: .wholesale)
         refreshDerivedUI()
@@ -724,11 +808,18 @@ final class DocumentWindowController: NSWindowController {
         documentArea.translatesAutoresizingMaskIntoConstraints = false
         verticalTabsSidebar = VerticalTabsSidebarView(styleSheet: activeStyleSheet)
         verticalTabsSidebar.translatesAutoresizingMaskIntoConstraints = false
-        verticalTabsSidebar.onSelect = { [weak self] id in
-            // The clicked window is the one that should show the document.
-            DocumentActivationService.shared.activate(id, from: self?.window)
+        verticalTabsSidebar.onSelect = { id in
+            DocumentActivationService.shared.activate(id, origin: .sidebar)
         }
         verticalTabsSidebar.onClose = { id in
+            DocumentActivationService.shared.close(id)
+        }
+        horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
+        horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
+        horizontalTabsBar.onSelect = { id in
+            DocumentActivationService.shared.activate(id, origin: .horizontalBar)
+        }
+        horizontalTabsBar.onClose = { id in
             DocumentActivationService.shared.close(id)
         }
         contentRow = NSStackView()
@@ -749,10 +840,12 @@ final class DocumentWindowController: NSWindowController {
         statusBarView = DocumentStatusBarView(styleSheet: activeStyleSheet)
         statusBarView.isVisible = Preferences.shared.values.showStatusBar
 
-        for view in [toolbarGlassBand, barStack, contentRow, statusBarView] as [NSView] {
+        for view in [toolbarGlassBand, barStack, horizontalTabsBar, contentRow, statusBarView] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             rootView.addSubview(view)
         }
+        horizontalTabsBarHeight = horizontalTabsBar.heightAnchor.constraint(equalToConstant: 0)
+        horizontalTabsBarHeight.isActive = true
         primaryContainer.translatesAutoresizingMaskIntoConstraints = false
         documentArea.addSubview(primaryContainer)
         // Keep transient bars (conflict, find) off the very top edge so a
@@ -769,7 +862,9 @@ final class DocumentWindowController: NSWindowController {
         let document = NSSplitViewItem(viewController: documentController)
         split.addSplitViewItem(document)
         windowSplitController = split
-        window?.contentViewController = split
+        // A hosted document must not take the shared window while it is still
+        // being built: the workspace installs its content when it activates.
+        if workspace == nil { window?.contentViewController = split }
         // Layer 3: the split and the floating lane share one window stage.
         // The surface itself is never mounted on the split view.
         installFloatingOverlayHost()
@@ -783,9 +878,13 @@ final class DocumentWindowController: NSWindowController {
             primaryContainer.topAnchor.constraint(equalTo: documentArea.topAnchor),
             primaryContainer.bottomAnchor.constraint(equalTo: documentArea.bottomAnchor),
 
+            horizontalTabsBar.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
+            horizontalTabsBar.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
+            horizontalTabsBar.topAnchor.constraint(equalTo: barStack.bottomAnchor),
+
             contentRow.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
             contentRow.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
-            contentRow.topAnchor.constraint(equalTo: barStack.bottomAnchor),
+            contentRow.topAnchor.constraint(equalTo: horizontalTabsBar.bottomAnchor),
             contentRow.bottomAnchor.constraint(equalTo: statusBarView.topAnchor),
 
             // A horizontal stack centres arranged views at their intrinsic
@@ -879,7 +978,10 @@ final class DocumentWindowController: NSWindowController {
                 overlay.bottomAnchor.constraint(equalTo: stage.bottomAnchor),
             ])
         }
-        hostWindow.contentViewController = holder
+        hostedContentViewController = holder
+        // A hosted document waits for its workspace to install it; a standalone
+        // one is its own window's content.
+        if workspace == nil { hostWindow.contentViewController = holder }
     }
 
     /// Keep the real floating surface fitted while its window resizes.
@@ -906,14 +1008,17 @@ final class DocumentWindowController: NSWindowController {
         toolbar.allowsUserCustomization = false
         toolbar.autosavesConfiguration = false
         toolbar.isVisible = true
-        window?.toolbar = toolbar
-        window?.toolbarStyle = .unified
+        documentToolbar = toolbar
+        if workspace == nil {
+            window?.toolbar = toolbar
+            window?.toolbarStyle = .unified
+        }
         // The identity item *is* the title, so AppKit must not draw a second
         // one behind it.  This used to be set from inside the item factory,
         // which meant the window's title visibility depended on when the
         // toolbar happened to build its views — and a toolbar rebuild after a
         // full-screen transition could leave the two fighting.
-        window?.titleVisibility = .hidden
+        if workspace == nil { window?.titleVisibility = .hidden }
     }
 
     private func wireDocument() {
@@ -1033,6 +1138,7 @@ final class DocumentWindowController: NSWindowController {
 
     @objc private func openDocumentsDidChange() {
         verticalTabsSidebar?.update(items: OpenDocumentsModel.shared.items)
+        horizontalTabsBar?.update(items: OpenDocumentsModel.shared.items)
     }
 
     /// First press opts into the vertical surface and expands it; later presses
@@ -1080,6 +1186,9 @@ final class DocumentWindowController: NSWindowController {
             placement == .verticalTrailing ? "sidebar.right" : "sidebar.left"
         )
         sidebar.update(items: OpenDocumentsModel.shared.items)
+        horizontalTabsBar?.isHidden = vertical
+        horizontalTabsBarHeight?.constant = vertical ? 0 : 32
+        horizontalTabsBar?.update(items: OpenDocumentsModel.shared.items)
         window?.toolbar?.validateVisibleItems()
     }
 
@@ -1153,9 +1262,13 @@ final class DocumentWindowController: NSWindowController {
     /// the same, the path is not.  Following it keeps history, path resolution
     /// and the sibling list pointing at the file the reader is actually in.
     private func adoptRenamedFile(_ newURL: URL) {
-        window?.title = newURL.lastPathComponent
-        window?.subtitle = newURL.deletingLastPathComponent().lastPathComponent
-        window?.representedURL = newURL
+        if isActiveDocument {
+            applyWindowIdentity(
+                title: newURL.lastPathComponent,
+                subtitle: newURL.deletingLastPathComponent().lastPathComponent,
+                url: newURL
+            )
+        }
         configureLocalAssetAccess(for: primaryContainer.textView, documentURL: newURL)
         if let splitContainer {
             configureLocalAssetAccess(for: splitContainer.textView, documentURL: newURL)
@@ -1182,6 +1295,7 @@ final class DocumentWindowController: NSWindowController {
         primaryContainer.styleSheet = activeStyleSheet
         splitContainer?.styleSheet = activeStyleSheet
         verticalTabsSidebar?.styleSheet = activeStyleSheet
+        horizontalTabsBar?.styleSheet = activeStyleSheet
         splitViewContainer?.styleSheet = activeStyleSheet
         breadcrumbView.styleSheet = activeStyleSheet
         densityGutterView.styleSheet = activeStyleSheet
@@ -3161,16 +3275,6 @@ extension DocumentWindowController: NSWindowDelegate {
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         markdownDocument.undoManager
-    }
-
-    /// In a vertical placement the documents are separate windows stacked on
-    /// one frame, so the front window decides the size for all of them.
-    func windowDidEndLiveResize(_ notification: Notification) {
-        guard Preferences.shared.values.tabPlacement.isVertical, let window else { return }
-        TabGrouping.syncFrame(
-            from: window,
-            windows: OpenDocumentsModel.openDocuments().compactMap(\.window)
-        )
     }
 
     func windowDidResize(_ notification: Notification) {

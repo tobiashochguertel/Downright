@@ -12,38 +12,52 @@ import Foundation
 
 @MainActor
 enum WindowTrace {
-    private static var pending: [ObjectIdentifier: ContinuousClock.Instant] = [:]
+    /// The window is kept weakly: an object address can be reused after a
+    /// window is deallocated, and a stale entry must not answer for the new one.
+    private struct Pending {
+        weak var window: NSWindow?
+        var at: ContinuousClock.Instant
+    }
+
+    private static var pending: [ObjectIdentifier: Pending] = [:]
 
     /// Recorded before the file is read, so the number includes parse and the
     /// first render, not just AppKit ordering the window.
     static func openRequested(_ window: NSWindow?) {
         guard let window else { return }
-        pending[ObjectIdentifier(window)] = .now
+        pending[ObjectIdentifier(window)] = Pending(window: window, at: .now)
         AppLog.write(.debug, "document", "open requested window=\(window.windowNumber)")
     }
 
     /// First visible or key moment for a window with an outstanding request.
     /// Later key changes are not open measurements and stay unreported.
     static func shown(_ window: NSWindow) {
-        guard let start = pending.removeValue(forKey: ObjectIdentifier(window)) else { return }
+        let key = ObjectIdentifier(window)
+        guard let entry = pending[key], entry.window === window else {
+            pending[key] = nil
+            return
+        }
+        pending[key] = nil
         AppLog.timing(
             "document",
             "window usable window=\(window.windowNumber)",
-            start.duration(to: .now)
+            entry.at.duration(to: .now)
         )
     }
 
     static func closed(_ window: NSWindow?) {
         guard let window else { return }
-        pending.removeValue(forKey: ObjectIdentifier(window))
+        pending[ObjectIdentifier(window)] = nil
         AppLog.write(.debug, "document", "window closed window=\(window.windowNumber)")
     }
 
     static func cancel(_ window: NSWindow?) {
         guard let window else { return }
-        pending.removeValue(forKey: ObjectIdentifier(window))
+        pending[ObjectIdentifier(window)] = nil
     }
 
     /// Test seam: how many open requests are still outstanding.
-    static var pendingCountForTesting: Int { pending.count }
+    static var pendingCountForTesting: Int {
+        pending.values.filter { $0.window != nil }.count
+    }
 }
