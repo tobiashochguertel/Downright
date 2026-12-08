@@ -1033,6 +1033,19 @@ final class DocumentWindowController: NSWindowController {
         }
     }
 
+    /// AppKit exposes `tabBarVisible` as read-only and only offers the
+    /// toggle action. When the vertical sidebar owns the tab UI the native
+    /// strip is hidden; when the feature is off it comes back for groups with
+    /// more than one window.
+    private func updateNativeTabBarVisibility() {
+        guard let window, let group = window.tabGroup else { return }
+        let shouldShow = !Preferences.shared.values.verticalTabsEnabled
+            && group.windows.count > 1
+        if group.isTabBarVisible != shouldShow {
+            window.toggleTabBar(nil)
+        }
+    }
+
     /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
     /// not a panel: the document keeps its own view and only loses width.
     func applyVerticalTabsPreference() {
@@ -1058,6 +1071,9 @@ final class DocumentWindowController: NSWindowController {
         )
         sidebar.update(items: OpenDocumentsModel.shared.items)
         window?.toolbar?.validateVisibleItems()
+        DispatchQueue.main.async { [weak self] in
+            self?.updateNativeTabBarVisibility()
+        }
     }
 
     @objc private func preferencesDidChange() {
@@ -3122,6 +3138,7 @@ extension DocumentWindowController: NSWindowDelegate {
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()
         refreshToolbarSelectionState()
+        updateNativeTabBarVisibility()
     }
 
     /// Ordinary app switching is not dismissal. The surface keeps its state
@@ -3134,6 +3151,7 @@ extension DocumentWindowController: NSWindowDelegate {
 
     func windowDidBecomeVisible(_ notification: Notification) {
         restoreInitialReadingPositionIfReady()
+        updateNativeTabBarVisibility()
     }
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
