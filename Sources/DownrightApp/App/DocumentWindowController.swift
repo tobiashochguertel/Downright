@@ -1043,12 +1043,6 @@ final class DocumentWindowController: NSWindowController {
         }
     }
 
-    /// The native strip is the horizontal surface. Everything about removing
-    /// it while a vertical placement is active lives in `TabChrome`.
-    private func updateNativeTabBarVisibility() {
-        TabChrome.reconcile(window: window)
-    }
-
     /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
     /// not a panel: the document keeps its own view and only loses width.
     func applyVerticalTabsPreference() {
@@ -1081,9 +1075,6 @@ final class DocumentWindowController: NSWindowController {
         )
         sidebar.update(items: OpenDocumentsModel.shared.items)
         window?.toolbar?.validateVisibleItems()
-        DispatchQueue.main.async { [weak self] in
-            self?.updateNativeTabBarVisibility()
-        }
     }
 
     @objc private func preferencesDidChange() {
@@ -3152,7 +3143,6 @@ extension DocumentWindowController: NSWindowDelegate {
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()
         refreshToolbarSelectionState()
-        updateNativeTabBarVisibility()
     }
 
     /// Ordinary app switching is not dismissal. The surface keeps its state
@@ -3165,6 +3155,16 @@ extension DocumentWindowController: NSWindowDelegate {
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         markdownDocument.undoManager
+    }
+
+    /// In a vertical placement the documents are separate windows stacked on
+    /// one frame, so the front window decides the size for all of them.
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard Preferences.shared.values.tabPlacement.isVertical, let window else { return }
+        TabGrouping.syncFrame(
+            from: window,
+            windows: OpenDocumentsModel.openDocuments().compactMap(\.window)
+        )
     }
 
     func windowDidResize(_ notification: Notification) {

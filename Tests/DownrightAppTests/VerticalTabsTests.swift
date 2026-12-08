@@ -133,46 +133,80 @@ struct VerticalTabsTests {
     }
 }
 
-/// The native bar is derived, never configured separately: this is the rule
-/// that keeps the strip and the sidebar from being on at the same time.
-@Suite("Native tab bar", .serialized)
+/// Grouping is the chrome decision: horizontal tabs are one tab group, a
+/// vertical placement is one window per document. AppKit can no longer hide a
+/// group's strip, so the vertical mode must not create the group.
+@Suite("Tab grouping", .serialized)
 @MainActor
-struct TabChromeTests {
-    @Test func theStripIsOnlyForTheHorizontalPlacement() {
-        #expect(TabChrome.showsNativeTabBar(placement: .horizontal, tabCount: 2))
-        #expect(!TabChrome.showsNativeTabBar(placement: .horizontal, tabCount: 1))
-        #expect(!TabChrome.showsNativeTabBar(placement: .verticalLeading, tabCount: 4))
-        #expect(!TabChrome.showsNativeTabBar(placement: .verticalTrailing, tabCount: 4))
+struct TabGroupingTests {
+    private func groupedPair() throws -> (first: DocumentWindowController, second: DocumentWindowController, firstWindow: NSWindow, secondWindow: NSWindow) {
+        let first = DocumentWindowController()
+        let second = DocumentWindowController()
+        let firstWindow = try #require(first.window)
+        let secondWindow = try #require(second.window)
+        firstWindow.animationBehavior = .none
+        secondWindow.animationBehavior = .none
+        firstWindow.orderBack(nil)
+        secondWindow.orderBack(nil)
+        firstWindow.addTabbedWindow(secondWindow, ordered: .above)
+        let group = try #require(firstWindow.tabGroup, "the windows did not join a tab group")
+        group.selectedWindow = firstWindow
+        #expect(group.windows.count == 2)
+        return (first, second, firstWindow, secondWindow)
     }
 
-    @Test func aCorrectStripIsNeverToggled() {
-        #expect(TabChrome.step(isVisible: true, wanted: true, attempts: 0, sinceLastAttempt: .zero) == .settled)
-        #expect(TabChrome.step(isVisible: false, wanted: false, attempts: 2, sinceLastAttempt: .zero) == .settled)
+    @Test func aVerticalPlacementTakesTheWindowsOutOfTheTabGroup() throws {
+        let pair = try groupedPair()
+        defer {
+            pair.first.close()
+            pair.second.close()
+        }
+
+        TabGrouping.adopt(
+            placement: .verticalLeading,
+            windows: [pair.firstWindow, pair.secondWindow],
+            active: pair.firstWindow
+        )
+
+        #expect(pair.firstWindow.tabGroup?.windows.count ?? 0 == 1)
+        #expect(pair.secondWindow.tabGroup?.windows.count ?? 0 == 1)
+        #expect(pair.firstWindow.tabGroup?.isTabBarVisible == false, "no group, no strip")
+        #expect(pair.secondWindow.isVisible, "a document that leaves the group stays open")
     }
 
-    @Test func aWrongStripIsToggledOncePerBeat() {
-        // First decision may act immediately, and only once.
-        #expect(TabChrome.step(isVisible: true, wanted: false, attempts: 0, sinceLastAttempt: .zero) == .toggle)
-        // A second window of the same group inside the beat waits instead of
-        // toggling the strip back on.
-        #expect(
-            TabChrome.step(isVisible: true, wanted: false, attempts: 1, sinceLastAttempt: .milliseconds(10))
-                == .wait
-        )
-        #expect(
-            TabChrome.step(isVisible: true, wanted: false, attempts: 1, sinceLastAttempt: TabChrome.cooldown)
-                == .toggle
-        )
+    @Test func theHorizontalPlacementPutsThemBackIntoTabs() throws {
+        let pair = try groupedPair()
+        defer {
+            pair.first.close()
+            pair.second.close()
+        }
+        let windows = [pair.firstWindow, pair.secondWindow]
+        TabGrouping.adopt(placement: .verticalTrailing, windows: windows, active: pair.firstWindow)
+        #expect(pair.firstWindow.tabGroup?.windows.count ?? 0 == 1)
+
+        TabGrouping.adopt(placement: .horizontal, windows: windows, active: pair.firstWindow)
+
+        #expect(pair.firstWindow.tabGroup?.windows.count == 2)
+        #expect(pair.firstWindow.tabGroup?.isTabBarVisible == true)
     }
 
-    @Test func aStripThatWillNotMoveIsReportedNotFought() {
-        #expect(
-            TabChrome.step(
-                isVisible: true,
-                wanted: false,
-                attempts: TabChrome.maxAttempts,
-                sinceLastAttempt: .seconds(10)
-            ) == .giveUp
-        )
+    @Test func aVerticalResizeCarriesOverToTheStackedDocuments() throws {
+        let first = DocumentWindowController()
+        let second = DocumentWindowController()
+        defer {
+            first.close()
+            second.close()
+        }
+        let firstWindow = try #require(first.window)
+        let secondWindow = try #require(second.window)
+        firstWindow.orderBack(nil)
+        secondWindow.orderBack(nil)
+        secondWindow.setFrame(NSRect(x: 100, y: 100, width: 400, height: 300), display: false)
+        let target = NSRect(x: 60, y: 80, width: 900, height: 700)
+
+        firstWindow.setFrame(target, display: false)
+        TabGrouping.syncFrame(from: firstWindow, windows: [firstWindow, secondWindow])
+
+        #expect(secondWindow.frame == target)
     }
 }

@@ -117,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appearanceObservation: NSKeyValueObservation?
     private var warningWindowObserver: NSObjectProtocol?
     private var lastAppliedLanguage: AppLanguage = Preferences.shared.values.language
+    /// The placement the open windows are currently grouped for.
+    private var lastAppliedTabPlacement: TabPlacement = Preferences.shared.values.tabPlacement
     private static let systemThemeChanged = Notification.Name("AppleInterfaceThemeChangedNotification")
 
     // MARK: - Lifecycle
@@ -385,12 +387,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return existing
         }
 
+        let placement = Preferences.shared.values.tabPlacement
+        // A vertical placement keeps one window per document: a tab group
+        // would make AppKit draw the strip it no longer lets us hide.
         let tabHost: NSWindow? = switch disposition {
         case .tab:
-            explicitHost ?? activeDocumentWindow
+            placement.isVertical ? nil : (explicitHost ?? activeDocumentWindow)
         case .window:
             nil
         }
+        // The vertical list switches windows, so a new document covers the same
+        // rectangle instead of cascading over the one it replaces.
+        let coverFrame = placement.isVertical ? activeDocumentWindow?.frame : nil
         let controller = DocumentWindowController()
         do {
             try controller.open(url, mode: mode ?? launchMode ?? Preferences.shared.values.defaultMode)
@@ -412,12 +420,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let metadata = canReuse ? SpotlightMetadataImporter.metadata(for: parsed, url: url) : nil
         SpotlightIndexer.indexOpenedDocument(at: url, metadata: metadata)
         dismissStartWindow()
+        if let coverFrame { controller.window?.setFrame(coverFrame, display: false) }
         controller.showWindow(nil)
         if let tabHost, let window = controller.window, tabHost !== window {
             tabHost.addTabbedWindow(window, ordered: .above)
-            // AppKit may put the strip back when a window joins a group; derive
-            // its visibility again once the group has settled.
-            DispatchQueue.main.async { TabChrome.reconcile(window: window) }
         }
         controller.window?.makeKeyAndOrderFront(nil)
         if let window = controller.window { WindowTrace.shown(window) }
@@ -479,6 +485,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .doNothing: break
             }
         }
+    }
+
+    /// Grouping is the chrome decision: horizontal tabs are one tab group,
+    /// the vertical placements are one window per document.
+    private func applyTabPlacementIfChanged() {
+        let placement = Preferences.shared.values.tabPlacement
+        guard placement != lastAppliedTabPlacement else { return }
+        lastAppliedTabPlacement = placement
+        TabGrouping.adopt(
+            placement: placement,
+            windows: windowControllers.compactMap(\.window),
+            active: NSApp.keyWindow
+        )
     }
 
     private func presentOpenFailure(_ error: Error, url: URL) {
@@ -682,7 +701,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 groupID = groupIDs[identity]
                 tabOrder = controller.window.flatMap { group.windows.firstIndex(of: $0) }
-                selected = group.selectedWindow === controller.window
+                // A group of one has no "selected tab"; the front window is the
+                // one the reader was looking at, which is what restore needs.
+                selected = group.windows.count > 1
+                    ? group.selectedWindow === controller.window
+                    : controller.window === NSApp.keyWindow
             } else {
                 groupID = nil
                 tabOrder = nil
@@ -757,7 +780,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 missing.append(url.lastPathComponent)
                 continue
             }
-            let host = entry.tabGroup.flatMap { groupHosts[$0] }
+            let host = Preferences.shared.values.tabPlacement.isVertical
+                ? nil
+                : entry.tabGroup.flatMap { groupHosts[$0] }
             guard let controller = open(
                 url,
                 mode: RenderMode(rawValue: entry.mode),
@@ -931,6 +956,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func preferencesDidChange() {
+        applyTabPlacementIfChanged()
         applySelectedTheme()
         let currentLanguage = Preferences.shared.values.language
         if currentLanguage != lastAppliedLanguage {
