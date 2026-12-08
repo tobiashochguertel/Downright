@@ -12,6 +12,14 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-08
+
+### Fixed
+
+- While vertical tabs are enabled, the native horizontal tab bar is hidden and
+  its height returns to the document. Turning the feature off brings the strip
+  back for tab groups.
+
 ## [1.4.0] - 2026-12-08
 
 ### Added
