@@ -10,6 +10,15 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [1.6.3] - 2026-12-08
+
+### Fixed
+
+- Selecting a document after moving or resizing the window keeps that window.
+  The target takes the clicked window's frame before it is shown, so the window
+  you arranged is the one that displays the document you picked, instead of the
+  old window disappearing and another one appearing where it used to be.
+
 ## [1.6.2] - 2026-12-08
 
 ### Changed
