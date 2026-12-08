@@ -10,6 +10,18 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [1.6.2] - 2026-12-08
+
+### Changed
+
+- A vertical placement now behaves as **one window**. The other open documents
+  stay loaded, on the same frame, but are ordered out, so Mission Control, the
+  Window menu and Cmd-` see a single window — as with tabs. Closing the visible
+  document brings the next one forward, and the Window menu's Show Previous /
+  Next Document cycle the open documents in both placements (Ctrl-Shift-Tab and
+  Ctrl-Tab, previously bound to AppKit's tab-group action, which a vertical
+  placement has no group for).
+
 ## [1.6.1] - 2026-12-08
 
 ### Fixed

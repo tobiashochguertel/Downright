@@ -57,6 +57,19 @@ enum TabGrouping {
         }
     }
 
+    /// A vertical placement is one visible window. The rest of the stack stays
+    /// open — same frame, same state — but ordered out, so Mission Control, the
+    /// Window menu and Cmd-` see one window, exactly as with tabs.
+    static func reveal(_ window: NSWindow?, windows: [NSWindow]) {
+        guard let window else { return }
+        for other in windows where other !== window {
+            // A full-screen window cannot be ordered out; leave that one case
+            // alone rather than dropping out of full screen behind the reader.
+            guard !other.styleMask.contains(.fullScreen), other.isVisible else { continue }
+            other.orderOut(nil)
+        }
+    }
+
     /// Separate windows have separate frames; a resize in front carries over so
     /// a switch never reveals a differently sized document.
     static func syncFrame(from window: NSWindow, windows: [NSWindow]) {

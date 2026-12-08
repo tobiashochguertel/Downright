@@ -209,6 +209,24 @@ struct TabGroupingTests {
         #expect(horizontal.window?.tabbingMode == .preferred)
     }
 
+    @Test func revealingOneDocumentOrdersTheOthersOut() throws {
+        let first = DocumentWindowController()
+        let second = DocumentWindowController()
+        defer {
+            first.close()
+            second.close()
+        }
+        let firstWindow = try #require(first.window)
+        let secondWindow = try #require(second.window)
+        firstWindow.orderBack(nil)
+        secondWindow.orderBack(nil)
+
+        TabGrouping.reveal(secondWindow, windows: [firstWindow, secondWindow])
+
+        #expect(secondWindow.isVisible)
+        #expect(!firstWindow.isVisible)
+    }
+
     @Test func aVerticalResizeCarriesOverToTheStackedDocuments() throws {
         let first = DocumentWindowController()
         let second = DocumentWindowController()

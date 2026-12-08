@@ -17,6 +17,8 @@ struct DocumentActivationServiceTests {
 
     private func withIsolatedService(
         _ controllers: [DocumentWindowController],
+        present: ((NSWindow) -> Void)? = nil,
+        refresh: (() -> Void)? = nil,
         _ body: (DocumentActivationService, Spy) throws -> Void
     ) throws {
         let previousDocuments = OpenDocumentsModel.openDocuments
@@ -31,8 +33,11 @@ struct DocumentActivationServiceTests {
 
         let spy = Spy()
         let service = DocumentActivationService(
-            present: { spy.presented.append($0) },
-            refresh: { spy.refreshes += 1 }
+            present: { window in
+                spy.presented.append(window)
+                present?(window)
+            },
+            refresh: refresh ?? { spy.refreshes += 1 }
         )
         DocumentActivationService.shared = service
         try body(service, spy)
@@ -85,6 +90,60 @@ struct DocumentActivationServiceTests {
             #expect(spy.presented.count == 1)
             #expect(spy.presented.first === window)
             #expect(spy.refreshes == 1)
+        }
+    }
+
+    @Test func aVerticalActivationLeavesOnlyTheTargetVisible() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+
+        let first = DocumentWindowController()
+        let second = DocumentWindowController()
+        defer {
+            first.close()
+            second.close()
+        }
+        let firstWindow = try #require(first.window)
+        let secondWindow = try #require(second.window)
+        firstWindow.orderBack(nil)
+        secondWindow.orderBack(nil)
+
+        try withIsolatedService([first, second], refresh: { OpenDocumentsModel.shared.refresh() }) { service, _ in
+            service.activate(ObjectIdentifier(secondWindow), origin: .sidebar)
+
+            #expect(secondWindow.isVisible)
+            #expect(!firstWindow.isVisible, "the document being left is ordered out, not closed")
+            #expect(OpenDocumentsModel.shared.items.count == 2, "it is still an open document")
+        }
+    }
+
+    @Test func cyclingMovesThroughTheOrderedOutDocuments() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+
+        let first = DocumentWindowController()
+        let second = DocumentWindowController()
+        defer {
+            first.close()
+            second.close()
+        }
+        let firstWindow = try #require(first.window)
+        let secondWindow = try #require(second.window)
+        firstWindow.orderBack(nil)
+        secondWindow.orderBack(nil)
+
+        try withIsolatedService(
+            [first, second],
+            present: { $0.orderFront(nil) },
+            refresh: { OpenDocumentsModel.shared.refresh() }
+        ) { service, _ in
+            service.activate(ObjectIdentifier(firstWindow), origin: .sidebar)
+            service.activateNextDocument()
+
+            #expect(secondWindow.isVisible)
+            #expect(!firstWindow.isVisible)
         }
     }
 

@@ -223,10 +223,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if Preferences.shared.values.tabPlacement.isVertical {
                 let windows = windowControllers.compactMap(\.window)
                 TabGrouping.dissolve(windows: windows, keeping: NSApp.keyWindow)
+                // Restore leaves every document ordered front; keep exactly one
+                // on screen so the app opens as a single window.
+                let visible = NSApp.keyWindow ?? windows.last
+                TabGrouping.reveal(visible, windows: windows)
                 AppLog.write(
                     .debug,
                     "tabs",
                     "layout placement=vertical windows=\(windows.count)"
+                        + " visible=\(windows.filter(\.isVisible).count)"
                         + " grouped=\(windows.filter { ($0.tabGroup?.windows.count ?? 1) > 1 }.count)"
                 )
             }
@@ -272,6 +277,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             index += 1
         }
         return opened > 0
+    }
+
+    // Window menu: document cycling that works for both tab surfaces.
+    @objc func showNextDocument(_ sender: Any?) {
+        DocumentActivationService.shared.activateNextDocument()
+    }
+
+    @objc func showPreviousDocument(_ sender: Any?) {
+        DocumentActivationService.shared.activatePreviousDocument()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -438,6 +452,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tabHost.addTabbedWindow(window, ordered: .above)
         }
         controller.window?.makeKeyAndOrderFront(nil)
+        if placement.isVertical {
+            TabGrouping.reveal(controller.window, windows: windowControllers.compactMap(\.window))
+        }
         if let window = controller.window { WindowTrace.shown(window) }
         controller.applyCommandLineOpen(line: line, review: review)
         starPrompt.recordOpen(origin: WelcomeDocument.isTour(openedURL) ? .tour : origin)
@@ -490,6 +507,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.windowControllers.removeAll { $0 === controller }
             OpenDocumentsModel.shared.refresh()
             self.scheduleSessionSave()
+            // A vertical placement shows one document at a time; closing it
+            // has to bring the next one forward or the app would look windowless.
+            if Preferences.shared.values.tabPlacement.isVertical,
+               let next = self.windowControllers.first?.window {
+                DocumentActivationService.shared.activate(window: next, origin: .existingDocument)
+            }
             guard self.windowControllers.isEmpty else { return }
             switch Preferences.shared.values.lastDocumentCloseBehavior {
             case .showStartWindow: self.showStartWindow()

@@ -30,8 +30,13 @@ final class OpenDocumentsModel {
 
     func refresh() {
         let key = NSApp.keyWindow
+        // A vertical placement keeps one window visible and the rest ordered
+        // out; those documents are still open and must stay in the list.
+        let listsHiddenWindows = Preferences.shared.values.tabPlacement.isVertical
         let next = Self.openDocuments().compactMap { controller -> Item? in
-            guard let window = controller.window, window.isVisible else { return nil }
+            guard let window = controller.window,
+                  window.isVisible || listsHiddenWindows
+            else { return nil }
             let url = controller.markdownDocument.url
             return Item(
                 id: ObjectIdentifier(window),

@@ -92,6 +92,11 @@ final class DocumentActivationService {
         let groupSize = window.tabGroup?.windows.count ?? 0
         let wasSelected = window.tabGroup?.selectedWindow === window
         present(window)
+        if Preferences.shared.values.tabPlacement.isVertical {
+            // One visible window: the document being left stays open, ordered
+            // out, so the app still looks like a single window with tabs.
+            TabGrouping.reveal(window, windows: documentWindows())
+        }
         focusChanged(window, becameKey: true)
         // The state line that separates "the click did nothing" from "the
         // click was never delivered".
@@ -113,9 +118,31 @@ final class DocumentActivationService {
         TabSwitchTrace.becameKey(window)
     }
 
+    func activateNextDocument() { cycle(by: 1) }
+
+    func activatePreviousDocument() { cycle(by: -1) }
+
+    /// Cycles the open documents in open order. The tab surfaces never relied
+    /// on a tab group for this, so it behaves the same for both placements.
+    private func cycle(by offset: Int) {
+        let items = OpenDocumentsModel.shared.items
+        guard items.count > 1 else { return }
+        let current = items.firstIndex(where: \.isActive) ?? 0
+        let next = (current + offset + items.count) % items.count
+        activate(items[next].id, origin: .sidebar)
+    }
+
     /// Closing goes through the window so unsaved-changes prompts keep their
     /// normal path; the projection refreshes when the window actually closes.
     func close(_ id: ObjectIdentifier) {
-        OpenDocumentsModel.shared.items.first(where: { $0.id == id })?.window?.performClose(nil)
+        guard let window = OpenDocumentsModel.shared.items.first(where: { $0.id == id })?.window
+        else { return }
+        // A prompt belongs to a window the reader can see.
+        if !window.isVisible { window.orderFront(nil) }
+        window.performClose(nil)
+    }
+
+    private func documentWindows() -> [NSWindow] {
+        OpenDocumentsModel.openDocuments().compactMap(\.window)
     }
 }

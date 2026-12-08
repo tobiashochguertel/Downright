@@ -296,17 +296,18 @@ enum MainMenu {
                 ]),
                 .commands([.splitView, .pinWindow]),
                 .standard([
+                    // Our own cycling, not `selectNextTab:`: the vertical
+                    // placement has no tab group to ask.
                     StandardItem(
-                        title: L10n.tr("Show Previous Tab"), selector: #selector(NSWindow.selectPreviousTab(_:)),
+                        title: L10n.tr("Show Previous Document"), selector: #selector(AppDelegate.showPreviousDocument(_:)),
                         keyEquivalent: "\t", modifiers: [.control, .shift]
                     ),
                     StandardItem(
-                        title: L10n.tr("Show Next Tab"), selector: #selector(NSWindow.selectNextTab(_:)),
+                        title: L10n.tr("Show Next Document"), selector: #selector(AppDelegate.showNextDocument(_:)),
                         keyEquivalent: "\t", modifiers: [.control]
                     ),
                     StandardItem(title: L10n.tr("Move Tab to New Window"), selector: #selector(NSWindow.moveTabToNewWindow(_:))),
                     StandardItem(title: L10n.tr("Merge All Windows"), selector: #selector(NSWindow.mergeAllWindows(_:))),
-                    StandardItem(title: L10n.tr("Show Tab Bar"), selector: #selector(NSWindow.toggleTabBar(_:))),
                 ]),
                 .standard([StandardItem(
                     title: L10n.tr("Bring All to Front"), selector: #selector(NSApplication.arrangeInFront(_:))

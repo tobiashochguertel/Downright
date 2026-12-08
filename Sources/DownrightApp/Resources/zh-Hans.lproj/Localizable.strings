@@ -876,11 +876,8 @@
 "Show Completed" = "显示已完成项";
 "Show Less Detail" = "折叠更多细节";
 "Show More Detail" = "展开更多细节";
-"Show Next Tab" = "显示下一个标签页";
-"Show Previous Tab" = "显示上一个标签页";
 "Show Spelling and Grammar" = "显示拼写和语法";
 "Show Substitutions" = "显示替换";
-"Show Tab Bar" = "显示标签页栏";
 "Show completed tasks" = "显示已完成任务";
 "Show document path" = "显示文档路径";
 "Show in Finder" = "在访达中显示";
@@ -1166,3 +1163,5 @@
 "Horizontal (window tabs)" = "水平（窗口标签页）";
 "Vertical, left" = "垂直（左侧）";
 "Vertical, right" = "垂直（右侧）";
+"Show Next Document" = "显示下一个文档";
+"Show Previous Document" = "显示上一个文档";
