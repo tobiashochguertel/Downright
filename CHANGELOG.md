@@ -10,7 +10,7 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-08
 
 ### Added
 
