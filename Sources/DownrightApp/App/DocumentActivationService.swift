@@ -76,7 +76,11 @@ final class DocumentActivationService {
         }
     }
 
-    func activate(_ id: ObjectIdentifier, origin: Origin = .sidebar) {
+    func activate(
+        _ id: ObjectIdentifier,
+        from source: NSWindow? = nil,
+        origin: Origin = .sidebar
+    ) {
         guard let window = OpenDocumentsModel.shared.items.first(where: { $0.id == id })?.window else {
             AppLog.write(
                 .debug,
@@ -85,14 +89,27 @@ final class DocumentActivationService {
             )
             return
         }
-        activate(window: window, origin: origin)
+        activate(window: window, from: source, origin: origin)
     }
 
-    func activate(window: NSWindow, origin: Origin) {
+    /// `source` is the window the request came from — the one holding the tab
+    /// bar that was clicked. A vertical placement shows one window, so the
+    /// target takes the source's frame before it is ordered front: the window
+    /// the reader moved is the window that displays the document they picked.
+    func activate(window: NSWindow, from source: NSWindow? = nil, origin: Origin) {
         let groupSize = window.tabGroup?.windows.count ?? 0
         let wasSelected = window.tabGroup?.selectedWindow === window
+        let placement = Preferences.shared.values.tabPlacement
+        if placement.isVertical,
+           let source,
+           source !== window,
+           source.isVisible,
+           !source.styleMask.contains(.fullScreen),
+           source.frame != window.frame {
+            window.setFrame(source.frame, display: false)
+        }
         present(window)
-        if Preferences.shared.values.tabPlacement.isVertical {
+        if placement.isVertical {
             // One visible window: the document being left stays open, ordered
             // out, so the app still looks like a single window with tabs.
             TabGrouping.reveal(window, windows: documentWindows())
@@ -129,7 +146,7 @@ final class DocumentActivationService {
         guard items.count > 1 else { return }
         let current = items.firstIndex(where: \.isActive) ?? 0
         let next = (current + offset + items.count) % items.count
-        activate(items[next].id, origin: .sidebar)
+        activate(items[next].id, from: NSApp.keyWindow, origin: .sidebar)
     }
 
     /// Closing goes through the window so unsaved-changes prompts keep their

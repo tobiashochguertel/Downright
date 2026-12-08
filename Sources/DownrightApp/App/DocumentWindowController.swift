@@ -724,8 +724,9 @@ final class DocumentWindowController: NSWindowController {
         documentArea.translatesAutoresizingMaskIntoConstraints = false
         verticalTabsSidebar = VerticalTabsSidebarView(styleSheet: activeStyleSheet)
         verticalTabsSidebar.translatesAutoresizingMaskIntoConstraints = false
-        verticalTabsSidebar.onSelect = { id in
-            DocumentActivationService.shared.activate(id)
+        verticalTabsSidebar.onSelect = { [weak self] id in
+            // The clicked window is the one that should show the document.
+            DocumentActivationService.shared.activate(id, from: self?.window)
         }
         verticalTabsSidebar.onClose = { id in
             DocumentActivationService.shared.close(id)

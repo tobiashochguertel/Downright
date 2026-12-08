@@ -511,7 +511,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // has to bring the next one forward or the app would look windowless.
             if Preferences.shared.values.tabPlacement.isVertical,
                let next = self.windowControllers.first?.window {
-                DocumentActivationService.shared.activate(window: next, origin: .existingDocument)
+                DocumentActivationService.shared.activate(
+                    window: next,
+                    from: controller.window,
+                    origin: .existingDocument
+                )
             }
             guard self.windowControllers.isEmpty else { return }
             switch Preferences.shared.values.lastDocumentCloseBehavior {

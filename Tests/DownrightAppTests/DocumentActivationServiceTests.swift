@@ -118,6 +118,39 @@ struct DocumentActivationServiceTests {
         }
     }
 
+    @Test func aVerticalActivationUsesTheWindowTheReaderMoved() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+
+        let clicked = DocumentWindowController()
+        let target = DocumentWindowController()
+        defer {
+            clicked.close()
+            target.close()
+        }
+        let clickedWindow = try #require(clicked.window)
+        let targetWindow = try #require(target.window)
+        clickedWindow.orderBack(nil)
+        targetWindow.orderBack(nil)
+        let moved = NSRect(x: 240, y: 180, width: 900, height: 690)
+        clickedWindow.setFrame(moved, display: false)
+
+        try withIsolatedService(
+            [clicked, target],
+            present: { $0.orderFront(nil) },
+            refresh: { OpenDocumentsModel.shared.refresh() }
+        ) { service, _ in
+            service.activate(ObjectIdentifier(targetWindow), from: clickedWindow, origin: .sidebar)
+
+            #expect(abs(targetWindow.frame.minX - moved.minX) < 1, "the moved window's position is reused")
+            #expect(abs(targetWindow.frame.minY - moved.minY) < 1)
+            #expect(abs(targetWindow.frame.width - moved.width) < 1)
+            #expect(abs(targetWindow.frame.height - moved.height) < 1)
+            #expect(targetWindow.isVisible)
+        }
+    }
+
     @Test func cyclingMovesThroughTheOrderedOutDocuments() throws {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }
