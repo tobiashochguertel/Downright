@@ -10,6 +10,15 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.1] - 2026-12-08
+
+### Fixed
+
+- The start window (Recent Files) closes from its traffic lights again. The
+  window draws its content under the titlebar, and AppKit placed that content
+  above the titlebar container, so clicks on the close, minimise and zoom
+  buttons landed on the canvas instead of the buttons.
+
 ## [2.0.0] - 2026-12-08
 
 ### Changed
