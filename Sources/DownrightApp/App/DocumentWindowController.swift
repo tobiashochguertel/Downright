@@ -345,7 +345,12 @@ final class DocumentWindowController: NSWindowController {
         // without NSApplication.run(); they can exhaust its dispatch workers.
         // A running application retains the normal native animation policy.
         if NSApp?.isRunning != true { window.animationBehavior = .none }
-        window.tabbingMode = .preferred
+        // `.preferred` lets AppKit tab same-identifier windows on show. A
+        // vertical placement must never group them: the group is what draws the
+        // strip AppKit will not let the app hide.
+        window.tabbingMode = Preferences.shared.values.tabPlacement.isVertical
+            ? .disallowed
+            : .preferred
         // Session restoration is owned by DocumentStateStore. AppKit window
         // archives can resurrect obsolete toolbar item views across releases.
         window.isRestorable = false

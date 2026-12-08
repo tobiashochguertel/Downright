@@ -146,6 +146,10 @@ struct TabGroupingTests {
         let secondWindow = try #require(second.window)
         firstWindow.animationBehavior = .none
         secondWindow.animationBehavior = .none
+        // A previous test may have left the placement vertical, which sets
+        // `.disallowed` on new windows; this fixture needs a real group.
+        firstWindow.tabbingMode = .preferred
+        secondWindow.tabbingMode = .preferred
         firstWindow.orderBack(nil)
         secondWindow.orderBack(nil)
         firstWindow.addTabbedWindow(secondWindow, ordered: .above)
@@ -188,6 +192,21 @@ struct TabGroupingTests {
 
         #expect(pair.firstWindow.tabGroup?.windows.count == 2)
         #expect(pair.firstWindow.tabGroup?.isTabBarVisible == true)
+    }
+
+    @Test func aVerticalWindowIsCreatedWithoutTabGrouping() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+
+        Preferences.shared.update { $0.tabPlacement = .verticalLeading }
+        let vertical = DocumentWindowController()
+        defer { vertical.close() }
+        #expect(vertical.window?.tabbingMode == .disallowed, "a vertical document must not auto-tab")
+
+        Preferences.shared.update { $0.tabPlacement = .horizontal }
+        let horizontal = DocumentWindowController()
+        defer { horizontal.close() }
+        #expect(horizontal.window?.tabbingMode == .preferred)
     }
 
     @Test func aVerticalResizeCarriesOverToTheStackedDocuments() throws {

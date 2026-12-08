@@ -218,6 +218,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let showingSetup = presentSetupIfNeeded()
 
         defer {
+            // AppKit may have grouped restored windows before a placement could
+            // be applied; vertical documents must not live in a tab group.
+            if Preferences.shared.values.tabPlacement.isVertical {
+                let windows = windowControllers.compactMap(\.window)
+                TabGrouping.dissolve(windows: windows, keeping: NSApp.keyWindow)
+                AppLog.write(
+                    .debug,
+                    "tabs",
+                    "layout placement=vertical windows=\(windows.count)"
+                        + " grouped=\(windows.filter { ($0.tabGroup?.windows.count ?? 1) > 1 }.count)"
+                )
+            }
             flushWarnings()
             // Restored documents and the start window each order themselves
             // front as they appear, so the panel is re-raised once the rest of
@@ -493,11 +505,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let placement = Preferences.shared.values.tabPlacement
         guard placement != lastAppliedTabPlacement else { return }
         lastAppliedTabPlacement = placement
-        TabGrouping.adopt(
-            placement: placement,
-            windows: windowControllers.compactMap(\.window),
-            active: NSApp.keyWindow
-        )
+        let windows = windowControllers.compactMap(\.window)
+        // Future automatic tabbing follows the placement too; an existing group
+        // is dissolved below, because `tabbingMode` alone does not break one.
+        for window in windows {
+            window.tabbingMode = placement.isVertical ? .disallowed : .preferred
+        }
+        TabGrouping.adopt(placement: placement, windows: windows, active: NSApp.keyWindow)
     }
 
     private func presentOpenFailure(_ error: Error, url: URL) {
