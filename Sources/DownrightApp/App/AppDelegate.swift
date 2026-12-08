@@ -414,6 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tabHost.addTabbedWindow(window, ordered: .above)
         }
         controller.window?.makeKeyAndOrderFront(nil)
+        if let window = controller.window { WindowTrace.shown(window) }
         controller.applyCommandLineOpen(line: line, review: review)
         starPrompt.recordOpen(origin: WelcomeDocument.isTour(openedURL) ? .tour : origin)
         return controller

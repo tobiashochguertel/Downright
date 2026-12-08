@@ -3170,12 +3170,6 @@ extension DocumentWindowController: NSWindowDelegate {
         // click owns dismissal; Cmd-Tab must not destroy work-in-progress.
     }
 
-    func windowDidBecomeVisible(_ notification: Notification) {
-        if let window { WindowTrace.shown(window) }
-        restoreInitialReadingPositionIfReady()
-        updateNativeTabBarVisibility()
-    }
-
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         markdownDocument.undoManager
     }
