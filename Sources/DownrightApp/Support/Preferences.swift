@@ -18,11 +18,28 @@ enum LastDocumentCloseBehavior: String, Codable, CaseIterable {
 
 enum VerticalTabsPosition: String, Codable, CaseIterable, Sendable {
     case left, right
+}
+
+/// Where document tabs live. One value instead of "sidebar on/off" plus a
+/// side, so the native tab bar and the sidebar cannot both be on: the strip is
+/// only visible for `.horizontal`.
+enum TabPlacement: String, Codable, CaseIterable, Sendable {
+    case horizontal
+    case verticalLeading
+    case verticalTrailing
+
+    var isVertical: Bool { self != .horizontal }
+
+    /// The sidebar's own layout only needs the side.
+    var sidebarPosition: VerticalTabsPosition {
+        self == .verticalTrailing ? .right : .left
+    }
 
     var title: String {
         switch self {
-        case .left: L10n.tr("Left")
-        case .right: L10n.tr("Right")
+        case .horizontal: L10n.tr("Horizontal (window tabs)")
+        case .verticalLeading: L10n.tr("Vertical, left")
+        case .verticalTrailing: L10n.tr("Vertical, right")
         }
     }
 }
@@ -69,9 +86,9 @@ final class Preferences {
         /// The rendered document stays editable; Source is an explicit choice.
         var defaultMode: RenderMode = .live
         var restoreSession: Bool = true
-        /// Opt-in vertical tab sidebar, Arc-style. Off by default.
-        var verticalTabsEnabled: Bool = false
-        var verticalTabsPosition: VerticalTabsPosition = .left
+        /// Where document tabs live. Horizontal keeps AppKit's window tab bar;
+        /// the vertical placements hide it and show the sidebar instead.
+        var tabPlacement: TabPlacement = .horizontal
         /// The icon-only rail is a collapsed sidebar, not a hidden one.
         var verticalTabsCollapsed: Bool = false
         var lastDocumentCloseBehavior: LastDocumentCloseBehavior = .showStartWindow
@@ -121,10 +138,23 @@ final class Preferences {
 
         init() {}
 
+        /// Written by versions that had a separate on/off switch and a side.
+        /// Read only: the first save rewrites the file with `tabPlacement`.
+        private enum LegacyCodingKeys: String, CodingKey {
+            case verticalTabsEnabled
+            case verticalTabsPosition
+        }
+
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
                 (try? c.decodeIfPresent(T.self, forKey: key)) .flatMap { $0 } ?? fallback
+            }
+            func legacy<T: Decodable>(_ key: LegacyCodingKeys, _ fallback: T) -> T {
+                guard let box = try? decoder.container(keyedBy: LegacyCodingKeys.self),
+                      let value: T = try? box.decodeIfPresent(T.self, forKey: key)
+                else { return fallback }
+                return value
             }
             themeName = get(.themeName, "Paper Light")
             darkThemeName = get(.darkThemeName, "Warm Dark")
@@ -147,8 +177,16 @@ final class Preferences {
             codeBlockCollapseThreshold = get(.codeBlockCollapseThreshold, 20)
             defaultMode = get(.defaultMode, RenderMode.live).normalizedForEditing
             restoreSession = get(.restoreSession, true)
-            verticalTabsEnabled = get(.verticalTabsEnabled, false)
-            verticalTabsPosition = get(.verticalTabsPosition, .left)
+            if let stored = try? c.decode(TabPlacement.self, forKey: .tabPlacement) {
+                tabPlacement = stored
+            } else if legacy(.verticalTabsEnabled, false) {
+                // A vertical sidebar was on: keep the side it was on.
+                tabPlacement = legacy(.verticalTabsPosition, VerticalTabsPosition.left) == .right
+                    ? .verticalTrailing
+                    : .verticalLeading
+            } else {
+                tabPlacement = .horizontal
+            }
             verticalTabsCollapsed = get(.verticalTabsCollapsed, false)
             lastDocumentCloseBehavior = get(.lastDocumentCloseBehavior, .showStartWindow)
             language = get(.language, .system)

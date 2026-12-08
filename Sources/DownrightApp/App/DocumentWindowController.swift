@@ -1029,29 +1029,24 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar?.update(items: OpenDocumentsModel.shared.items)
     }
 
-    /// First press opts in and expands; later presses collapse the rail.
+    /// First press opts into the vertical surface and expands it; later presses
+    /// collapse and expand the rail. The placement (which side, or horizontal)
+    /// belongs to the one Settings value, not to this button.
     func toggleVerticalTabs() {
-        if !Preferences.shared.values.verticalTabsEnabled {
+        if Preferences.shared.values.tabPlacement.isVertical {
+            Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
+        } else {
             Preferences.shared.update {
-                $0.verticalTabsEnabled = true
+                $0.tabPlacement = .verticalLeading
                 $0.verticalTabsCollapsed = false
             }
-        } else {
-            Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
         }
     }
 
-    /// AppKit exposes `tabBarVisible` as read-only and only offers the
-    /// toggle action. When the vertical sidebar owns the tab UI the native
-    /// strip is hidden; when the feature is off it comes back for groups with
-    /// more than one window.
+    /// The native strip is the horizontal surface. Everything about removing
+    /// it while a vertical placement is active lives in `TabChrome`.
     private func updateNativeTabBarVisibility() {
-        guard let window, let group = window.tabGroup else { return }
-        let shouldShow = !Preferences.shared.values.verticalTabsEnabled
-            && group.windows.count > 1
-        if group.isTabBarVisible != shouldShow {
-            window.toggleTabBar(nil)
-        }
+        TabChrome.reconcile(window: window)
     }
 
     /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
@@ -1059,30 +1054,30 @@ final class DocumentWindowController: NSWindowController {
     func applyVerticalTabsPreference() {
         guard let sidebar = verticalTabsSidebar, let contentRow else { return }
         let values = Preferences.shared.values
-        let enabled = values.verticalTabsEnabled
+        let placement = values.tabPlacement
+        let vertical = placement.isVertical
         AppLog.write(
             .debug,
             "layout",
-            "vertical tabs enabled=\(enabled) collapsed=\(values.verticalTabsCollapsed)"
-                + " position=\(values.verticalTabsPosition.rawValue)"
+            "tabs placement=\(placement.rawValue) collapsed=\(values.verticalTabsCollapsed)"
                 + " rows=\(OpenDocumentsModel.shared.items.count)"
         )
-        sidebar.position = values.verticalTabsPosition
+        sidebar.position = placement.sidebarPosition
         sidebar.isCollapsed = values.verticalTabsCollapsed
-        sidebar.isHidden = !enabled
-        sidebarWidthConstraint.constant = enabled
+        sidebar.isHidden = !vertical
+        sidebarWidthConstraint.constant = vertical
             ? (values.verticalTabsCollapsed ? sidebar.preferredWidth : 220)
             : 0
-        window?.minSize = NSSize(width: enabled ? 780 : 520, height: 400)
-        if enabled {
+        window?.minSize = NSSize(width: vertical ? 780 : 520, height: 400)
+        if vertical {
             contentRow.removeArrangedSubview(sidebar)
             sidebar.removeFromSuperview()
-            let index = values.verticalTabsPosition == .left ? 0 : contentRow.arrangedSubviews.count
+            let index = placement == .verticalLeading ? 0 : contentRow.arrangedSubviews.count
             contentRow.insertArrangedSubview(sidebar, at: index)
         }
-        toolbarVerticalTabsButton?.isOn = enabled && !values.verticalTabsCollapsed
+        toolbarVerticalTabsButton?.isOn = vertical && !values.verticalTabsCollapsed
         toolbarVerticalTabsButton?.setSymbol(
-            values.verticalTabsPosition == .left ? "sidebar.left" : "sidebar.right"
+            placement == .verticalTrailing ? "sidebar.right" : "sidebar.left"
         )
         sidebar.update(items: OpenDocumentsModel.shared.items)
         window?.toolbar?.validateVisibleItems()

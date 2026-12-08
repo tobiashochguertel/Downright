@@ -392,14 +392,14 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         case Self.verticalTabsItem:
             let values = Preferences.shared.values
             let button = ToolbarActionButton(
-                symbol: values.verticalTabsPosition == .left ? "sidebar.left" : "sidebar.right",
+                symbol: values.tabPlacement == .verticalTrailing ? "sidebar.right" : "sidebar.left",
                 label: L10n.tr("Toggle Vertical Tabs"),
                 help: L10n.tr("Show or collapse the vertical tab sidebar"),
                 target: self,
                 action: #selector(toolbarToggleVerticalTabs(_:))
             )
             button.styleSheet = activeStyleSheet
-            button.isOn = values.verticalTabsEnabled && !values.verticalTabsCollapsed
+            button.isOn = values.tabPlacement.isVertical && !values.verticalTabsCollapsed
             toolbarVerticalTabsButton = button
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = button
@@ -820,7 +820,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     func commandState(_ command: Command) -> Bool {
         switch command {
         case .verticalTabs:
-            return Preferences.shared.values.verticalTabsEnabled
+            return Preferences.shared.values.tabPlacement.isVertical
                 && !Preferences.shared.values.verticalTabsCollapsed
         case .loadRemoteImages: return containerTextView.remoteImageLoader != nil
         case .focusMode: return isFocusModeEnabled

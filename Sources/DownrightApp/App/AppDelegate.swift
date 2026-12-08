@@ -415,6 +415,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.showWindow(nil)
         if let tabHost, let window = controller.window, tabHost !== window {
             tabHost.addTabbedWindow(window, ordered: .above)
+            // AppKit may put the strip back when a window joins a group; derive
+            // its visibility again once the group has settled.
+            DispatchQueue.main.async { TabChrome.reconcile(window: window) }
         }
         controller.window?.makeKeyAndOrderFront(nil)
         if let window = controller.window { WindowTrace.shown(window) }

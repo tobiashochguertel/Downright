@@ -25,9 +25,8 @@ struct VerticalTabsActivationTests {
         }
 
         Preferences.shared.update {
-            $0.verticalTabsEnabled = true
+            $0.tabPlacement = .verticalLeading
             $0.verticalTabsCollapsed = false
-            $0.verticalTabsPosition = .left
         }
 
         let clicked = DocumentWindowController()

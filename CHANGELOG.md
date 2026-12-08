@@ -10,6 +10,24 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [1.6.0] - 2026-12-08
+
+### Added
+
+- **One setting decides where document tabs live.** Settings → General → Tabs →
+  Document tabs is now a single choice — horizontal (the native tab bar above
+  the editor), vertical on the left, or vertical on the right — instead of a
+  sidebar switch plus a separate side. An existing vertical setting is migrated
+  to the matching placement, and the toolbar button keeps switching between the
+  vertical list and its collapsed rail.
+
+### Fixed
+
+- The native tab bar no longer stays visible while the vertical sidebar is
+  showing. The strip's visibility is now derived from the placement value and
+  reconciled once per tab group, instead of each window toggling the group's
+  strip from its own reading.
+
 ## [1.5.1] - 2026-12-08
 
 ### Changed

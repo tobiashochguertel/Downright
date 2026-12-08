@@ -1149,12 +1149,9 @@
 "↑ ↓ Move   Return Open   Esc Close" = "↑ ↓ 移动   Return 打开   Esc 关闭";
 
 "Tabs" = "标签页";
-"Vertical tab sidebar" = "垂直标签栏";
 "Vertical Tabs" = "垂直标签页";
 "Toggle Vertical Tabs" = "切换垂直标签页";
 "Show or collapse the vertical tab sidebar" = "显示或收起垂直标签栏";
-"Sidebar side" = "侧边栏位置";
-"Show open documents in a vertical sidebar beside the editor instead of a horizontal tab bar. Off keeps native window tabs." = "在编辑器旁以垂直侧边栏显示打开的文档，而不是水平标签栏。关闭时保留原生窗口标签页。";
 "Open tabs" = "打开的标签页";
 "Close Tab" = "关闭标签页";
 "Untitled" = "未命名";
@@ -1163,3 +1160,9 @@
 "Write a diagnostic log" = "写入诊断日志";
 "Records how long opening a document, switching tabs, and restoring the last session take. Nothing is written while this is off." = "记录打开文档、切换标签页和恢复上次会话的耗时。关闭时不会写入任何内容。";
 "Reveal log in Finder" = "在访达中显示日志";
+
+"Document tabs" = "文档标签页";
+"Where open documents are listed. Window tabs keep the native bar above the editor; the vertical placements hide it and put the list beside the editor instead." = "打开的文档显示在哪里。窗口标签页使用编辑器上方的原生标签栏；垂直模式会隐藏该标签栏，并把列表放在编辑器旁边。";
+"Horizontal (window tabs)" = "水平（窗口标签页）";
+"Vertical, left" = "垂直（左侧）";
+"Vertical, right" = "垂直（右侧）";
