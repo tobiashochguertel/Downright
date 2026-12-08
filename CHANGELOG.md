@@ -10,6 +10,18 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [1.6.1] - 2026-12-08
+
+### Fixed
+
+- The native tab bar is really gone while a vertical placement is active.
+  AppKit stopped honouring the tab-bar toggle (macOS 26 and later), so hiding
+  the strip after the fact was impossible and the two surfaces could both be
+  visible. A vertical placement now keeps **one window per document** instead
+  of putting them in a tab group, which is what draws the strip. The documents
+  are stacked on one frame, so switching still looks like one window; they do
+  show up as separate windows in Mission Control and in Cmd-` cycling.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added
@@ -20,13 +32,6 @@ every release; Sparkle orders updates by it.
   sidebar switch plus a separate side. An existing vertical setting is migrated
   to the matching placement, and the toolbar button keeps switching between the
   vertical list and its collapsed rail.
-
-### Fixed
-
-- The native tab bar no longer stays visible while the vertical sidebar is
-  showing. The strip's visibility is now derived from the placement value and
-  reconciled once per tab group, instead of each window toggling the group's
-  strip from its own reading.
 
 ## [1.5.1] - 2026-12-08
 
