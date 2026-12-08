@@ -10,6 +10,15 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [1.5.1] - 2026-12-08
+
+### Changed
+
+- Tab switching is now timed end to end: the diagnostic log records the click
+  until the target window is key, for the vertical sidebar and for native tabs.
+  Both surfaces also share one activation service, so the open-document list
+  and the switch measurement happen in one place instead of two.
+
 ## [1.5.0] - 2026-12-08
 
 ### Added
