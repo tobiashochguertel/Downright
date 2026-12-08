@@ -710,9 +710,12 @@ final class DocumentWindowController: NSWindowController {
         documentArea.translatesAutoresizingMaskIntoConstraints = false
         verticalTabsSidebar = VerticalTabsSidebarView(styleSheet: activeStyleSheet)
         verticalTabsSidebar.translatesAutoresizingMaskIntoConstraints = false
-        verticalTabsSidebar.onSelect = { [weak self] id in
+        // Selecting a row hands the whole switch to the model. Re-keying the
+        // window that owns this sidebar would undo it: when both documents
+        // share a tab group the second makeKey reselects the clicked-from
+        // tab, and for separate windows it pulls the old window back in front.
+        verticalTabsSidebar.onSelect = { id in
             OpenDocumentsModel.shared.activate(id)
-            self?.window?.makeKey()
         }
         verticalTabsSidebar.onClose = { id in
             OpenDocumentsModel.shared.close(id)
