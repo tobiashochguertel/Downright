@@ -31,6 +31,7 @@ run = [
   # The installer refuses to swap a running app, and this task's contract is
   # that the next launch is the build it just made.
   "killall Downright 2>/dev/null || true",
+  "for _ in $(seq 1 100); do pgrep -x Downright >/dev/null || break; sleep 0.1; done",
   'APP_SOURCE="$PWD/.build-xcode/Build/Products/Release/Downright.app" Scripts/install.sh',
 ]
 
