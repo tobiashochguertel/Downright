@@ -203,7 +203,10 @@ public final class WindowInput {
         notification: Notification.Name? = nil, object: AnyObject? = nil
     ) async throws {
         if condition() { return }
-        let timeout: TimeInterval = 1
+        // A deadline that assumes a quiet machine fails a full parallel run,
+        // where another suite can hold the main actor for longer than a second.
+        // Only a genuinely stuck condition pays the longer wait.
+        let timeout: TimeInterval = 5
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             var observer: NSObjectProtocol?
