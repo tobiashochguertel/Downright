@@ -471,20 +471,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
-    /// The workspace that owns a document, for callers that opened one and
-    /// need the window (tests, `down`).
-    private func workspace(owning document: DocumentWindowController) -> DocumentWorkspace? {
-        workspaces.first { $0.documents.contains { $0 === document } }
-    }
-
     private func focusOpenDocument(at url: URL) -> DocumentWindowController? {
         guard let existing = documentControllers.first(where: {
             guard let open = $0.markdownDocument.url else { return false }
             return FileIdentity.sameFile(open, url)
         }) else { return nil }
         if let workspace = existing.workspace {
-            workspace.activate(existing)
             workspace.showWindow(nil)
+            DocumentActivationService.shared.activate(document: existing, origin: .existingDocument)
             workspace.window?.makeKeyAndOrderFront(nil)
         } else {
             // An offscreen document (tests, previews) owns its own window.

@@ -29,7 +29,7 @@ final class DocumentActivationService {
     ) {
         guard let document = OpenDocumentsModel.shared.controllers.first(where: {
             ObjectIdentifier($0) == id
-        }), let workspace = document.workspace else {
+        }) else {
             AppLog.write(
                 .debug,
                 "tabs",
@@ -37,8 +37,15 @@ final class DocumentActivationService {
             )
             return
         }
+        activate(document: document, origin: origin)
+    }
+
+    /// The one activation path. The sidebar and the horizontal bar reach it by
+    /// id; `down` and a link to an already-open file reach it by document.
+    func activate(document: DocumentWindowController, origin: Origin) {
+        guard let workspace = document.workspace else { return }
         workspace.activate(document)
-        TabSwitchTrace.finish(activated: id)
+        TabSwitchTrace.finish(activated: ObjectIdentifier(document))
         AppLog.write(
             .debug,
             "tabs",
