@@ -325,10 +325,29 @@ public struct StyleSheet {
         let candidates = [family, "SF Mono", "SFMono-Regular"]
         var resolved: NSFont?
         for name in candidates where !name.isEmpty {
-            if let font = NSFont(name: name, size: size) { resolved = font; break }
+            guard let font = NSFont(name: name, size: size) else { continue }
+            // `NSFont(name:)` fuzzy-matches. Asking for "SF Mono" also returns
+            // an installed "SF Mono Powerline" patch, which is a different
+            // family; code must keep the face the reader actually named.
+            guard fontMatchesFamily(name, font: font) else { continue }
+            resolved = font
+            break
         }
         let font = resolved ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
         return applyingLigatures(ligatures, to: font)
+    }
+
+    /// Whether `font` really belongs to `family`. Compared with spaces, case
+    /// and punctuation folded, because a requested family may be a PostScript
+    /// name ("SFMono-Regular") while the font reports a display name.
+    static func fontMatchesFamily(_ family: String, font: NSFont) -> Bool {
+        func normalized(_ value: String) -> String {
+            value.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        let wanted = normalized(family)
+        guard !wanted.isEmpty else { return false }
+        return normalized(font.familyName ?? "") == wanted
+            || normalized(font.fontName) == wanted
     }
 
     private static func applyingLigatures(_ enabled: Bool, to font: NSFont) -> NSFont {

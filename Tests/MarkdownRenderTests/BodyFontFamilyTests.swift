@@ -38,6 +38,18 @@ struct BodyFontFamilyTests {
         #expect(name == "SFMono-Regular" || name == system, "resolved \(name)")
     }
 
+    @Test func aFuzzyNameMatchFromAnotherFamilyIsRejected() throws {
+        // `NSFont(name: "SF Mono")` also matches an installed "SF Mono
+        // Powerline" patch, a separate family that reports no fixed pitch.
+        // Only a face that belongs to the requested family may satisfy it.
+        let menlo = try #require(NSFont(name: "Menlo", size: 12))
+
+        #expect(StyleSheet.fontMatchesFamily("Menlo", font: menlo))
+        #expect(StyleSheet.fontMatchesFamily("menlo", font: menlo))
+        #expect(!StyleSheet.fontMatchesFamily("SF Mono", font: menlo))
+        #expect(!StyleSheet.fontMatchesFamily("Georgia", font: menlo))
+    }
+
     // MARK: Persistence
 
     @Test func typographyWrittenBeforeTheFieldDecodesToThePreset() throws {

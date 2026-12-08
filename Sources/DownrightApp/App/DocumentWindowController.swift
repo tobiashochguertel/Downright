@@ -368,6 +368,15 @@ final class DocumentWindowController: NSWindowController {
     // MARK: - Opening
 
     func open(_ url: URL, mode: RenderMode) throws {
+        let start = ContinuousClock.now
+        WindowTrace.openRequested(window)
+        defer {
+            AppLog.timing(
+                "document",
+                "open chars=\(markdownDocument.storage.length) mode=\(mode.rawValue)",
+                start.duration(to: .now)
+            )
+        }
         isOpeningDocument = true
         defer { isOpeningDocument = false }
         resetTransientChrome()
@@ -1055,6 +1064,13 @@ final class DocumentWindowController: NSWindowController {
         guard let sidebar = verticalTabsSidebar, let contentRow else { return }
         let values = Preferences.shared.values
         let enabled = values.verticalTabsEnabled
+        AppLog.write(
+            .debug,
+            "layout",
+            "vertical tabs enabled=\(enabled) collapsed=\(values.verticalTabsCollapsed)"
+                + " position=\(values.verticalTabsPosition.rawValue)"
+                + " rows=\(OpenDocumentsModel.shared.items.count)"
+        )
         sidebar.position = values.verticalTabsPosition
         sidebar.isCollapsed = values.verticalTabsCollapsed
         sidebar.isHidden = !enabled
@@ -3071,6 +3087,7 @@ final class DocumentWindowController: NSWindowController {
     @discardableResult
     func documentWillClose() -> Bool {
         guard discardChangesOnClose || !markdownDocument.isDirty || saveDocument() else { return false }
+        WindowTrace.closed(window)
         discardChangesOnClose = false
         stopSpeaking()
         derivedUIRefreshWorkItem?.cancel()
@@ -3138,6 +3155,7 @@ final class DocumentWindowController: NSWindowController {
 
 extension DocumentWindowController: NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
+        if let window { WindowTrace.shown(window) }
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()
         refreshToolbarSelectionState()
@@ -3150,11 +3168,6 @@ extension DocumentWindowController: NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         // Intentionally empty. Explicit close, Esc, the ring, or an outside
         // click owns dismissal; Cmd-Tab must not destroy work-in-progress.
-    }
-
-    func windowDidBecomeVisible(_ notification: Notification) {
-        restoreInitialReadingPositionIfReady()
-        updateNativeTabBarVisibility()
     }
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {

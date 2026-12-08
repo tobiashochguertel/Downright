@@ -10,7 +10,24 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-08
+
+### Added
+
+- **Diagnostic logging**, off by default under Settings → General → Diagnostics.
+  When on, Downright records how long opening a document, switching tabs, and
+  restoring the last session take in
+  `~/Library/Logs/Downright/downright.log`, rotated at 5 MB. Measurements over
+  50 ms also reach the unified log (`log show --subsystem
+  com.ezzy.downright`), so a release build reports stalls without writing a
+  file. Turn it on from Settings, or with `mise run downright:logging-on`.
+
+### Fixed
+
+- Clicking a document in the vertical tab sidebar switches to it again. The
+  click used to re-key the window that owns the sidebar after activating the
+  target, which reselected the previous tab when documents shared a native tab
+  group, and pulled the old window back in front otherwise.
 
 ## [1.4.1] - 2026-12-08
 

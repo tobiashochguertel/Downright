@@ -812,7 +812,27 @@ enum PreferencesForms {
                               .filter { !$0.isEmpty }
                       }
                   }),
-        ] + systemIntegration()
+        ] + systemIntegration() + diagnostics()
+    }
+
+    /// Logging is a diagnostic, not a preference to tune: one switch that
+    /// writes the file, and one button that shows where it went. The level
+    /// stays a defaults key so nobody has to explain `trace` in the UI.
+    @MainActor
+    static func diagnostics() -> [PreferenceRow] {
+        [
+            .section(L10n.tr("Diagnostics")),
+            .toggle(L10n.tr("Write a diagnostic log"),
+                    help: L10n.tr("Records how long opening a document, switching tabs, and restoring the last session take. Nothing is written while this is off."),
+                    get: { DebugLogging.isEnabled },
+                    set: { value in
+                        DebugLogging.isEnabled = value
+                        AppLog.write(.info, "app", "diagnostic file logging enabled=\(value)")
+                    }),
+            .button(L10n.tr("Reveal log in Finder")) {
+                AppDebugLog.shared.revealInFinder()
+            },
+        ]
     }
 
     @MainActor

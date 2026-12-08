@@ -39,3 +39,30 @@ run = [
 description = "Deploy, then open the freshly installed Downright"
 depends = ["downright:deploy"]
 run = "open -a /Applications/Downright.app"
+
+# Diagnostic logging. The app's Settings › General › Diagnostics switch writes
+# the same two defaults; these tasks are the terminal path. The level and the
+# file gate are read per call, so no rebuild and no restart is involved.
+[tasks."downright:logging-on"]
+description = "Turn on the diagnostic log file and the debug level"
+run = [
+  'defaults write com.ezzy.downright downright.debugLoggingEnabled -bool YES',
+  'defaults write com.ezzy.downright downright.logLevel -string debug',
+  'echo "Diagnostic logging on: $HOME/Library/Logs/Downright/downright.log"',
+]
+
+[tasks."downright:logging-off"]
+description = "Turn the diagnostic log file and the level back off"
+run = [
+  'defaults write com.ezzy.downright downright.debugLoggingEnabled -bool NO',
+  'defaults write com.ezzy.downright downright.logLevel -string off',
+  'echo "Diagnostic logging off"',
+]
+
+[tasks."downright:log-tail"]
+description = "Follow the diagnostic log file"
+run = 'tail -f "$HOME/Library/Logs/Downright/downright.log"'
+
+[tasks."downright:log-show"]
+description = "Read the unified log for the last 10 minutes"
+run = "log show --last 10m --info --subsystem com.ezzy.downright"

@@ -76,22 +76,34 @@ struct PresentationSwipeBudgetTests {
         controller.primaryContainer.textView.prepareForDisplay()
 
         let swipe = controller.presentationSwipe
+
+        // Each gesture is sampled three times and the cheapest one is the
+        // number: one sample also measures whatever else the machine was
+        // doing, while a design that renders would be slow in every trial.
+        var engage = Double.infinity
+        var abandon = Double.infinity
+        for trial in 0..<3 {
+            _ = swipe.handle(try scroll(0, phase: .began, at: 0))
+            // Engagement: the frame the gesture is claimed on. This is where
+            // the rejected design spent half a second.
+            engage = min(engage, elapsed {
+                _ = swipe.handle(try! self.scroll(-20, phase: .changed, at: 0.008))
+            })
+            #expect(swipe.isTracking, "trial \(trial) did not claim the gesture")
+            // Released short and slow: the reader thought better of it.
+            abandon = min(abandon, elapsed {
+                _ = swipe.handle(try! self.scroll(0, phase: .ended, at: 4))
+            })
+            swipe.cancelInFlight()
+        }
+
         _ = swipe.handle(try scroll(0, phase: .began, at: 0))
-
-        // Engagement: the frame the gesture is claimed on. This is where the
-        // rejected design spent half a second.
-        let engage = elapsed { _ = swipe.handle(try! self.scroll(-20, phase: .changed, at: 0.008)) }
-        #expect(swipe.isTracking)
-
         let frames = 100
         let tracking = elapsed {
             for step in 2...(frames + 1) {
                 _ = swipe.handle(try! self.scroll(-0.2, phase: .changed, at: Double(step) * 0.008))
             }
         }
-
-        // Released short and slow: the reader thought better of it.
-        let abandon = elapsed { _ = swipe.handle(try! self.scroll(0, phase: .ended, at: 4)) }
         swipe.cancelInFlight()
 
         #expect(engage < Self.engagementBudget,
