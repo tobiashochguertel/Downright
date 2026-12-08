@@ -78,6 +78,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Open documents in open order, for the vertical tab sidebar.
     var documentControllers: [DocumentWindowController] { windowControllers }
+
+    /// Build identity for the diagnostic log. A test process has no app bundle.
+    static var runningVersion: String {
+        let bundle = Bundle.main
+        guard let short = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        else { return "dev" }
+        return "\(short) (\(build))"
+    }
     private var preferencesWindow: NSWindowController?
     private var startWindow: StartWindowController?
     private var setupWindow: SetupWindowController?
@@ -129,6 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // First line of the diagnostic log: which build is running, and
+        // whether the file sink is on. Logging is read live from defaults, so
+        // this is the only place that has to state the starting point.
+        AppLog.write(.info, "app", "launch version=\(Self.runningVersion) logging=\(AppLog.level.rawValue) fileLog=\(DebugLogging.isEnabled)")
         // Start the Sparkle updater after launch, as the spec requires.  Dev
         // bundles without the Sparkle Info.plist block make this a no-op.
         UpdateCoordinator.shared.start()
@@ -252,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        AppLog.write(.info, "app", "terminate windows=\(windowControllers.count)")
         starPrompt.stop()
         if let warningWindowObserver {
             NotificationCenter.default.removeObserver(warningWindowObserver)
@@ -629,6 +643,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         source.setEventHandler { [weak self] in
             guard let self else { exit(0) }
+            AppLog.write(.info, "app", "terminate signal=SIGTERM windows=\(self.windowControllers.count)")
             self.saveSession()
             for controller in self.windowControllers { controller.documentWillClose() }
             exit(0)
@@ -638,6 +653,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func saveSession() {
+        let start = ContinuousClock.now
+        defer {
+            AppLog.timing(
+                "session",
+                "save windows=\(windowControllers.count)",
+                start.duration(to: .now)
+            )
+        }
         var groupIDs: [ObjectIdentifier: Int] = [:]
         var nextGroupID = 0
         let windows = windowControllers.compactMap { controller -> SessionWindow? in
@@ -699,12 +722,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let data = try? Data(contentsOf: AppPaths.sessionFile),
               let windows = try? JSONDecoder().decode([SessionWindow].self, from: data),
               !windows.isEmpty
-        else { return false }
+        else {
+            AppLog.write(.debug, "session", "restore skipped no-session")
+            return false
+        }
 
+        let start = ContinuousClock.now
         var restored = 0
         var missing: [String] = []
         var groupHosts: [Int: NSWindow] = [:]
         var selectedWindows: [NSWindow] = []
+        defer {
+            AppLog.timing(
+                "session",
+                "restore saved=\(windows.count) restored=\(restored) missing=\(missing.count)",
+                start.duration(to: .now)
+            )
+        }
         let ordered = windows.sorted {
             if $0.tabGroup != $1.tabGroup {
                 return ($0.tabGroup ?? Int.max) < ($1.tabGroup ?? Int.max)

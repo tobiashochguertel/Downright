@@ -1158,3 +1158,8 @@
 "Open tabs" = "打开的标签页";
 "Close Tab" = "关闭标签页";
 "Untitled" = "未命名";
+
+"Diagnostics" = "诊断";
+"Write a diagnostic log" = "写入诊断日志";
+"Records how long opening a document, switching tabs, and restoring the last session take. Nothing is written while this is off." = "记录打开文档、切换标签页和恢复上次会话的耗时。关闭时不会写入任何内容。";
+"Reveal log in Finder" = "在访达中显示日志";

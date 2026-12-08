@@ -42,6 +42,21 @@ enum AppPaths {
         supportDirectory.appendingPathComponent("session.json")
     }
 
+    /// Where the opt-in diagnostic log lives. `~/Library/Logs/Downright` is the
+    /// place Console and `tail -f` look; an overridden support directory (tests,
+    /// scripted runs) keeps its log next to the rest of its disposable state.
+    static var logsDirectory: URL {
+        if ProcessInfo.processInfo.environment["DOWNRIGHT_SUPPORT_DIRECTORY"]?.isEmpty == false {
+            return supportDirectory.appendingPathComponent("Logs", isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/Downright", isDirectory: true)
+    }
+
+    static var logFile: URL {
+        logsDirectory.appendingPathComponent("downright.log", isDirectory: false)
+    }
+
     /// What a support directory is for, in the words the user would use.  When
     /// the directory cannot be created the warning has to name the feature that
     /// stops working, not the path that failed.

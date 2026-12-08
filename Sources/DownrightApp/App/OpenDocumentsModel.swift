@@ -76,9 +76,25 @@ final class OpenDocumentsModel {
     }
 
     func activate(_ id: ObjectIdentifier) {
-        guard let window = items.first(where: { $0.id == id })?.window else { return }
+        guard let window = items.first(where: { $0.id == id })?.window else {
+            AppLog.write(.debug, "tabs", "activate missed rows=\(items.count)")
+            return
+        }
+        let start = ContinuousClock.now
+        // Recorded before the switch: whether the target was already the
+        // selected tab, and whether the app ended up with it as key window, is
+        // what separates "the click did nothing" from "the click was never
+        // delivered".
+        let groupSize = window.tabGroup?.windows.count ?? 0
+        let wasSelected = window.tabGroup?.selectedWindow === window
         Self.present(window)
         refresh()
+        AppLog.timing(
+            "tabs",
+            "activate rows=\(items.count) group=\(groupSize) wasSelected=\(wasSelected)"
+                + " keyIsTarget=\(window.isKeyWindow)",
+            start.duration(to: .now)
+        )
     }
 
     /// Closing goes through the window so unsaved-changes prompts keep their
