@@ -10,6 +10,16 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.5] - 2026-12-12
+
+### Fixed
+
+- The document name in the titlebar sizes to its own text. It was pinned at 220
+  points, so a short name floated in empty space and every document looked the
+  same width. Short names now take about 120 points, long names grow to 360 and
+  then truncate, and a document state label ("Changed externally", "Conflict")
+  widens the item while it is shown.
+
 ## [2.0.4] - 2026-12-12
 
 ### Fixed

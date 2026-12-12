@@ -100,7 +100,11 @@ enum ToolbarScrubPhase {
 @MainActor
 final class ToolbarDocumentIdentityView: NSView {
     private enum Metrics {
-        static let width: CGFloat = 220
+        /// The identity sizes to its own text between these bounds; a fixed
+        /// width left a short name floating in an empty pill and clipped a long
+        /// one in the same place.
+        static let minWidth: CGFloat = 120
+        static let maxWidth: CGFloat = 360
         static let height: CGFloat = 36
         static let proxySize: CGFloat = 16
         static let titleSize: CGFloat = 12.5
@@ -150,8 +154,28 @@ final class ToolbarDocumentIdentityView: NSView {
         }
     }
 
+    /// Called when the natural width changes (title, subtitle or state), so
+    /// the toolbar item can follow it.
+    var onPreferredWidthChange: ((CGFloat) -> Void)?
+
     override var intrinsicContentSize: NSSize {
-        NSSize(width: Metrics.width, height: Metrics.height)
+        NSSize(width: preferredWidth, height: Metrics.height)
+    }
+
+    private var preferredWidth: CGFloat {
+        // Measured from the labels, not the stack: a just-unhidden arranged
+        // subview is detached for one layout pass and would report a stale
+        // width.
+        let title = ceil(titleLabel.intrinsicContentSize.width)
+        let state = stateLabel.isHidden ? 0 : ceil(stateLabel.intrinsicContentSize.width) + 5
+        let context = contextLabel.isHidden ? 0 : ceil(contextLabel.intrinsicContentSize.width)
+        let text = max(title, state + context) + Metrics.proxySize + 2 + 5 + 4
+        return min(max(text, Metrics.minWidth), Metrics.maxWidth)
+    }
+
+    private func updatePreferredWidth() {
+        invalidateIntrinsicContentSize()
+        onPreferredWidthChange?(preferredWidth)
     }
 
     init(window: NSWindow) {
@@ -445,6 +469,7 @@ final class ToolbarDocumentIdentityView: NSView {
         titleLabel.stringValue = title
         contextLabel.stringValue = context
         contextLabel.isHidden = context.isEmpty
+        updatePreferredWidth()
         refreshToolTip()
         refreshAccessibility()
     }
@@ -493,6 +518,7 @@ final class ToolbarDocumentIdentityView: NSView {
             stateLabel.stringValue = ""
             stateLabel.isHidden = true
         }
+        updatePreferredWidth()
         refreshToolTip()
         refreshEmphasis()
         refreshAccessibility()
