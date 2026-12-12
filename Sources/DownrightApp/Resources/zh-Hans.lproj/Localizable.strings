@@ -144,6 +144,8 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Borders around inline code" = "行内代码边框";
+"Draw a hairline edge around code words in a paragraph. Off keeps only the tint, which reads quieter between the words either side." = "为段落中的代码词绘制一圈细边框。关闭后仅保留底色，与前后单词之间更安静。";
 "Body Text" = "正文";
 "Bold" = "粗体";
 "Boolean" = "布尔值";

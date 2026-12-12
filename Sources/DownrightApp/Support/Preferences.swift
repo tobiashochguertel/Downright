@@ -68,6 +68,10 @@ final class Preferences {
         /// Defaults **off**: agents and code hate smart quotes (§6.4).
         var typographicSubstitution: Bool = false
         var showInvisibles: Bool = false
+        /// Draw the hairline edge around inline code pills. On by default: the
+        /// fill alone is faint on a dark ground. Off leaves the tint only,
+        /// which some readers find quieter between the words either side.
+        var inlineCodeBorders: Bool = true
         /// Source-wrapped prose reads as one paragraph while source bytes stay intact.
         var reflowHardWrappedParagraphs: Bool = true
         /// Single newlines inside a paragraph render as line breaks (the
@@ -169,6 +173,7 @@ final class Preferences {
             textSizeAdjustment = get(.textSizeAdjustment, 0)
             typographicSubstitution = get(.typographicSubstitution, false)
             showInvisibles = get(.showInvisibles, false)
+            inlineCodeBorders = get(.inlineCodeBorders, true)
             reflowHardWrappedParagraphs = get(.reflowHardWrappedParagraphs, true)
             preserveSoftLineBreaks = get(.preserveSoftLineBreaks, false)
             keepTablesRendered = get(.keepTablesRendered, false)
