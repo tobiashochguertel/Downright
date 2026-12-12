@@ -382,6 +382,18 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             let item = NSToolbarItem(itemIdentifier: identifier)
             let identity = ToolbarDocumentIdentityView(window: window)
             identity.documentState = markdownDocument.presentationState
+            // The item copies the view's size when it is inserted. The identity
+            // follows its own text afterwards, so keep the item in step; a
+            // fixed item size is what pinned every document to 220 points.
+            identity.onPreferredWidthChange = { [weak item, weak window] width in
+                // NSToolbarItem measures a custom view once, at insertion;
+                // min/max is still the only way to change that width later
+                // (deprecated, with no replacement for a view that resizes
+                // with its content).
+                item?.minSize = NSSize(width: width, height: 36)
+                item?.maxSize = NSSize(width: width, height: 36)
+                window?.toolbar?.validateVisibleItems()
+            }
             item.view = identity
             toolbarDocumentIdentityView = identity
             item.isBordered = false
