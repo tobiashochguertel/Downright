@@ -1,0 +1,554 @@
+{
+  "$defs": {
+    "Comment": {
+      "additionalProperties": false,
+      "description": "A single comment or status update on a todo.",
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "text": {
+          "description": "Comment text.",
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "date",
+        "text"
+      ],
+      "title": "Comment",
+      "type": "object"
+    },
+    "DateTime": {
+      "additionalProperties": false,
+      "description": "A date and time, optionally with a timezone.",
+      "properties": {
+        "date": {
+          "description": "ISO-8601 date (YYYY-MM-DD). Must be quoted in YAML.",
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "time": {
+          "description": "ISO-8601 time (HH:MM:SS) in 24-hour format.",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$",
+          "title": "Time",
+          "type": "string"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional timezone, e.g. 'Europe/Berlin', 'CEST', or '+02:00'.",
+          "title": "Timezone"
+        }
+      },
+      "required": [
+        "date",
+        "time"
+      ],
+      "title": "DateTime",
+      "type": "object"
+    },
+    "LlmModel": {
+      "additionalProperties": false,
+      "description": "A single LLM model recommendation with a fit note.",
+      "properties": {
+        "platform": {
+          "description": "Platform/tool, e.g. 'devin', 'opencode', 'copilot'.",
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Platform",
+          "type": "string"
+        },
+        "model": {
+          "description": "Model identifier as accepted by the platform.",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "note": {
+          "description": "Free-form note explaining why this model is (or is not) a fit.",
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "platform",
+        "model",
+        "note"
+      ],
+      "title": "LlmModel",
+      "type": "object"
+    },
+    "Priority": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Priority",
+      "type": "string"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "description": "Sub-project or package inside a monorepo.",
+      "properties": {
+        "name": {
+          "description": "Short name of the sub-project.",
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "description": "Repository-relative path of the sub-project root.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "Backing context, evidence, related work, or specification linked to a todo.",
+      "properties": {
+        "target": {
+          "description": "The destination: a todo ID, a repo-relative file path, or an absolute URL.",
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ReferenceKind"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional human-readable label.",
+          "title": "Title"
+        }
+      },
+      "required": [
+        "target",
+        "kind"
+      ],
+      "title": "Reference",
+      "type": "object"
+    },
+    "ReferenceKind": {
+      "enum": [
+        "todo",
+        "issue",
+        "pull-request",
+        "file",
+        "documentation",
+        "specification",
+        "article",
+        "commit",
+        "other"
+      ],
+      "title": "ReferenceKind",
+      "type": "string"
+    },
+    "ReferenceRelation": {
+      "enum": [
+        "depends-on",
+        "blocks",
+        "relates-to",
+        "reproduces-bug",
+        "specifies",
+        "workaround-for",
+        "parent",
+        "child"
+      ],
+      "title": "ReferenceRelation",
+      "type": "string"
+    },
+    "Repository": {
+      "additionalProperties": false,
+      "description": "Repository information, used for multi-repo or monorepo tracking.",
+      "properties": {
+        "name": {
+          "description": "Short name or slug of the repository.",
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "remote": {
+          "description": "Git remote URL the todo belongs to.",
+          "minLength": 1,
+          "title": "Remote",
+          "type": "string"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "main",
+          "description": "Default branch. Defaults to 'main' if omitted.",
+          "title": "Branch"
+        }
+      },
+      "required": [
+        "name",
+        "remote"
+      ],
+      "title": "Repository",
+      "type": "object"
+    },
+    "SchemaMeta": {
+      "additionalProperties": false,
+      "description": "Schema metadata embedded in each project-todos.yaml file.",
+      "properties": {
+        "version": {
+          "description": "Schema version. Increment when the schema changes in a breaking way.",
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Relative path to the JSON Schema file, for editor/autocomplete hints.",
+          "title": "File"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Human-readable schema documentation.",
+          "title": "Description"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "SchemaMeta",
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "todo",
+        "in-progress",
+        "blocked",
+        "done",
+        "deferred",
+        "archived",
+        "wontfix"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "StructuredDescription": {
+      "additionalProperties": false,
+      "description": "A structured alternative to a plain-string description.",
+      "properties": {
+        "short": {
+          "description": "One or two sentence summary.",
+          "minLength": 1,
+          "title": "Short",
+          "type": "string"
+        },
+        "long": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Full details, can be multi-line.",
+          "title": "Long"
+        },
+        "bullets": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Ordered list of detail points.",
+          "title": "Bullets"
+        }
+      },
+      "required": [
+        "short"
+      ],
+      "title": "StructuredDescription",
+      "type": "object"
+    },
+    "Todo": {
+      "additionalProperties": false,
+      "description": "A single todo item.",
+      "properties": {
+        "id": {
+          "description": "Unique, URL-safe, kebab-case identifier.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "description": "Short one-line summary.",
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/StructuredDescription"
+            }
+          ],
+          "description": "Longer explanation. Can be a plain string or a structured object.",
+          "title": "Description"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "description": "Workflow state of the todo."
+        },
+        "priority": {
+          "$ref": "#/$defs/Priority"
+        },
+        "tags": {
+          "description": "Kebab-case tags for filtering and grouping.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "title": "Tags",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free-form notes, can be multi-line.",
+          "title": "Notes"
+        },
+        "created": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Repository"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Project"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "related_files": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Relative repo paths relevant to the todo.",
+          "title": "Related Files",
+          "uniqueItems": true
+        },
+        "working_directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Repo-relative path the todo is associated with.",
+          "title": "Working Directory"
+        },
+        "comments": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Comment"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comments"
+        },
+        "references": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Reference"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "References",
+          "uniqueItems": true
+        },
+        "llm_models": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LlmModel"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Candidate LLM models. Order implies preference.",
+          "title": "Llm Models"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "tags",
+        "created"
+      ],
+      "title": "Todo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Schema for the project-todos.yaml tracker. A todo is a single piece of work, a decision, a test, or a reminder for a project or monorepo workspace.",
+  "properties": {
+    "schema": {
+      "$ref": "#/$defs/SchemaMeta"
+    },
+    "todos": {
+      "items": {
+        "$ref": "#/$defs/Todo"
+      },
+      "title": "Todos",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "todos"
+  ],
+  "title": "Project Todos",
+  "type": "object",
+  "unevaluatedProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:project-todos:schema:v3"
+}

@@ -1,0 +1,241 @@
+# Downright fork todos.
+#
+# Remaining work after the workspace refactor (2.0.3): the window now owns its
+# documents instead of being one document. Each entry states the need and the
+# expected outcome; implementation notes belong in the commit or the code.
+schema:
+  version: 3
+  file: project-todos.schema.json
+  description: Downright fork todos
+todos:
+  - id: add-new-window-command
+    title: Add a New Window command so several workspaces can exist
+    description:
+      short: |
+        A window is now a workspace, but nothing in the app creates a second
+        one. Native macOS window tabs are therefore still latent.
+      long: |
+        Add File > New Window (and a `down --new-window` path) that creates a
+        separate DocumentWorkspace with its own document list. Two workspaces
+        must then be joinable through macOS window tabs, restored independently,
+        and closable without touching the other's documents.
+    status: todo
+    priority: medium
+    tags: [tabs, workspace, menu, cli]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+
+  - id: placement-menu-commands
+    title: Give the tab placement a menu and a way back to horizontal
+    description:
+      short: |
+        Settings is the only place that can switch back from vertical tabs to
+        the horizontal bar; the toolbar button only opts into vertical and then
+        collapses the rail.
+      long: |
+        Add View (or Window) commands for Horizontal tabs, Vertical left and
+        Vertical right, checked against the current placement, and decide what
+        the toolbar button does when it is already vertical. Expected outcome: a
+        reader can change the placement without opening Settings, and the
+        toolbar button's behaviour is predictable in every state.
+    status: todo
+    priority: medium
+    tags: [tabs, menu, settings]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+
+  - id: sidebar-narrow-window
+    title: Let the window shrink below the sidebar's 780 pt floor
+    description:
+      short: |
+        With the vertical sidebar expanded the window cannot be made narrower
+        than 780 pt, which is a hard stop for split-screen and small displays.
+      long: |
+        Decide the narrow-window behaviour: either lower the minimum and let the
+        document column squeeze, or auto-collapse the sidebar to its 46 pt rail
+        when the window crosses a threshold and expand it again on the way back.
+        Expected outcome: the window can be resized to roughly half a 13-inch
+        screen without the sidebar blocking it, and the document stays legible
+        (the measure follows the window).
+    status: todo
+    priority: high
+    tags: [tabs, sidebar, layout]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+
+  - id: close-other-documents
+    title: Close Others and Close All for a workspace with many documents
+    description:
+      short: |
+        A workspace can hold 80+ documents; closing them one row at a time is
+        the only option, and each close can prompt for unsaved work.
+      long: |
+        Add context-menu actions on the sidebar rows and horizontal chips:
+        Close Others, Close All, and Show in Finder. Closing several documents
+        must collect the save/discard decisions coherently (no prompt storm) and
+        leave the window open when documents remain.
+    status: todo
+    priority: medium
+    tags: [tabs, documents, ux]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/HorizontalTabsBarView.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+
+  - id: tab-overflow-affordance
+    title: Keep the horizontal strip navigable when the chips overflow
+    description:
+      short: |
+        The horizontal strip scrolls, but nothing indicates that more tabs exist
+        and the active chip is not brought into view when it changes.
+      long: |
+        Add a visible overflow affordance (edge fade or scroll buttons), scroll
+        the active chip into view on activation, and check the strip at narrow
+        widths with long document names. Expected outcome: with more chips than
+        fit, a reader can see that there are more and reach them without a
+        trackpad gesture.
+    status: todo
+    priority: medium
+    tags: [tabs, horizontal, ux]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/HorizontalTabsBarView.swift
+
+  - id: reorder-documents
+    title: Reorder open documents in the tab surfaces
+    description:
+      short: |
+        Documents are listed in the order they were opened; there is no way to
+        move one.
+      long: |
+        Support drag-to-reorder in the vertical sidebar and the horizontal
+        strip, persist the order in the session, and keep activation pointing at
+        the same document after a move. Expected outcome: the reader controls
+        the order, and a restored session keeps it.
+    status: todo
+    priority: low
+    tags: [tabs, session, ux]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/HorizontalTabsBarView.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+
+  - id: release-inactive-document-surfaces
+    title: Release a document's surfaces after it has been idle for a while
+    description:
+      short: |
+        Restored documents are cheap until shown, but every document that has
+        been shown keeps its TextKit views and glass host for the life of the
+        workspace.
+      long: |
+        With 80+ documents, memory grows as more of them are visited. Decide
+        whether an inactive document should drop its view hierarchy after a
+        timeout or under memory pressure, keeping its document model and reading
+        state so it rebuilds on the next activation. Expected outcome: memory
+        follows what is being read, not what ever was read, and switching back
+        is still fast.
+    status: todo
+    priority: low
+    tags: [workspace, memory, performance]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+
+  - id: verify-native-window-tabs
+    title: Verify macOS window tabs across two workspaces
+    description:
+      short: |
+        The architecture now leaves native window tabs to joining whole windows,
+        but no journey covers that path yet.
+      long: |
+        With two workspaces open, exercise macOS window tabbing: merge the two
+        windows, switch tabs, close one tab, quit and restore the session, and
+        enter full screen from a tab. Expected outcome: each tab is a complete
+        workspace (its own documents and active document), closing one preserves
+        the other, and the session restores both groups.
+    status: todo
+    priority: medium
+    tags: [workspace, native-tabs, verification, session]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+
+  - id: session-size-and-missing-files
+    title: Report a large or partially missing session before restoring it
+    description:
+      short: |
+        Restore is silent: a session with 80+ documents simply reopens them, and
+        files that disappeared are only counted in a diagnostic log line.
+      long: |
+        Decide a sensible behaviour for very large sessions (for example restore
+        the active document and offer the rest) and tell the reader when saved
+        files are gone instead of dropping them silently. Expected outcome: a
+        launch never surprises the reader with dozens of documents, and a
+        deleted file is explained once.
+    status: todo
+    priority: low
+    tags: [session, restore, ux]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+
+  - id: remove-test-seams
+    title: Replace the offscreen-document registry used by tests
+    description:
+      short: |
+        AppDelegate carries an `offscreenDocuments` list and `adopt(_ document:)`
+        so tests can register a fixture; the app never adds to it.
+      long: |
+        Give the app-level document lookup a seam that is honest about being a
+        seam (a protocol or an explicit test registry owned by the tests), then
+        remove the production list. Expected outcome: no production collection
+        exists only for tests, and the offscreen UI driver keeps working.
+    status: todo
+    priority: low
+    tags: [testing, cleanup]
+    created:
+      date: "2026-12-12"
+      time: "14:17:00"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Tests/DownrightAppTests/UIDriver.swift
