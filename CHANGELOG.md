@@ -10,6 +10,16 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.2] - 2026-12-12
+
+### Fixed
+
+- A session with many documents opens again. Restoring 85 documents built every
+  document's full surface at launch and aborted inside SwiftUI's AttributeGraph;
+  a restored document is now registered and built only when first shown.
+- A window saved wider or taller than the screen is restored within the screen,
+  so its edges stay reachable and it can be resized again.
+
 ## [2.0.1] - 2026-12-08
 
 ### Fixed
