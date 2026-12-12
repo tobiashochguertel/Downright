@@ -10,6 +10,19 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.1.2] - 2026-12-13
+
+### Fixed
+
+- Every piece of text in a document follows `Font family`, not just the prose.
+  Callout titles, the callout label, the metadata header and the narrow table's
+  column labels were `NSFont.systemFont(weight: .semibold)` — SF Pro SemiBold on
+  every machine, whatever family the reader chose. So the parts of a document
+  that announce something looked identical, and bold, across every family,
+  while the prose around them changed: with Avenir or Georgia selected, "Note"
+  and the metadata header stayed SF Pro. They now use the chosen family's own
+  semibold via `StyleSheet.emphasizedBodyFont(weight:size:)`.
+
 ## [2.1.1] - 2026-12-13
 
 ### Fixed
