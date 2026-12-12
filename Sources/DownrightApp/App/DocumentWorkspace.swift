@@ -92,13 +92,17 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         }
         let previous = active
         active = document
-        if window.contentViewController !== document.hostedContentViewController {
-            // Installing a content view controller lets AppKit size the window
-            // to the new content. The window belongs to the workspace, so its
-            // frame is restored immediately: moving it must survive a switch.
+        if let content = document.hostedContentViewController?.view,
+           window.contentView !== content {
+            // Install the *view*, not the view controller. Assigning a content
+            // view controller lets AppKit size the window to the new content's
+            // fitting width — which for a tab surface is the sum of its rows —
+            // so a workspace with many documents grew past the screen. A plain
+            // content view is resized to the window instead, never the reverse.
             let frame = window.frame
-            window.contentViewController = document.hostedContentViewController
-            window.setFrame(frame, display: true)
+            window.contentViewController = nil
+            window.contentView = content
+            window.setFrame(frame, display: false)
         }
         if let toolbar = document.documentToolbar, window.toolbar !== toolbar {
             window.toolbar = toolbar

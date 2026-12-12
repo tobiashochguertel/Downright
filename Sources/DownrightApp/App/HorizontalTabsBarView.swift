@@ -66,13 +66,16 @@ final class HorizontalTabsBarView: NSView {
             scrollView.topAnchor.constraint(equalTo: topAnchor),
             scrollView.bottomAnchor.constraint(equalTo: separator.topAnchor),
 
+            // The scroll content is as wide as its chips, never clamped to the
+            // clip: pinning it to the clip made the strip's width a required
+            // minimum, and AppKit widened the window to satisfy it.
             documentView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
-            documentView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
             documentView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
             documentView.heightAnchor.constraint(equalTo: scrollView.contentView.heightAnchor),
             stack.leadingAnchor.constraint(equalTo: documentView.leadingAnchor),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: documentView.trailingAnchor),
+            stack.trailingAnchor.constraint(equalTo: documentView.trailingAnchor),
             stack.topAnchor.constraint(equalTo: documentView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: documentView.bottomAnchor),
 
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),

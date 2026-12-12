@@ -55,7 +55,7 @@ struct DocumentActivationServiceTests {
             DocumentActivationService.shared.activate(ObjectIdentifier(documents[1]))
 
             #expect(workspace.active === documents[1])
-            #expect(window.contentViewController === documents[1].hostedContentViewController)
+            #expect(window.contentView === documents[1].hostedContentViewController?.view)
             #expect(window.toolbar === documents[1].documentToolbar)
             #expect(window.frame == frame)
         }

@@ -57,6 +57,6 @@ struct SessionRestoreTests {
 
         #expect(document.pendingOpen == nil)
         #expect(document.hostedContentViewController != nil)
-        #expect(workspace.window?.contentViewController === document.hostedContentViewController)
+        #expect(workspace.window?.contentView === document.hostedContentViewController?.view)
     }
 }

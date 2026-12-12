@@ -59,11 +59,11 @@ struct DocumentWorkspaceTests {
 
             workspace.activate(second)
 
-            #expect(window.contentViewController === second.hostedContentViewController)
+            #expect(window.contentView === second.hostedContentViewController?.view)
             #expect(window.toolbar === second.documentToolbar)
             #expect(window.title == "Two.md")
             #expect(workspace.active === second)
-            #expect(window.contentViewController !== first.hostedContentViewController)
+            #expect(window.contentView !== first.hostedContentViewController?.view)
         }
     }
 
@@ -100,7 +100,7 @@ struct DocumentWorkspaceTests {
             #expect(workspace.documents == [second])
             #expect(workspace.active === second)
             #expect(window.isVisible)
-            #expect(window.contentViewController === second.hostedContentViewController)
+            #expect(window.contentView === second.hostedContentViewController?.view)
         }
     }
 

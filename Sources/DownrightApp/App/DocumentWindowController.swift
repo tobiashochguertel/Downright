@@ -1170,8 +1170,18 @@ final class DocumentWindowController: NSWindowController {
     }
 
     @objc private func openDocumentsDidChange() {
-        verticalTabsSidebar?.update(items: OpenDocumentsModel.shared.items)
-        horizontalTabsBar?.update(items: OpenDocumentsModel.shared.items)
+        updateTabSurfaces()
+    }
+
+    /// Only the surface the placement shows carries rows. A hidden strip with
+    /// one chip per document still reports their combined fitting width, and
+    /// AppKit sizes the window to the content when a document is installed —
+    /// which is how a window grew to the sum of its tabs.
+    private func updateTabSurfaces() {
+        let items = OpenDocumentsModel.shared.items
+        let vertical = Preferences.shared.values.tabPlacement.isVertical
+        verticalTabsSidebar?.update(items: vertical ? items : [])
+        horizontalTabsBar?.update(items: vertical ? [] : items)
     }
 
     /// First press opts into the vertical surface and expands it; later presses
@@ -1218,10 +1228,9 @@ final class DocumentWindowController: NSWindowController {
         toolbarVerticalTabsButton?.setSymbol(
             placement == .verticalTrailing ? "sidebar.right" : "sidebar.left"
         )
-        sidebar.update(items: OpenDocumentsModel.shared.items)
         horizontalTabsBar?.isHidden = vertical
         horizontalTabsBarHeight?.constant = vertical ? 0 : 32
-        horizontalTabsBar?.update(items: OpenDocumentsModel.shared.items)
+        updateTabSurfaces()
         window?.toolbar?.validateVisibleItems()
     }
 

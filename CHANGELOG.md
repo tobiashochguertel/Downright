@@ -10,6 +10,17 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.3] - 2026-12-12
+
+### Fixed
+
+- A window with many documents no longer widens itself to the size of its tab
+  list. The horizontal strip laid out every chip even while hidden, and its
+  scroll content was pinned to the visible width, so Auto Layout could only
+  satisfy both by growing the window — the window ended up as wide as the sum
+  of its tabs and could not be shrunk back. The visible surface now carries the
+  rows and the strip scrolls instead of demanding width.
+
 ## [2.0.2] - 2026-12-12
 
 ### Fixed
