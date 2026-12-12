@@ -246,6 +246,32 @@ public struct StyleSheet {
         return NSFont(descriptor: mono.fontDescriptor, size: size) ?? mono
     }
 
+    /// The face inline code is set in.
+    ///
+    /// Inline code is the same monospace face as a code block, at the size
+    /// `Code → Monospace family` calibrates against the body text, scaled by
+    /// the block's own point size so code inside a heading stays proportional
+    /// to that heading instead of jumping to the body scale.
+    ///
+    /// Before this, inline code was `block.pointSize * 0.94` — a constant that
+    /// ignored `monoSizeAdjust` and the x-height correction entirely, so with
+    /// the default 0.88 the code read 10% larger than the setting asked for,
+    /// and changing the body face moved the code with it.
+    public func inlineCodeFont(blockPointSize: CGFloat) -> NSFont {
+        let bodyPointSize = bodyFont().pointSize
+        guard bodyPointSize > 0 else { return mono }
+        return monoFont(size: mono.pointSize * (blockPointSize / bodyPointSize))
+    }
+
+    /// Font plus `.ligature`, because a ligature toggle is not purely a font
+    /// property: the attribute is what suppresses them at layout time.
+    public func inlineCodeFontAttributes(blockPointSize: CGFloat) -> [NSAttributedString.Key: Any] {
+        [
+            .font: inlineCodeFont(blockPointSize: blockPointSize),
+            .ligature: theme.typography.monoLigatures ? 1 : 0,
+        ]
+    }
+
     /// Attributes rather than just a font, because a ligature *toggle* is not
     /// purely a font property: `NSAttributedString.Key.ligature` is what
     /// actually suppresses them at layout time, and the font feature settings

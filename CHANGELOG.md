@@ -10,6 +10,26 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.1.1] - 2026-12-13
+
+### Fixed
+
+- Inline code honours `Code → Monospace family`, size adjust included. The face
+  was already the configured monospace family, but the size was a hardcoded
+  `0.94 × block point size`, which skipped `monoSizeAdjust` and the x-height
+  correction: at the default 0.88 an 18 pt body drew code at 16.9 instead of
+  15.2, so code read about 10% larger than the setting asked for and moved with
+  the body face and size. The ligature switch now reaches inline code as well —
+  the `.ligature` attribute is what suppresses them at layout time, and inline
+  code never carried it. A heading's inline code scales with the heading
+  instead of taking the body's calibrated size.
+- A selected paragraph no longer draws its inline-code pills over the selection
+  highlight, which stacked a rounded box on top of the selection and made a
+  selected code word look like a box inside the text.
+- The pill's side padding grows from 3 pt to 5 pt: the gap between a code word
+  and the following word was one space minus the padding, so the next word sat
+  against the box.
+
 ## [2.1.0] - 2026-12-12
 
 ### Added

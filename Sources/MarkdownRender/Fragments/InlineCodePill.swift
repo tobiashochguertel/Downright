@@ -25,11 +25,14 @@ import AppKit
 ///     there is nothing to enumerate over it.
 extension NSTextLayoutFragment {
 
-    /// Horizontal air on each side of the code run.  No vertical padding: the
-    /// line fragment is already a full line tall, and growing it further made
-    /// the pills on consecutive lines touch, so a paragraph carrying several
-    /// code spans read as a column of joined tiles.
-    static let inlineCodePillPadX: CGFloat = 3
+    /// Horizontal air on each side of the code run.
+    ///
+    /// The pill is measured from the glyphs, so this is the whole of the gap
+    /// between a code word and the space that follows it: at 3pt the adjacent
+    /// word sat against the box. 5pt separates the two without turning a short
+    /// span into a wide lozenge.
+    static let inlineCodePillPadX: CGFloat = 5
+
 
     /// Bands for every `.drInlineCode` run this fragment lays out, one per
     /// visual line, in the fragment's own drawing space anchored at `point`.
@@ -54,6 +57,10 @@ extension NSTextLayoutFragment {
                     after: range.upperBound, past: leading, in: lineRange, bounds: bounds
                 )
                 guard trailing > leading else { return }
+                // The line's own box, which is what the pills on consecutive
+                // lines are measured against. Deriving the band from the font's
+                // ascent and descent instead put it off-centre against the text
+                // and pushed it out of the fragment's drawing surface.
                 bands.append(CGRect(
                     x: point.x + leading - Self.inlineCodePillPadX,
                     y: point.y + bounds.minY + textOffset,
@@ -140,8 +147,13 @@ extension NSTextLayoutFragment {
         at point: CGPoint,
         textOffset: CGFloat = 0,
         styleSheet: StyleSheet,
+        suppress: Bool = false,
         in cg: CGContext
     ) {
+        // A selected paragraph is already marked by the selection fill. Drawing
+        // the pill over it stacks a rounded box on the highlight, which is what
+        // made a selected code word look like a box inside the text.
+        guard !suppress else { return }
         let bands = inlineCodePillBands(at: point, textOffset: textOffset)
         guard !bands.isEmpty else { return }
         cg.saveGState()
