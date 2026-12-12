@@ -10,6 +10,20 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.0.4] - 2026-12-12
+
+### Fixed
+
+- The Document/Source control is readable in every window and appearance state.
+  Its labels used system label colours, which are translucent by design (label
+  0.85, secondary 0.50, tertiary 0.26) and tuned for system backgrounds:
+  unselected text in an inactive window measured 1.9:1 in light and 2.3:1 in
+  dark on the control's pill, and unselected text in an active light window
+  3.95:1. The control now derives opaque colours from the theme's text and pill,
+  dims each state only as far as its floor allows (4.5:1; 3.0:1 for unselected
+  while the window is inactive; 7:1 with Increase Contrast) and follows the
+  app's active state as well as the window's key state.
+
 ## [2.0.3] - 2026-12-12
 
 ### Fixed
