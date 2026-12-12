@@ -53,6 +53,11 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         window.backgroundColor = StyleSheet.current.background
         window.delegate = self
         window.setContentSize(NSSize(width: 1020, height: 728))
+        AppLog.write(
+            .debug,
+            "layout",
+            "workspace created frame=\(window.frame.size) min=\(window.minSize)"
+        )
         if let screen = window.screen ?? NSScreen.main {
             _ = window.cascadeTopLeft(
                 from: NSPoint(x: screen.visibleFrame.minX + 80, y: screen.visibleFrame.maxY - 60)
@@ -79,6 +84,12 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     func activate(_ document: DocumentWindowController) {
         guard documents.contains(where: { $0 === document }) else { return }
         guard let window else { return }
+        do {
+            try document.materializeIfNeeded()
+        } catch {
+            AppLog.write(.error, "document", "restore failed: \(error.localizedDescription)")
+            return
+        }
         let previous = active
         active = document
         if window.contentViewController !== document.hostedContentViewController {
@@ -144,6 +155,18 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         isClosing = true
         window?.close()
         return true
+    }
+
+    /// Logged because a window that refuses to shrink is otherwise invisible:
+    /// this is the exact size AppKit proposes, and what we hand back.
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        AppLog.write(
+            .debug,
+            "layout",
+            "will resize to=\(frameSize) min=\(sender.minSize)"
+                + " contentMin=\(sender.contentMinSize) frame=\(sender.frame.size)"
+        )
+        return frameSize
     }
 
     // MARK: - Window delegate: one window, forwarded to the active document

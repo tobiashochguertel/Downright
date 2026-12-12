@@ -38,7 +38,7 @@ final class OpenDocumentsModel {
                 id: ObjectIdentifier(controller),
                 title: controller.displayTitle,
                 subtitle: controller.displaySubtitle,
-                url: controller.markdownDocument.url,
+                url: controller.documentURL,
                 isActive: controller.isActiveDocument
             )
         }

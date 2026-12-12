@@ -473,7 +473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func focusOpenDocument(at url: URL) -> DocumentWindowController? {
         guard let existing = documentControllers.first(where: {
-            guard let open = $0.markdownDocument.url else { return false }
+            guard let open = $0.documentURL else { return false }
             return FileIdentity.sameFile(open, url)
         }) else { return nil }
         if let workspace = existing.workspace {
@@ -712,11 +712,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let window = workspace.window else { return nil }
             // A document that was never saved to disk has no path to restore.
             let documents = workspace.documents.compactMap { document -> SessionDocument? in
-                guard let url = document.markdownDocument.url else { return nil }
+                guard let url = document.documentURL else { return nil }
                 return SessionDocument(path: url.path, mode: document.mode.rawValue)
             }
             guard !documents.isEmpty else { return nil }
-            let activePath = workspace.active?.markdownDocument.url?.path
+            let activePath = workspace.active?.documentURL?.path
             return SessionWorkspace(
                 frame: NSStringFromRect(window.frame),
                 fullScreen: window.styleMask.contains(.fullScreen),
@@ -797,13 +797,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     missing.append(url.lastPathComponent)
                     continue
                 }
-                let controller = DocumentWindowController(workspace: workspace)
-                do {
-                    try controller.open(url, mode: RenderMode(rawValue: document.mode) ?? .live)
-                } catch {
-                    missing.append(url.lastPathComponent)
-                    continue
-                }
+                // Restored documents are registered, not built: only the one
+                // that gets activated costs a TextKit surface and its chrome.
+                let controller = DocumentWindowController(
+                    workspace: workspace,
+                    url: url,
+                    mode: RenderMode(rawValue: document.mode) ?? .live
+                )
                 wire(controller)
                 workspace.add(controller, activate: false)
                 if entry.activeIndex == index { selected = controller }
@@ -841,22 +841,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard frame.width >= 1, frame.height >= 1 else { return nil }
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return frame }
-        // The title bar is the handle: if that strip is on a screen, the window
-        // can be moved, resized, and closed by hand.
-        let titleBar = NSRect(x: frame.minX, y: frame.maxY - 24, width: frame.width, height: 24)
-        if screens.contains(where: { $0.visibleFrame.intersects(titleBar) }) { return frame }
-
         let target = (NSScreen.main ?? screens[0]).visibleFrame
+        // A window wider or taller than the screen cannot be resized back by
+        // hand once its edges are off every display, so the size comes back
+        // within the screen even when its title bar is reachable. The top edge
+        // stays put: that is the edge the title bar hangs from.
         let size = NSSize(
             width: min(frame.width, target.width),
             height: min(frame.height, target.height)
         )
-        return NSRect(
-            x: target.midX - size.width / 2,
-            y: target.midY - size.height / 2,
+        var result = NSRect(
+            x: frame.minX,
+            y: frame.maxY - size.height,
             width: size.width,
             height: size.height
         )
+        let titleBar = NSRect(x: result.minX, y: result.maxY - 24, width: result.width, height: 24)
+        if !screens.contains(where: { $0.visibleFrame.intersects(titleBar) }) {
+            result.origin = NSPoint(
+                x: target.midX - size.width / 2,
+                y: target.midY - size.height / 2
+            )
+        }
+        return result
     }
 
     // MARK: - Menu actions

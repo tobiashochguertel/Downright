@@ -47,6 +47,11 @@ final class DocumentWindowController: NSWindowController {
     private(set) var hostedContentViewController: NSViewController?
     /// The toolbar this document installs into its workspace window.
     private(set) var documentToolbar: NSToolbar?
+
+    /// A document restored from a session but not shown yet. It holds its file
+    /// and mode and builds nothing until its first activation: fifty restored
+    /// documents must not cost fifty TextKit surfaces and fifty SwiftUI graphs.
+    private(set) var pendingOpen: (url: URL, mode: RenderMode)?
     // Sibling extensions implement delegate callbacks, so the presentation
     // mode is intentionally internal rather than file-private.
     var mode: RenderMode = .live
@@ -353,6 +358,14 @@ final class DocumentWindowController: NSWindowController {
         observeTheme()
     }
 
+    /// A document that exists but is not built: restoring a session remembers
+    /// the file, and the first activation calls `materializeIfNeeded()`.
+    convenience init(workspace: DocumentWorkspace, url: URL, mode: RenderMode) {
+        self.init(window: workspace.window)
+        self.workspace = workspace
+        self.pendingOpen = (url, mode)
+    }
+
     /// A standalone document with its own window. Tests and previews use this;
     /// the app always hosts documents in a workspace.
     convenience init() {
@@ -394,6 +407,19 @@ final class DocumentWindowController: NSWindowController {
 
     // MARK: - Workspace hosting
 
+    /// The document's file, whether it has been opened yet or not.
+    var documentURL: URL? { markdownDocument.url ?? pendingOpen?.url }
+
+    /// Builds and opens a restored document the first time it is shown.
+    func materializeIfNeeded() throws {
+        guard let pending = pendingOpen else { return }
+        pendingOpen = nil
+        buildInterface()
+        wireDocument()
+        observeTheme()
+        try open(pending.url, mode: pending.mode)
+    }
+
     /// Whether this document is the one the shared window is showing.
     var isActiveDocument: Bool { workspace == nil || workspace?.active === self }
 
@@ -405,13 +431,13 @@ final class DocumentWindowController: NSWindowController {
     /// window's title: that belongs to whichever document is active.
     var displayTitle: String {
         windowTitleOverride
-            ?? markdownDocument.url?.lastPathComponent
+            ?? documentURL?.lastPathComponent
             ?? L10n.tr("Untitled")
     }
 
     var displaySubtitle: String {
         guard windowTitleOverride == nil else { return "" }
-        return markdownDocument.url?.deletingLastPathComponent().lastPathComponent ?? ""
+        return documentURL?.deletingLastPathComponent().lastPathComponent ?? ""
     }
 
     /// Installs this document's identity on the shared window. Only the active
@@ -421,12 +447,18 @@ final class DocumentWindowController: NSWindowController {
         guard let window else { return }
         window.title = displayTitle
         window.subtitle = displaySubtitle
-        window.representedURL = markdownDocument.url
+        window.representedURL = documentURL
         window.toolbarStyle = .unified
         window.titleVisibility = .hidden
         window.minSize = NSSize(
             width: Preferences.shared.values.tabPlacement.isVertical ? 780 : 520,
             height: 400
+        )
+        AppLog.write(
+            .debug,
+            "layout",
+            "chrome frame=\(window.frame.size) min=\(window.minSize)"
+                + " contentMin=\(window.contentMinSize) toolbar=\(window.toolbar != nil)"
         )
     }
 
@@ -457,6 +489,7 @@ final class DocumentWindowController: NSWindowController {
     // MARK: - Opening
 
     func open(_ url: URL, mode: RenderMode) throws {
+        pendingOpen = nil
         let start = ContinuousClock.now
         WindowTrace.openRequested(window)
         defer {
@@ -3190,6 +3223,13 @@ final class DocumentWindowController: NSWindowController {
     func documentWillClose() -> Bool {
         guard discardChangesOnClose || !markdownDocument.isDirty || saveDocument() else { return false }
         WindowTrace.closed(window)
+        // A restored document that was never shown has no views, observers or
+        // selection state to retire.
+        if pendingOpen != nil {
+            NotificationCenter.default.removeObserver(self)
+            themeObservation?.cancel()
+            return true
+        }
         discardChangesOnClose = false
         stopSpeaking()
         derivedUIRefreshWorkItem?.cancel()
