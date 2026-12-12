@@ -490,7 +490,7 @@ public final class DecorationEngine {
                 let found = source.range(of: title, options: [], range: searchRange)
                 if found.location != NSNotFound {
                     apply([
-                        .font: NSFont.systemFont(ofSize: styleSheet.bodyFont().pointSize, weight: .semibold),
+                        .font: styleSheet.emphasizedBodyFont(),
                         .foregroundColor: styleSheet.calloutColor(kind),
                     ], to: NSRange(location: block.range.location + found.location, length: found.length), state: &state)
                 }

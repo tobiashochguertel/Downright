@@ -893,7 +893,7 @@ final class TableRowFragment: DownrightFragment {
                 let labelParagraph = NSMutableParagraphStyle()
                 labelParagraph.lineBreakMode = .byTruncatingTail
                 let labelText = NSAttributedString(string: label, attributes: [
-                    .font: NSFont.systemFont(ofSize: max(10, style.bodyFont().pointSize * 0.72), weight: .semibold),
+                    .font: style.emphasizedBodyFont(size: max(10, style.bodyFont().pointSize * 0.72)),
                     .foregroundColor: style.textSecondary,
                     .kern: style.bodyFont().pointSize * 0.045,
                     .paragraphStyle: labelParagraph,

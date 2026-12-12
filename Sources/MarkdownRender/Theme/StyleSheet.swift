@@ -241,6 +241,21 @@ public struct StyleSheet {
 
     public func headingFont(level: Int) -> NSFont { headings[StyleSheet.clampLevel(level) - 1] }
 
+    /// An emphasised run of body text — a callout title, a metadata header, a
+    /// column label — in the reader's own family.
+    ///
+    /// These must not be `NSFont.systemFont(weight:)`: that is SF Pro SemiBold
+    /// no matter what `Font family` says, so the parts of a document that
+    /// announce something stayed identical (and bold) across every family the
+    /// reader chose, while the prose around them changed.
+    public func emphasizedBodyFont(weight: NSFont.Weight = .semibold, size: CGFloat? = nil) -> NSFont {
+        StyleSheet.proseFont(
+            typography: theme.typography,
+            size: size ?? body.pointSize,
+            weight: weight
+        )
+    }
+
     public func monoFont(size: CGFloat? = nil) -> NSFont {
         guard let size, size != mono.pointSize else { return mono }
         return NSFont(descriptor: mono.fontDescriptor, size: size) ?? mono

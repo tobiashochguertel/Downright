@@ -81,7 +81,7 @@ final class FrontMatterFragment: DownrightFragment {
             radius: 1.5
         )
 
-        let headerFont = NSFont.systemFont(ofSize: max(9, font.pointSize * 0.72), weight: .semibold)
+        let headerFont = style.emphasizedBodyFont(size: max(9, font.pointSize * 0.72))
         let header = NSAttributedString(string: "Metadata", attributes: [
             .font: headerFont,
             .foregroundColor: style.textFaint,
