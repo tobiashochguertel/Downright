@@ -191,6 +191,17 @@ public class DownrightFragment: NSTextLayoutFragment {
     /// Cache token for anything expensive this fragment renders.
     var styleToken: Int { context?.styleToken ?? 0 }
 
+    /// Whether the current selection covers this fragment.
+    ///
+    /// The selection fill already marks the text, so a pill drawn over it reads
+    /// as a box inside the highlight. A partial selection inside a paragraph
+    /// suppresses that paragraph's pills for the same reason: half a pill is
+    /// worse than none.
+    var isInsideSelection: Bool {
+        guard let selection = context?.textView?.selectedRange(), selection.length > 0 else { return false }
+        return NSIntersectionRange(selection, payload.sourceRange).length > 0
+    }
+
     /// Extra height this fragment adds above and below its glyph run.
     var verticalPadding: (top: CGFloat, bottom: CGFloat) { (0, 0) }
 
@@ -244,7 +255,10 @@ public class DownrightFragment: NSTextLayoutFragment {
         // Behind this fragment's own glyphs, and only its own: a fragment that
         // replaces its text has already returned.
         if let styleSheet {
-            drawInlineCodePills(at: point, textOffset: padding.top, styleSheet: styleSheet, in: context)
+            drawInlineCodePills(
+                at: point, textOffset: padding.top, styleSheet: styleSheet,
+                suppress: isInsideSelection, in: context
+            )
         }
         if padding.top == 0 {
             super.draw(at: point, in: context)
@@ -327,9 +341,28 @@ public final class ProseFragment: NSTextLayoutFragment {
         )
     }
 
+    /// Source range this paragraph covers, for selection bookkeeping.
+    private var sourceRange: NSRange {
+        guard let element = textElement, let range = element.elementRange,
+              let manager = element.textContentManager else { return NSRange(location: NSNotFound, length: 0) }
+        let location = manager.offset(from: manager.documentRange.location, to: range.location)
+        let end = manager.offset(from: manager.documentRange.location, to: range.endLocation)
+        return NSRange(location: location, length: max(0, end - location))
+    }
+
+    /// See `DownrightFragment.isInsideSelection`: a selected paragraph is
+    /// already marked by the selection fill, so its pills would stack a box on
+    /// top of the highlight.
+    private var isInsideSelection: Bool {
+        guard let selection = context?.textView?.selectedRange(), selection.length > 0 else { return false }
+        let range = sourceRange
+        guard range.location != NSNotFound else { return false }
+        return NSIntersectionRange(selection, range).length > 0
+    }
+
     public override func draw(at point: CGPoint, in context: CGContext) {
         if let styleSheet = self.context?.styleSheet {
-            drawInlineCodePills(at: point, styleSheet: styleSheet, in: context)
+            drawInlineCodePills(at: point, styleSheet: styleSheet, suppress: isInsideSelection, in: context)
             super.draw(at: point, in: context)
             drawInvisibleMarks(at: point, styleSheet: styleSheet, in: context)
         } else {

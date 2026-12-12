@@ -885,11 +885,14 @@ public final class DecorationEngine {
                     .foregroundColor: styleSheet.text,
                     .drInlineCode: true,
                 ]
-                // Resolving a resized mono face goes through the font
-                // descriptor, so it is worth not asking for one that is about
-                // to be replaced by the source presentation's own mono.
+                // The calibrated mono face at the block's own scale, so
+                // `Code → Monospace family` (face, size adjust, ligatures)
+                // governs inline code exactly as it governs a code block.
                 if !discardsTypography {
-                    attributes[.font] = styleSheet.monoFont(size: blockFont.pointSize * 0.94)
+                    attributes.merge(
+                        styleSheet.inlineCodeFontAttributes(blockPointSize: blockFont.pointSize),
+                        uniquingKeysWith: { _, new in new }
+                    )
                 }
                 apply(attributes, to: span.contentRange, state: &state)
             case .link(let destination, _):
@@ -921,7 +924,10 @@ public final class DecorationEngine {
                     .foregroundColor: styleSheet.textSecondary,
                 ]
                 if !discardsTypography {
-                    attributes[.font] = styleSheet.monoFont(size: blockFont.pointSize * 0.94)
+                    attributes.merge(
+                        styleSheet.inlineCodeFontAttributes(blockPointSize: blockFont.pointSize),
+                        uniquingKeysWith: { _, new in new }
+                    )
                 }
                 apply(attributes, to: span.range, state: &state)
             case .footnoteReference(let identifier):
