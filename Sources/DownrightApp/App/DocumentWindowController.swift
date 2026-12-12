@@ -330,7 +330,11 @@ final class DocumentWindowController: NSWindowController {
     static func baseStyleSheet(theme: Theme, appearance: NSAppearance) -> StyleSheet {
         var configuredTheme = theme
         configuredTheme.typography = Preferences.shared.effectiveTypography
-        return StyleSheet(theme: configuredTheme, appearance: appearance)
+        return StyleSheet(
+            theme: configuredTheme,
+            appearance: appearance,
+            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders
+        )
     }
 
     private var renderConfiguration: MarkdownRenderConfiguration {

@@ -61,6 +61,12 @@ public struct StyleSheet {
     public var codeBackground: NSColor
     public var inlineCodeBackground: NSColor
     public var codeRule: NSColor
+    /// Draw the hairline edge around an inline code pill.
+    ///
+    /// The edge exists because a fill alone is a faint smudge on a dark ground,
+    /// and pushing the fill brighter turns it into a slab.  Some readers prefer
+    /// the quieter fill, so the edge is a choice rather than a constant.
+    public var inlineCodeBorders: Bool
     public var railTick: NSColor
     public var railTickCurrent: NSColor
     public var quoteRule: NSColor
@@ -114,11 +120,13 @@ public struct StyleSheet {
     public init(
         theme: Theme,
         appearance: NSAppearance,
-        reduceMotionOverride: Bool? = nil
+        reduceMotionOverride: Bool? = nil,
+        inlineCodeBorders: Bool = true
     ) {
         self.theme = theme
         self.revision = ThemeStore.shared.revision
         self.appearance = appearance
+        self.inlineCodeBorders = inlineCodeBorders
 
         let workspace = NSWorkspace.shared
         // A non-nil override is used by deterministic previews and tests. It

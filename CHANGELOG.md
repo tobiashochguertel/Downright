@@ -10,6 +10,19 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.1.0] - 2026-12-12
+
+### Added
+
+- Inline code can be drawn without its hairline border. The edge was there for a
+  reason — on a dark ground the pill's fill alone is a faint smudge, and pushing
+  the fill brighter turns it into a slab, so a 1px edge let the fill stay quiet
+  and still bound the span — but it also puts a box around every code word in a
+  sentence. Settings → Editor → Display → "Borders around inline code" turns it
+  off and leaves the tint, which reads with more air between a code word and the
+  prose either side. On by default, so nothing changes unless asked; the choice
+  survives a theme switch, a reader profile and a restart.
+
 ## [2.0.5] - 2026-12-12
 
 ### Fixed

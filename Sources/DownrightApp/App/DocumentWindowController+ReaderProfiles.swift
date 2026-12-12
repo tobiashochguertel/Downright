@@ -51,7 +51,8 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         return StyleSheet(
             theme: configured,
             appearance: appearance,
-            reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil
+            reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil,
+            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders
         )
     }
 

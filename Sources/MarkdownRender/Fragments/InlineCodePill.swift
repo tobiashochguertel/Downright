@@ -145,26 +145,39 @@ extension NSTextLayoutFragment {
         let bands = inlineCodePillBands(at: point, textOffset: textOffset)
         guard !bands.isEmpty else { return }
         cg.saveGState()
-        // Fill plus a hair of edge.  On a dark ground the fill alone is a faint
-        // smudge that has to be pushed brighter to read at all, and pushed
-        // brighter it turns into a slab; a 1px edge lets the fill stay quiet
-        // and still bound the span.
-        cg.setFillColor(styleSheet.inlineCodeBackground.cgColor)
-        cg.setStrokeColor(styleSheet.codeRule.withAlphaComponent(0.5).cgColor)
-        cg.setLineWidth(1)
         for band in bands {
-            let path = CGPath(
-                roundedRect: band.insetBy(dx: 0.5, dy: 0.5),
-                cornerWidth: RenderMetrics.inlineCodeCornerRadius,
-                cornerHeight: RenderMetrics.inlineCodeCornerRadius,
-                transform: nil
-            )
-            cg.addPath(path)
-            cg.fillPath()
-            cg.addPath(path)
-            cg.strokePath()
+            Self.drawInlineCodeBand(band, styleSheet: styleSheet, in: cg)
         }
         cg.restoreGState()
+    }
+
+    /// Paints one band: the fill, plus the hairline edge when the theme asks
+    /// for it.
+    ///
+    /// On a dark ground the fill alone is a faint smudge that has to be pushed
+    /// brighter to read at all, and pushed brighter it turns into a slab; a 1px
+    /// edge lets the fill stay quiet and still bound the span. That is why the
+    /// edge is the default — and why it is a setting rather than a constant,
+    /// since some readers find the fill on its own easier to read through.
+    static func drawInlineCodeBand(
+        _ band: CGRect,
+        styleSheet: StyleSheet,
+        in cg: CGContext
+    ) {
+        let path = CGPath(
+            roundedRect: band.insetBy(dx: 0.5, dy: 0.5),
+            cornerWidth: RenderMetrics.inlineCodeCornerRadius,
+            cornerHeight: RenderMetrics.inlineCodeCornerRadius,
+            transform: nil
+        )
+        cg.setFillColor(styleSheet.inlineCodeBackground.cgColor)
+        cg.addPath(path)
+        cg.fillPath()
+        guard styleSheet.inlineCodeBorders else { return }
+        cg.setStrokeColor(styleSheet.codeRule.withAlphaComponent(0.5).cgColor)
+        cg.setLineWidth(1)
+        cg.addPath(path)
+        cg.strokePath()
     }
 }
 
