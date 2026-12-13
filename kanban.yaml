@@ -1,0 +1,24 @@
+board:
+  columns:
+    - name: backlog
+      todos:
+        - verify-native-window-tabs
+        - reorder-documents
+        - release-inactive-document-surfaces
+        - session-size-and-missing-files
+        - remove-test-seams
+    - name: next
+      todos:
+        - add-new-window-command
+        - tab-overflow-affordance
+        - placement-menu-commands
+        - close-other-documents
+    - name: in-progress
+      todos:
+        - sidebar-narrow-window
+      wip_limit: 3
+      started: true
+    - name: done
+      todos: []
+      started: true
+      finished: true

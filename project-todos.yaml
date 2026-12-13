@@ -68,7 +68,7 @@ todos:
         Expected outcome: the window can be resized to roughly half a 13-inch
         screen without the sidebar blocking it, and the document stays legible
         (the measure follows the window).
-    status: todo
+    status: in-progress
     priority: high
     tags: [tabs, sidebar, layout]
     created:
@@ -79,6 +79,10 @@ todos:
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
 
+    updated:
+      date: '2026-12-13'
+      time: 16:20:23
+      timezone: +01:00
   - id: close-other-documents
     title: Close Others and Close All for a workspace with many documents
     description:
