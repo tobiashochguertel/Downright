@@ -50,6 +50,7 @@ enum Command: String, CaseIterable, Codable {
     // Files and export (§9.5)
     case newDocument, newWindow, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
     case closeOtherDocuments, closeAllDocuments
+    case moveTabLeft, moveTabRight
     /// Previews the file the caret is on — a path token, or a link to a local
     /// file — in the system Quick Look panel, the same affordance Space gives
     /// in Finder.  Embedded images take the app's own lightbox instead.
@@ -174,6 +175,8 @@ enum Command: String, CaseIterable, Codable {
         case .close: return "Close"
         case .closeOtherDocuments: return "Close Others"
         case .closeAllDocuments: return "Close All"
+        case .moveTabLeft: return "Move Tab Left"
+        case .moveTabRight: return "Move Tab Right"
         case .copyAsMarkdown: return "Copy as Markdown"
         case .copyAsRichText: return "Copy as Rich Text"
         case .copyAsPlainText: return "Copy as Plain Text"
@@ -241,7 +244,8 @@ enum Command: String, CaseIterable, Codable {
              .promoteHeading, .demoteHeading, .headingLevel1, .headingLevel2, .headingLevel3,
              .headingLevel4, .headingLevel5, .headingLevel6, .headingToBody:
             return .format
-        case .sourceMode, .verticalTabs, .zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4,
+        case .moveTabLeft, .moveTabRight,
+             .sourceMode, .verticalTabs, .zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4,
              .zoomLevel5, .zoomIn, .zoomOut, .increaseTextSize, .decreaseTextSize, .resetTextSize,
              .focusMode, .typewriterScrolling, .statusBar, .taskPanel,
              .reloadTheme, .commandPalette, .documentLens,

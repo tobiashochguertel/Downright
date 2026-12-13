@@ -144,6 +144,8 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Move Tab Left" = "标签左移";
+"Move Tab Right" = "标签右移";
 "Tab Placement" = "标签位置";
 "Close Others" = "关闭其他文档";
 "Close All" = "关闭全部文档";

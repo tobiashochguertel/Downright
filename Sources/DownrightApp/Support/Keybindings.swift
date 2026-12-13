@@ -87,6 +87,10 @@ enum KeybindingDefaults {
         // Close All is the one that needs a chord; Close Others stays a menu
         // and palette item, where it cannot be hit by accident.
         .closeAllDocuments:   [KeyBinding("w", [.option, .command])],
+        // The tab order is a View concern; Cmd-Option-arrow already moves a
+        // block in the document, so the Control variant moves a tab.
+        .moveTabLeft:         [KeyBinding("left", [.control, .command])],
+        .moveTabRight:        [KeyBinding("right", [.control, .command])],
         // ⌘Y is Quick Look everywhere else on the system — Finder, Mail,
         // Photos — and nothing in Downright had claimed it.  Deliberately a
         // chord and not the bare Space that Finder also accepts: the document
