@@ -10,6 +10,20 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.4.1] - 2026-12-13
+
+### Fixed
+
+- The Settings window keeps the size you give it. Every pane switch set the
+  window to exactly 760 points wide and a hardcoded height for that pane, so a
+  window you had widened snapped back to 760 and one you had shortened grew
+  again — the size could never survive moving between General, Typography and
+  Keys. Each pane now has a *floor* instead: the window grows only when the
+  pane would otherwise be clipped, never shrinks, never touches the width, and
+  keeps its top edge so it grows downwards rather than jumping.
+- The window's first size is only applied when no frame has been saved, so the
+  size you left it at is what opens next launch.
+
 ## [2.4.0] - 2026-12-13
 
 ### Added

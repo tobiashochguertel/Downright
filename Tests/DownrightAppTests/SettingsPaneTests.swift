@@ -79,3 +79,82 @@ struct SettingsPaneTests {
         #expect(form.frame.minY == 0)
     }
 }
+
+/// The Settings window keeps the size the reader gave it.
+///
+/// Switching pane used to set the window to exactly 760 × a per-pane height, so
+/// a resized window snapped back on every tab change and could never be wider
+/// than 760 points.
+@Suite(.serialized)
+@MainActor
+struct SettingsWindowSizeTests {
+    /// The panes and the frame autosave name persist in UserDefaults, so a test
+    /// starts from a known pane and restores what it found.
+    private func withController(_ body: (PreferencesWindowController) -> Void) {
+        let previousPane = UserDefaults.standard.integer(forKey: "settings.selectedPane")
+        let controller = PreferencesWindowController()
+        controller.select(.general)
+        body(controller)
+        controller.close()
+        UserDefaults.standard.set(previousPane, forKey: "settings.selectedPane")
+    }
+
+    private func contentHeight(_ controller: PreferencesWindowController) -> CGFloat {
+        controller.window?.contentLayoutRect.height ?? 0
+    }
+
+    @Test func switchingPaneKeepsTheSizeTheReaderChose() {
+        withController { controller in
+            guard let window = controller.window else {
+                Issue.record("no window")
+                return
+            }
+            // Roomier than every pane floor (keys needs 680 pt of content).
+            window.setFrame(NSRect(x: 120, y: 140, width: 940, height: 820), display: false)
+            let before = window.frame
+
+            for pane in SettingsPane.allCases {
+                controller.select(pane)
+                #expect(window.frame == before, "\(pane) changed the window from \(before)")
+            }
+        }
+    }
+
+    @Test func aPaneThatNeedsRoomGrowsTheWindowAndKeepsTheTopEdge() {
+        withController { controller in
+            guard let window = controller.window else {
+                Issue.record("no window")
+                return
+            }
+            window.setContentSize(NSSize(width: 800, height: 380))
+            let top = window.frame.maxY
+            let width = window.frame.width
+
+            controller.select(.keys)
+
+            #expect(window.frame.width == width, "growing for a pane must not change the width")
+            #expect(contentHeight(controller) >= PreferencesWindowController.requiredContentHeight(for: .keys) - 1)
+            #expect(abs(window.frame.maxY - top) < 1, "the window should grow downwards, not jump")
+        }
+    }
+
+    @Test func aRoomyWindowIsNeverShrunkToAPanesFloor() {
+        withController { controller in
+            guard let window = controller.window else {
+                Issue.record("no window")
+                return
+            }
+            window.setContentSize(NSSize(width: 900, height: 900))
+
+            controller.select(.updates)
+
+            #expect(contentHeight(controller) >= 899, "a roomy window must not be shrunk to a pane's floor")
+        }
+    }
+
+    @Test func theWindowRemembersItsFrameByName() {
+        let controller = PreferencesWindowController()
+        defer { controller.close() }
+        #expect(controller.window?.frameAutosaveName == "DownrightSettingsWindow")
+    }
+}
