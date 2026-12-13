@@ -10,6 +10,20 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.3.0] - 2026-12-13
+
+### Added
+
+- **Reading presets** — Settings → Typography → Reading preset: **Book** (17 pt,
+  70 characters, 1.65 leading, semibold headings), **Working** (15 pt, 90,
+  1.5) and **Dense** (14 pt, full width, 1.45, regular headings). One choice
+  sets size, measure, leading and both weights, which is what a reader would
+  otherwise have to find across four rows. Family, code settings and every
+  other token are left alone, any token stays individually adjustable, and the
+  row reports **Custom** as soon as the page no longer matches a preset.
+- The measure row marks a line as **wide** past 90 characters, and the help text
+  says why: beyond that the eye stops returning to the next line.
+
 ## [2.2.0] - 2026-12-13
 
 ### Added
