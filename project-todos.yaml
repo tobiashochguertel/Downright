@@ -185,7 +185,7 @@ todos:
         strip, persist the order in the session, and keep activation pointing at
         the same document after a move. Expected outcome: the reader controls
         the order, and a restored session keeps it.
-    status: todo
+    status: done
     priority: low
     tags: [tabs, session, ux]
     created:
@@ -197,6 +197,16 @@ todos:
       - Sources/DownrightApp/App/HorizontalTabsBarView.swift
       - Sources/DownrightApp/App/SessionSnapshot.swift
 
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:56:33
+          timezone: +01:00
+        text: 'Shipped the command path in 2.9.0 (682221b): View → Move Tab Left/Right (Ctrl-Cmd-arrow) reorders the workspace, keeps the active document active, and the session writes the order. Drag-to-reorder is not built: tracked as tab-drag-reorder.'
+    updated:
+      date: '2026-12-13'
+      time: 17:56:33
+      timezone: +01:00
   - id: release-inactive-document-surfaces
     title: Release a document's surfaces after it has been idle for a while
     description:
@@ -267,7 +277,7 @@ todos:
         files are gone instead of dropping them silently. Expected outcome: a
         launch never surprises the reader with dozens of documents, and a
         deleted file is explained once.
-    status: todo
+    status: done
     priority: low
     tags: [session, restore, ux]
     created:
@@ -278,6 +288,16 @@ todos:
       - Sources/DownrightApp/App/AppDelegate.swift
       - Sources/DownrightApp/App/SessionSnapshot.swift
 
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:56:33
+          timezone: +01:00
+        text: 'Closed in 2.9.0 (682221b) after verifying both halves: one warning names up to six missing files and counts the rest (files that exist still open), and a large session stays lazy (six controllers, one built surface) with large=true past 50 documents in the restore timing line. Both pinned by SessionReportTests. No cap on restored documents: dropping saved state would be worse than a full tab list.'
+    updated:
+      date: '2026-12-13'
+      time: 17:56:34
+      timezone: +01:00
   - id: remove-test-seams
     title: Replace the offscreen-document registry used by tests
     description:
@@ -299,3 +319,16 @@ todos:
     related_files:
       - Sources/DownrightApp/App/AppDelegate.swift
       - Tests/DownrightAppTests/UIDriver.swift
+  - id: tab-drag-reorder
+    title: Drag a tab to reorder it in both surfaces
+    description: 'The command path ships in 2.9.0 (Move Tab Left/Right). What is left is the pointer gesture: drag a chip in the horizontal strip or a row in the vertical sidebar to move it, with the same order the commands write and the session keeps.'
+    status: todo
+    priority: low
+    tags:
+      - tabs
+      - sidebar
+      - interaction
+    created:
+      date: '2026-12-13'
+      time: 17:56:34
+      timezone: +01:00

@@ -2,10 +2,9 @@ board:
   columns:
     - name: backlog
       todos:
-        - reorder-documents
         - release-inactive-document-surfaces
-        - session-size-and-missing-files
         - remove-test-seams
+        - tab-drag-reorder
     - name: next
       todos: []
     - name: in-progress
@@ -20,5 +19,7 @@ board:
         - verify-native-window-tabs
         - placement-menu-commands
         - close-other-documents
+        - reorder-documents
+        - session-size-and-missing-files
       started: true
       finished: true
