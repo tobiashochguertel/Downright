@@ -603,6 +603,16 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
     /// companion, not over it.
     public var monoSizeAdjust: CGFloat
     public var monoLigatures: Bool
+    /// Family for inline code only, when it should differ from code blocks.
+    /// `nil` sets inline code in `monoFamily`, which is what a document wants
+    /// unless a reader deliberately gives paths and prose a different face.
+    public var inlineCodeFamily: String?
+    /// Air on each side of an inline code pill, in points.
+    ///
+    /// The pill is measured from its glyphs, so this is the whole gap between a
+    /// code word and the space beside it. 0 draws the tint tight to the glyphs,
+    /// 12 gives a short span a good deal of air.
+    public var inlineCodePadding: CGFloat = 5
     /// Hanging punctuation and optical margin alignment (§11.1).
     public var opticalMargins: Bool
     /// Math is sized against the body font's x-height, not its point size —
@@ -623,6 +633,8 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
         monoFamily: String = "SF Mono",
         monoSizeAdjust: CGFloat = 0.88,
         monoLigatures: Bool = false,
+        inlineCodeFamily: String? = nil,
+        inlineCodePadding: CGFloat = 5,
         opticalMargins: Bool = true,
         mathScale: CGFloat = 1.0
     ) {
@@ -637,6 +649,8 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
         self.monoFamily = monoFamily
         self.monoSizeAdjust = monoSizeAdjust
         self.monoLigatures = monoLigatures
+        self.inlineCodeFamily = inlineCodeFamily
+        self.inlineCodePadding = inlineCodePadding
         self.opticalMargins = opticalMargins
         self.mathScale = mathScale
     }
@@ -669,6 +683,8 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
         monoFamily = value(.monoFamily, fallback.monoFamily)
         monoSizeAdjust = value(.monoSizeAdjust, fallback.monoSizeAdjust)
         monoLigatures = value(.monoLigatures, fallback.monoLigatures)
+        inlineCodeFamily = value(.inlineCodeFamily, fallback.inlineCodeFamily)
+        inlineCodePadding = value(.inlineCodePadding, fallback.inlineCodePadding)
         opticalMargins = value(.opticalMargins, fallback.opticalMargins)
         mathScale = value(.mathScale, fallback.mathScale)
     }

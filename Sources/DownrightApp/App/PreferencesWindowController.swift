@@ -1124,6 +1124,27 @@ enum PreferencesForms {
                         guard fonts.indices.contains(index) else { return }
                         Preferences.shared.update { $0.typography.monoFamily = fonts[index] }
                     }),
+            .choice(L10n.tr("Inline code family"),
+                    help: L10n.tr("Set code words in a different monospace family from code blocks. Preset uses the family above."),
+                    options: [BodyFontChoices.presetDefaultTitle] + MonoFontChoices.families(),
+                    get: {
+                        guard let family = Preferences.shared.values.typography.inlineCodeFamily else { return .index(0) }
+                        let fonts = MonoFontChoices.families()
+                        return fonts.firstIndex(of: family).map { .index($0 + 1) } ?? .missing(family)
+                    },
+                    set: { index in
+                        let fonts = MonoFontChoices.families()
+                        Preferences.shared.update {
+                            $0.typography.inlineCodeFamily = index == 0
+                                ? nil
+                                : (fonts.indices.contains(index - 1) ? fonts[index - 1] : nil)
+                        }
+                    }),
+            .stepper(L10n.tr("Inline code spacing"),
+                     help: L10n.tr("Air on each side of a code word. The pill is measured from the glyphs, so this is the whole gap to the words beside it."),
+                     range: 0...12, step: 1,
+                     get: { Double(Preferences.shared.values.typography.inlineCodePadding) },
+                     set: { value in Preferences.shared.update { $0.typography.inlineCodePadding = CGFloat(value) } }),
             .toggle(L10n.tr("Ligatures"), help: nil,
                     get: { Preferences.shared.values.typography.monoLigatures },
                     set: { value in Preferences.shared.update { $0.typography.monoLigatures = value } }),

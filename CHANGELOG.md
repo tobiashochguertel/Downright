@@ -10,6 +10,23 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.4.0] - 2026-12-13
+
+### Added
+
+- **Inline code family** — a code word can use a different monospace face from
+  a code block. Preset keeps them the same. The chosen face is calibrated the
+  same way as the code face (x-height corrected, `monoSizeAdjust` honoured), so
+  the size setting keeps its meaning when only the face changes.
+- **Inline code spacing** — 0–12 pt of air on each side of a code word,
+  replacing the constant 5 pt. The pill is measured from the glyphs, so this is
+  the whole gap to the words beside it; a fragment's drawing surface is widened
+  by the largest value the setting allows so a wide pill is never clipped.
+
+Both are the remaining inline-code items from
+[Docs/READING-TYPOGRAPHY.md](Docs/READING-TYPOGRAPHY.md) and close the last of
+fork issue #4.
+
 ## [2.3.0] - 2026-12-13
 
 ### Added
