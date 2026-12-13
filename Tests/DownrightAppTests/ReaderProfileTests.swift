@@ -53,8 +53,11 @@ struct ReaderProfileTests {
         let popup = try #require(allSubviews(of: picker).compactMap { $0 as? NSPopUpButton }.first { $0.accessibilityLabel() == "Measure width" })
         #expect(popup.titleOfSelectedItem == "83 characters")
         #expect(popup.itemTitles.contains("60 characters"))
-        #expect(popup.itemTitles.contains("110 characters"))
-        popup.selectItem(withTitle: "110 characters")
+        // The picker shows the same labels as Settings, including the "wide"
+        // marker past 90 characters, so the title is asked for, not guessed.
+        let wideTitle = TypographyConfig.measureTitle(110)
+        #expect(popup.itemTitles.contains(wideTitle))
+        popup.selectItem(withTitle: wideTitle)
         popup.sendAction(popup.action, to: popup.target)
         #expect(picker.selectedProfile.measureCharacters == 110)
         popup.selectItem(withTitle: "Full width")

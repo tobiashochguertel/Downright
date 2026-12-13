@@ -144,6 +144,13 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Book" = "书籍";
+"Dense" = "紧凑";
+"Custom" = "自定义";
+"Reading preset" = "阅读预设";
+"%@ — wide" = "%@ — 过宽";
+"One choice sets size, measure, leading and weights. Every token stays adjustable afterwards." = "一次设定字号、行宽、行距与字重。之后每项仍可单独调整。";
+"Choose a character measure, or Full width to use the available window. The default remains 70 characters; past about 90 the eye stops returning to the next line." = "选择每行字符数，或用“全宽”占满窗口。默认仍为 70 个字符；超过约 90 个字符后，视线难以准确回到下一行。";
 "Light" = "细体";
 "Regular" = "常规";
 "Medium" = "中等";
@@ -182,7 +189,6 @@
 "Checking for updates…" = "正在检查更新…";
 "Checks about every hour, and watches the release feed while the app is open. The menu command still works while this is off." = "大约每小时检查一次，并在应用打开时监听发布动态。关闭后仍可通过菜单手动检查。";
 "Choose a VS Code or Shiki theme" = "选择一个 VS Code 或 Shiki 主题文件";
-"Choose a character measure, or Full width to use the available window. The default remains 70 characters." = "选择每行字符宽度，或选择“全宽”以铺满可用窗口。默认为 70 字符。";
 "Choose the image path to use." = "选择要使用的图片路径。";
 "Choose the replacement image." = "选择替换的图片。";
 "Choose two files to compare" = "选择两个要对比的文件";

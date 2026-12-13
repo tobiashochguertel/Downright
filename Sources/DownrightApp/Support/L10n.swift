@@ -506,9 +506,21 @@ enum L10n {
     }
 
     static func measureTitle(_ value: CGFloat) -> String {
-        value == TypographyConfig.fullWidthMeasure
-            ? tr("Full width")
-            : tr("%lld characters", Int(TypographyConfig.clampedMeasureCharacters(value)))
+        if value == TypographyConfig.fullWidthMeasure { return tr("Full width") }
+        let clamped = TypographyConfig.clampedMeasureCharacters(value)
+        let characters = tr("%lld characters", Int(clamped))
+        // Same wording as `TypographyConfig.measureTitle`, translated.
+        return clamped > TypographyConfig.wideMeasureThreshold
+            ? tr("%@ — wide", characters)
+            : characters
+    }
+
+    static func pagePresetTitle(_ preset: TypographyConfig.PagePreset) -> String {
+        switch preset {
+        case .book: return tr("Book")
+        case .working: return tr("Working")
+        case .dense: return tr("Dense")
+        }
     }
 
     static func tidyOptionTitle(_ option: TidyRule) -> String {

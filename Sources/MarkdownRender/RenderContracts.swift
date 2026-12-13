@@ -439,7 +439,72 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
     public static let measureChoices = Array(60...120).map(CGFloat.init) + [fullWidthMeasure]
 
     public static func measureTitle(_ value: CGFloat) -> String {
-        value == fullWidthMeasure ? "Full width" : "\(Int(clampedMeasureCharacters(value))) characters"
+        if value == fullWidthMeasure { return "Full width" }
+        let clamped = clampedMeasureCharacters(value)
+        let characters = "\(Int(clamped)) characters"
+        // Past ~90 characters the return sweep starts missing; the row says so
+        // rather than presenting a 120-character line as an equal choice.
+        return clamped > wideMeasureThreshold ? "\(characters) — wide" : characters
+    }
+
+    /// Beyond this many characters a line reads as a texture rather than as text.
+    public static let wideMeasureThreshold: CGFloat = 90
+
+    /// A coherent page in one choice: the tokens a reader would otherwise have
+    /// to find across four rows. Every token stays individually adjustable, and
+    /// `presetMatching` reports `nil` once they no longer form one of these.
+    public enum PagePreset: String, Codable, Sendable, CaseIterable {
+        /// Long-form prose: a serif at a comfortable measure and leading.
+        case book
+        /// Editing and review: denser, wider, more of the document visible.
+        case working
+        /// Diffs and logs: small type, the full width, tight leading.
+        case dense
+
+        public var title: String {
+            switch self {
+            case .book: return "Book"
+            case .working: return "Working"
+            case .dense: return "Dense"
+            }
+        }
+
+        /// The tokens this preset sets. Everything else is left alone.
+        public var values: (
+            bodySize: CGFloat, measureCharacters: CGFloat, lineHeightMultiple: CGFloat,
+            bodyWeight: ProseWeight, headingWeight: HeadingWeight?
+        ) {
+            switch self {
+            case .book:
+                return (17, 70, 1.65, .regular, .semibold)
+            case .working:
+                return (15, 90, 1.5, .regular, .semibold)
+            case .dense:
+                return (14, TypographyConfig.fullWidthMeasure, 1.45, .regular, .regular)
+            }
+        }
+    }
+
+    /// The preset this typography currently matches, if any.
+    public var pagePreset: PagePreset? {
+        PagePreset.allCases.first { preset in
+            let wanted = preset.values
+            return abs(bodySize - wanted.bodySize) < 0.01
+                && abs(measureCharacters - wanted.measureCharacters) < 0.01
+                && abs(lineHeightMultiple - wanted.lineHeightMultiple) < 0.01
+                && bodyWeight == wanted.bodyWeight
+                && headingWeight == wanted.headingWeight
+        }
+    }
+
+    /// Applies a preset's tokens, leaving family, code settings and the rest.
+    public mutating func apply(_ preset: PagePreset) {
+        let wanted = preset.values
+        bodySize = wanted.bodySize
+        measureCharacters = wanted.measureCharacters
+        lineHeightMultiple = wanted.lineHeightMultiple
+        bodyWeight = wanted.bodyWeight
+        headingWeight = wanted.headingWeight
     }
 
     public static func clampedMeasureCharacters(_ value: CGFloat) -> CGFloat {

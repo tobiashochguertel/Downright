@@ -1049,6 +1049,24 @@ enum PreferencesForms {
                      range: -4...10, step: 1,
                      get: { Double(Preferences.shared.values.textSizeAdjustment) },
                      set: { value in Preferences.shared.update { $0.textSizeAdjustment = CGFloat(value) } }),
+            .choice(L10n.tr("Reading preset"),
+                    help: L10n.tr("One choice sets size, measure, leading and weights. Every token stays adjustable afterwards."),
+                    options: [
+                        L10n.tr("Book"), L10n.tr("Working"), L10n.tr("Dense"),
+                    ],
+                    get: {
+                        switch Preferences.shared.values.typography.pagePreset {
+                        case .book: return .index(0)
+                        case .working: return .index(1)
+                        case .dense: return .index(2)
+                        case nil: return .missing(L10n.tr("Custom"))
+                        }
+                    },
+                    set: { index in
+                        let presets: [TypographyConfig.PagePreset] = [.book, .working, .dense]
+                        guard presets.indices.contains(index) else { return }
+                        Preferences.shared.update { $0.typography.apply(presets[index]) }
+                    }),
             .choice(L10n.tr("Type scale"), help: L10n.tr("One ratio sets every heading size."),
                     options: ["1.200", "1.250", "1.333"],
                     get: {
@@ -1082,7 +1100,7 @@ enum PreferencesForms {
                      get: { Double(Preferences.shared.values.typography.lineHeightMultiple) },
                      set: { value in Preferences.shared.update { $0.typography.lineHeightMultiple = CGFloat(value) } }),
             .choice(L10n.tr("Line width"),
-                    help: L10n.tr("Choose a character measure, or Full width to use the available window. The default remains 70 characters."),
+                    help: L10n.tr("Choose a character measure, or Full width to use the available window. The default remains 70 characters; past about 90 the eye stops returning to the next line."),
                     options: TypographyConfig.measureChoices.map(L10n.measureTitle),
                     get: {
                         let value = TypographyConfig.clampedMeasureCharacters(Preferences.shared.values.typography.measureCharacters)
