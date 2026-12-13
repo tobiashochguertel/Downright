@@ -121,7 +121,7 @@ enum MainMenu {
 
         case .file:
             return [
-                .commands([.newDocument, .open]),
+                .commands([.newDocument, .newWindow, .open]),
                 .dynamicSubmenu(title: L10n.tr("Open Recent"), delegate: RecentsMenuDelegate.shared),
                 .commands([.save, .saveAs, .close]),
                 // The app's own version history.  macOS's Revert To / Browse

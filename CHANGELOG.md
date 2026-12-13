@@ -10,6 +10,29 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.6.0] - 2026-12-13
+
+### Added
+
+- **File → New Window** (⌘⇧N) opens a second workspace. The workspace model
+  arrived in 2.0.0, but with exactly one window its point — several workspaces
+  side by side, each with its own documents — was latent. ⌘N keeps creating a
+  document, so nothing already learned moves.
+- A window with no document is a real state and says so: a symbol, one line and
+  **Open a Document…**, which opens into *that* window rather than whichever
+  one happens to be key while the panel is up.
+
+### Fixed
+
+- Quitting with several windows restores every one of them. The session already
+  stored a list of workspaces, but a window with no documents was dropped on
+  save and skipped on restore, so a New Window left empty disappeared at the
+  next launch. Empty workspaces are now written and reopened.
+- Closing the last document of a workspace whose documents were restored but
+  never activated left an empty window open: the "last document left" decision
+  was made only when the closed document was the active one. It now follows the
+  document list.
+
 ## [2.5.0] - 2026-12-13
 
 ### Added

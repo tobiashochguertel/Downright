@@ -80,6 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// test, not to a window. The app only ever adds to `workspaces`.
     private var offscreenDocuments: [DocumentWindowController] = []
 
+    /// How many windows the app holds, for the New Window regression tests.
+    var workspaceCountForTesting: Int { workspaces.count }
+
+    /// The workspaces the app holds, for teardown in the session tests.
+    var workspacesForTesting: [DocumentWorkspace] { workspaces }
+
     /// Open documents across every workspace, in workspace order.
     var documentControllers: [DocumentWindowController] {
         workspaces.flatMap(\.documents) + offscreenDocuments
@@ -488,6 +494,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return existing
     }
 
+    /// A second workspace. It starts empty — the empty surface is where a
+    /// document gets opened into it — and it is its own window from the first
+    /// moment, so native macOS window tabs have something to group.
+    @discardableResult
+    func newWorkspace() -> DocumentWorkspace {
+        let workspace = makeWorkspace()
+        workspace.onEmptySurfaceOpen = { [weak self, weak workspace] in
+            self?.showOpenPanel(hosting: workspace)
+        }
+        workspace.showEmptySurface()
+        workspace.showWindow(nil)
+        workspace.window?.makeKeyAndOrderFront(nil)
+        if let window = workspace.window { WindowTrace.shown(window) }
+        dismissStartWindow()
+        scheduleSessionSave()
+        AppLog.write(.info, "workspace", "new window workspaces=\(workspaces.count)")
+        return workspace
+    }
+
     /// One window and the documents it shows. The workspace owns the window;
     /// documents are installed into it instead of each owning one.
     private func makeWorkspace(
@@ -542,7 +567,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.runModal()
     }
 
-    func showOpenPanel() {
+    /// `hosting` opens into a named workspace. The empty surface needs it: while
+    /// the panel is up it is the key window, so "the active workspace" no longer
+    /// resolves to the window the reader started from.
+    func showOpenPanel(hosting workspace: DocumentWorkspace? = nil) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -552,7 +580,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startWindow?.window?.makeKeyAndOrderFront(nil)
             return
         }
-        for url in panel.urls { open(url) }
+        for url in panel.urls {
+            open(url, disposition: .tab, tabbingWith: workspace?.window)
+        }
     }
 
     private func showStartWindow() {
@@ -706,16 +736,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminationSignalSource = source
     }
 
-    private func saveSession() {
+    /// Internal rather than private so a test can prove what a quit writes.
+    func saveSession() {
         let start = ContinuousClock.now
         let snapshot = workspaces.compactMap { workspace -> SessionWorkspace? in
-            guard let window = workspace.window else { return nil }
+            guard let window = workspace.window, !workspace.isClosing else { return nil }
             // A document that was never saved to disk has no path to restore.
             let documents = workspace.documents.compactMap { document -> SessionDocument? in
                 guard let url = document.documentURL else { return nil }
                 return SessionDocument(path: url.path, mode: document.mode.rawValue)
             }
-            guard !documents.isEmpty else { return nil }
+            // An empty workspace is a real state: New Window leaves one, and
+            // quitting with it open must reopen it.
             let activePath = workspace.active?.documentURL?.path
             return SessionWorkspace(
                 frame: NSStringFromRect(window.frame),
@@ -757,7 +789,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @discardableResult
-    private func restoreSession() -> Bool {
+    func restoreSession() -> Bool {
         guard let data = try? Data(contentsOf: AppPaths.sessionFile) else {
             AppLog.write(.debug, "session", "restore skipped no-session")
             return false
@@ -777,11 +809,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func restore(_ saved: [SessionWorkspace]) -> Bool {
         let start = ContinuousClock.now
         var restored = 0
+        var restoredWorkspaces = 0
         var missing: [String] = []
         defer {
             AppLog.timing(
                 "session",
-                "restore workspaces=\(saved.count) documents=\(restored) missing=\(missing.count)",
+                "restore workspaces=\(saved.count)/\(restoredWorkspaces) documents=\(restored) missing=\(missing.count)",
                 start.duration(to: .now)
             )
         }
@@ -809,11 +842,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if entry.activeIndex == index { selected = controller }
                 restored += 1
             }
-            guard let first = workspace.documents.first else {
-                workspaces.removeAll { $0 === workspace }
-                continue
+            restoredWorkspaces += 1
+            if let first = workspace.documents.first {
+                workspace.activate(selected ?? first)
+            } else {
+                // A workspace saved with no documents reopens as one.
+                workspace.showEmptySurface()
             }
-            workspace.activate(selected ?? first)
             workspace.showWindow(nil)
             workspace.window?.makeKeyAndOrderFront(nil)
             if entry.fullScreen == true, let window = workspace.window {
@@ -821,7 +856,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         reportSkippedSessionFiles(missing)
-        return restored > 0
+        // An empty workspace alone is still a session worth restoring.
+        return restoredWorkspaces > 0
     }
 
     /// A session written before documents lived inside one window: each former
@@ -1054,6 +1090,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return true
             }
             newDocument()
+            return true
+        case .newWindow:
+            _ = newWorkspace()
             return true
         case .open: showOpenPanel(); return true
         // No document to close, so ⌘W means the window in front — the start
