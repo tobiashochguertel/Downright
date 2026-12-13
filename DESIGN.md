@@ -48,6 +48,10 @@ levels, code, tables, tasks, search hits, changed regions, and progress.
 
 ## Typography and colour
 
+The tokens, defaults and open decisions are worked out in
+[Docs/READING-TYPOGRAPHY.md](Docs/READING-TYPOGRAPHY.md): one voice for prose, hierarchy by space before
+size, a measure that holds the eye, and weight as a setting rather than a constant.
+
 - Reading preset: New York. Working preset: SF Pro Text. Code: SF Mono.
   In the app and HTML export, a body font family chosen in Settings replaces
   the preset's face for prose and headings, never for code; a family that is
