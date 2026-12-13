@@ -77,7 +77,9 @@ struct InlineCodeTypographyTests {
 
         // Proportional to the heading, not the body and not 0.94 of the heading.
         #expect(codeFont.pointSize > sheet.monoFont().pointSize)
-        #expect(abs(codeFont.pointSize - sheet.monoFont().pointSize * 1.5) < 1.0)
+        let heading = sheet.headingFont(level: 2).pointSize
+        let expected = sheet.monoFont().pointSize * (heading / sheet.bodyFont().pointSize)
+        #expect(abs(codeFont.pointSize - expected) < 0.01)
     }
 
     @Test func theMonospaceSizeAdjustIsHonoured() throws {

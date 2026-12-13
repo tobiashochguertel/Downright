@@ -10,6 +10,33 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.2.0] - 2026-12-13
+
+### Added
+
+- **Body weight** (Light / Regular / Medium) and **Heading weight** (Preset /
+  Regular / Semibold / Bold). Both were constants: prose was always `.regular`
+  and headings always bold to H3, semibold H4–H5, so a family whose regular face
+  reads heavy on a dark ground could not be calmed down at all. Preset keeps the
+  designed hierarchy; H6 stays the italic note in every case.
+- The concept behind these settings and the open decisions are written down in
+  [Docs/READING-TYPOGRAPHY.md](Docs/READING-TYPOGRAPHY.md).
+
+### Changed
+
+- The heading scale is flatter at the top: exponents `[2.25, 1.6, 1.1, 0.4,
+  −0.35, −0.55]` instead of `[3, 2, 1.25, 0.5, −0.5, −0.75]`. An 18 pt body at
+  ratio 1.333 used to give a 42.7 pt H1 and a 32 pt H2 — headings that shout
+  over the prose between them. It now gives 34.2 pt and 28.6 pt, with the
+  hierarchy carried more by the space above a heading, which was already six
+  grid units.
+
+### Fixed
+
+- A settings file or theme written before a typography field existed keeps every
+  choice it does have. The type decoded as one value, so a missing field would
+  have reset the whole typography to the default; it now decodes field by field.
+
 ## [2.1.2] - 2026-12-13
 
 ### Fixed

@@ -304,6 +304,28 @@ enum BodyFontChoices {
 /// the default code face but is often not installed as a named family — the
 /// renderer reaches it as the system monospaced font — so it is always listed
 /// rather than shown as "not available".
+/// Weight titles for the typography popups. Static literals, because the
+/// localization lint proves every user-visible key has a translation.
+enum ProseWeightTitles {
+    static func title(_ weight: TypographyConfig.ProseWeight) -> String {
+        switch weight {
+        case .light: return L10n.tr("Light")
+        case .regular: return L10n.tr("Regular")
+        case .medium: return L10n.tr("Medium")
+        }
+    }
+}
+
+enum HeadingWeightTitles {
+    static func title(_ weight: TypographyConfig.HeadingWeight) -> String {
+        switch weight {
+        case .regular: return L10n.tr("Regular")
+        case .semibold: return L10n.tr("Semibold")
+        case .bold: return L10n.tr("Bold")
+        }
+    }
+}
+
 enum MonoFontChoices {
     static let systemMonospace = "SF Mono"
 
@@ -1007,6 +1029,19 @@ enum PreferencesForms {
                         guard let family = BodyFontChoices.family(at: index, families: families) else { return }
                         Preferences.shared.update { $0.typography.bodyFamily = family }
                     }),
+            .choice(L10n.tr("Weight"),
+                    help: L10n.tr("How heavy prose is set. A family whose regular face reads heavy on a dark ground can be calmed down here."),
+                    options: TypographyConfig.ProseWeight.allCases.map(ProseWeightTitles.title),
+                    get: {
+                        let current = Preferences.shared.values.typography.bodyWeight
+                        return .index(TypographyConfig.ProseWeight.allCases.firstIndex(of: current) ?? 1)
+                    },
+                    set: { index in
+                        guard TypographyConfig.ProseWeight.allCases.indices.contains(index) else { return }
+                        Preferences.shared.update {
+                            $0.typography.bodyWeight = TypographyConfig.ProseWeight.allCases[index]
+                        }
+                    }),
             .stepper(L10n.tr("Size"), help: nil, range: 11...24, step: 1,
                      get: { Double(Preferences.shared.values.typography.bodySize) },
                      set: { value in Preferences.shared.update { $0.typography.bodySize = CGFloat(value) } }),
@@ -1025,6 +1060,22 @@ enum PreferencesForms {
                         guard ratios.indices.contains(index) else { return }
                         Preferences.shared.update {
                             $0.typography.scaleRatio = ratios[index]
+                        }
+                    }),
+            .choice(L10n.tr("Heading weight"),
+                    help: L10n.tr("Preset keeps the designed hierarchy: bold to H3, semibold H4–H5. A fixed weight applies to levels 1–5; H6 stays an italic note."),
+                    options: [BodyFontChoices.presetDefaultTitle] + TypographyConfig.HeadingWeight.allCases.map(HeadingWeightTitles.title),
+                    get: {
+                        guard let current = Preferences.shared.values.typography.headingWeight else { return .index(0) }
+                        let weights = TypographyConfig.HeadingWeight.allCases
+                        return weights.firstIndex(of: current).map { .index($0 + 1) } ?? .index(0)
+                    },
+                    set: { index in
+                        let weights = TypographyConfig.HeadingWeight.allCases
+                        Preferences.shared.update {
+                            $0.typography.headingWeight = index == 0
+                                ? nil
+                                : (weights.indices.contains(index - 1) ? weights[index - 1] : nil)
                         }
                     }),
             .stepper(L10n.tr("Line height"), help: nil, range: 1.2...2.0, step: 0.05,

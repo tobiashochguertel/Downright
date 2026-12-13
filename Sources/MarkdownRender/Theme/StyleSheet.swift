@@ -142,13 +142,17 @@ public struct StyleSheet {
         // Fonts.  Built through locals so nothing reads a property that is
         // still being initialised.
         let bodyFont = StyleSheet.proseFont(
-            typography: typography, size: typography.bodySize, weight: .regular
+            typography: typography, size: typography.bodySize, weight: typography.bodyWeight.nsWeight
         )
         body = bodyFont
         headings = (1...6).map { level in
-            let weight: NSFont.Weight = level <= 3
+            // The designed hierarchy: bold down to H3, semibold H4–H5, medium
+            // italic H6. A preferred heading weight replaces it for levels 1–5;
+            // H6 stays the italic note it is.
+            let designed: NSFont.Weight = level <= 3
                 ? .bold
                 : (level == 6 ? .medium : .semibold)
+            let weight = typography.headingWeight?.nsWeight ?? designed
             let font = StyleSheet.proseFont(
                 typography: typography,
                 size: StyleSheet.headingSize(level: level, typography: typography),
@@ -303,7 +307,15 @@ public struct StyleSheet {
     /// Whole steps of the modular scale for H1–H4, then compact steps below the
     /// body size for H5–H6. This keeps deep headings distinct without letting
     /// them collapse into indistinguishable body text (§11.1).
-    private static let headingExponents: [CGFloat] = [3, 2, 1.25, 0.5, -0.5, -0.75]
+    /// Exponents into the type-scale ratio, one per heading level.
+    ///
+    /// They used to be `[3, 2, 1.25, 0.5, -0.5, -0.75]`, which turned an 18 pt
+    /// body at ratio 1.333 into a 42.7 pt H1 and a 32 pt H2 — a page where the
+    /// headings shout and the prose between them reads as a grey field. The
+    /// hierarchy is carried by the space above a heading as much as by its
+    /// size, so the top of the scale is flatter: at 18 pt / 1.333 this gives
+    /// H1 34.2 pt, H2 28.6, H3 24.7 — a title, not a poster.
+    private static let headingExponents: [CGFloat] = [2.25, 1.6, 1.1, 0.4, -0.35, -0.55]
 
     static func headingSize(level: Int, typography: TypographyConfig) -> CGFloat {
         let exponent = headingExponents[clampLevel(level) - 1]
