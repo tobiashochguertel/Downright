@@ -144,6 +144,13 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Window %lld" = "窗口 %lld";
+"Recent documents" = "最近的文档";
+"Typography preview" = "字体预览";
+"A heading in the chosen face" = "使用所选字体的标题";
+"Readable prose, a " = "可读的正文，一个";
+"link" = "链接";
+"Sources/DownrightApp/App/DocumentWindowController.swift:1" = "Sources/DownrightApp/App/DocumentWindowController.swift:1";
 "Move Tab Left" = "标签左移";
 "Move Tab Right" = "标签右移";
 "Tab Placement" = "标签位置";

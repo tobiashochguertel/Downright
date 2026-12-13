@@ -332,3 +332,39 @@ todos:
       date: '2026-12-13'
       time: 17:56:34
       timezone: +01:00
+  - id: typography-live-preview
+    title: Preview the chosen typography in Settings
+    description: The Typography pane shows controls but no sample, so a font, weight or size change has to be judged on a document you then have to find. Show a small live sample — a heading, a sentence with inline code and a link — built from the current settings, updating as the controls change.
+    status: todo
+    priority: medium
+    tags:
+      - settings
+      - typography
+    created:
+      date: '2026-12-13'
+      time: 18:02:07
+      timezone: +01:00
+  - id: empty-workspace-recents
+    title: Show recent documents on an empty workspace
+    description: A New Window is empty except for 'Open a Document…', so a second workspace starts by hunting for a file. List the recent documents on that surface; choosing one opens it in that window.
+    status: todo
+    priority: medium
+    tags:
+      - workspace
+      - start
+    created:
+      date: '2026-12-13'
+      time: 18:02:07
+      timezone: +01:00
+  - id: window-menu-workspace-names
+    title: Name workspaces in the Window menu
+    description: Several workspaces are all called by their active document or 'New Window'; the Window menu lists them generically. List each workspace by its active document (or a numbered name when empty) and raise it when chosen.
+    status: todo
+    priority: medium
+    tags:
+      - workspace
+      - menu
+    created:
+      date: '2026-12-13'
+      time: 18:02:07
+      timezone: +01:00

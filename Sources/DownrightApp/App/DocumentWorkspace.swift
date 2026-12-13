@@ -35,6 +35,10 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     /// closing cannot be mistaken for a user closing the workspace.
     private(set) var isClosing = false
 
+    /// The number this workspace is known by when it has no document to name
+    /// it, so two empty windows are not both "New Window".
+    var ordinal: Int = 1
+
     init(frame: NSRect) {
         let window = DocumentWindow(
             contentRect: frame,
@@ -133,6 +137,8 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.onOpen = { [weak self] in self?.requestOpen() }
             view.onBrowse = { [weak self] in self?.requestOpen() }
+            view.onOpenRecent = { [weak self] url in self?.onEmptySurfaceOpenRecent?(url) }
+            view.recents = DocumentStateStore.shared.recents(limit: 8)
             let frame = window.frame
             window.contentViewController = nil
             window.contentView = view
@@ -143,7 +149,7 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
                 view.topAnchor.constraint(equalTo: window.contentView!.topAnchor),
                 view.bottomAnchor.constraint(equalTo: window.contentView!.bottomAnchor),
             ])
-            window.title = L10n.tr("New Window")
+            window.title = L10n.tr("Window %lld", ordinal)
             window.subtitle = ""
             window.toolbar = nil
             emptyView = view
@@ -153,6 +159,8 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
 
     /// Asks the app to run its open flow for this workspace.
     var onEmptySurfaceOpen: (() -> Void)?
+    /// Asks the app to open one recent document into this workspace.
+    var onEmptySurfaceOpenRecent: ((URL) -> Void)?
 
     private func requestOpen() {
         onEmptySurfaceOpen?()
@@ -208,6 +216,20 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         let target = index + offset
         guard documents.indices.contains(target) else { return false }
         documents.swapAt(index, target)
+        OpenDocumentsModel.shared.refresh()
+        onDocumentsChanged?()
+        return true
+    }
+
+    /// Moves a document to an explicit position, which is what a drag reports.
+    /// Clamped, so a drop past the last chip lands last rather than failing.
+    @discardableResult
+    func move(_ document: DocumentWindowController, to index: Int) -> Bool {
+        guard let from = documents.firstIndex(where: { $0 === document }) else { return false }
+        let target = min(max(index, 0), documents.count - 1)
+        guard from != target else { return false }
+        documents.remove(at: from)
+        documents.insert(document, at: target)
         OpenDocumentsModel.shared.refresh()
         onDocumentsChanged?()
         return true

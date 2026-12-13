@@ -10,6 +10,24 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.10.0] - 2026-12-13
+
+### Added
+
+- **A live typography sample** at the top of Settings → Typography: a heading, a
+  sentence with a link and inline code, and a line of source, rendered at the
+  size and weight you have chosen. Choosing a face used to mean finding a
+  document to look at.
+- **Recent documents on an empty workspace.** A New Window starts with its four
+  most recent documents as buttons, opened into that window, instead of a blank
+  page with one button.
+- **Drag a tab to reorder it**, in the horizontal strip and in the vertical
+  sidebar. A drag is only a drag once the pointer has travelled 4 pt, so a click
+  still selects immediately; the drop reports the index under the pointer and the
+  workspace clamps it, keeping the active document active.
+- **Empty workspaces are numbered** ("Window 2"), so two of them are
+  distinguishable in the Window menu and in a session.
+
 ## [2.9.0] - 2026-12-13
 
 ### Added
