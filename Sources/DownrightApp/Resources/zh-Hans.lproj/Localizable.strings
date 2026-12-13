@@ -144,6 +144,11 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"New Window" = "新窗口";
+"Open a Document…" = "打开文档…";
+"Or drop a file onto this window" = "或把文件拖到此窗口";
+"This window has no document yet" = "此窗口还没有文档";
+"Open one and it joins this window. Documents stay in one window per workspace." = "打开一个文档，它会加入此窗口。每个工作区用一个窗口容纳其文档。";
 "Inline code family" = "行内代码字体";
 "Inline code spacing" = "行内代码间距";
 "Set code words in a different monospace family from code blocks. Preset uses the family above." = "为行内代码单独选择等宽字体。选择“预设”则沿用上方的等宽字体。";

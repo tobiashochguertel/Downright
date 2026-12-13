@@ -18,6 +18,12 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     private(set) var documents: [DocumentWindowController] = []
     private(set) var active: DocumentWindowController?
 
+    /// Whether a document has ever been shown here. An empty workspace is a
+    /// legitimate state once New Window exists; a workspace whose *last*
+    /// document just left still closes, as it always has.
+    private(set) var hasEverHeldDocument = false
+    private var emptyView: WorkspaceEmptyView?
+
     /// The document list changed (added, removed, activated).
     var onDocumentsChanged: (() -> Void)?
     /// The last document left the workspace; the window is about to close.
@@ -73,6 +79,9 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
 
     @discardableResult
     func add(_ document: DocumentWindowController, activate: Bool = true) -> DocumentWindowController {
+        hasEverHeldDocument = true
+        emptyView?.removeFromSuperview()
+        emptyView = nil
         documents.append(document)
         if activate { self.activate(document) }
         onDocumentsChanged?()
@@ -115,6 +124,40 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         onDocumentsChanged?()
     }
 
+    /// Shows the empty surface. Called for a workspace created by New Window
+    /// and for one restored from a session that had no documents.
+    func showEmptySurface() {
+        guard let window, documents.isEmpty else { return }
+        if emptyView == nil {
+            let view = WorkspaceEmptyView(styleSheet: .current)
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.onOpen = { [weak self] in self?.requestOpen() }
+            view.onBrowse = { [weak self] in self?.requestOpen() }
+            let frame = window.frame
+            window.contentViewController = nil
+            window.contentView = view
+            window.setFrame(frame, display: false)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: window.contentView!.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor),
+                view.topAnchor.constraint(equalTo: window.contentView!.topAnchor),
+                view.bottomAnchor.constraint(equalTo: window.contentView!.bottomAnchor),
+            ])
+            window.title = L10n.tr("New Window")
+            window.subtitle = ""
+            window.toolbar = nil
+            emptyView = view
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Asks the app to run its open flow for this workspace.
+    var onEmptySurfaceOpen: (() -> Void)?
+
+    private func requestOpen() {
+        onEmptySurfaceOpen?()
+    }
+
     /// Closes one document, leaving the window and the other documents alone.
     /// `confirm` is the save/discard prompt; tests pass their own decision.
     @discardableResult
@@ -136,11 +179,20 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
                 activate(documents[index])
             } else if let neighbour = documents.last {
                 activate(neighbour)
-            } else {
-                OpenDocumentsModel.shared.refresh()
-                onEmpty?()
-                return true
             }
+        }
+        // The empty decision belongs to the *list*, not to which document was
+        // showing: closing the last document of a restored workspace used to
+        // leave a window with nothing in it, because that document was never
+        // the active one.
+        guard !documents.isEmpty else {
+            OpenDocumentsModel.shared.refresh()
+            if hasEverHeldDocument {
+                onEmpty?()
+            } else {
+                showEmptySurface()
+            }
+            return true
         }
         OpenDocumentsModel.shared.refresh()
         onDocumentsChanged?()

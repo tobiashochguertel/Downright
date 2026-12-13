@@ -48,7 +48,7 @@ enum Command: String, CaseIterable, Codable {
     case indentList, outdentList, toggleTaskAtCaret
 
     // Files and export (§9.5)
-    case newDocument, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
+    case newDocument, newWindow, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
     /// Previews the file the caret is on — a path token, or a link to a local
     /// file — in the system Quick Look panel, the same affordance Space gives
     /// in Finder.  Embedded images take the app's own lightbox instead.
@@ -163,6 +163,7 @@ enum Command: String, CaseIterable, Codable {
         case .outdentList: return "Outdent"
         case .toggleTaskAtCaret: return "Toggle Task"
         case .newDocument: return "New…"
+        case .newWindow: return "New Window"
         case .open: return "Open…"
         case .save: return "Save"
         case .saveAs: return "Save As…"
@@ -222,7 +223,7 @@ enum Command: String, CaseIterable, Codable {
 
     var menu: Menu {
         switch self {
-        case .newDocument, .open, .save, .saveAs, .close, .revealInFinder, .openInEditor, .copyPath,
+        case .newDocument, .newWindow, .open, .save, .saveAs, .close, .revealInFinder, .openInEditor, .copyPath,
              .printDocument, .exportHTML, .exportPDF, .exportSelectionAsImage, .compareFiles,
              .versionTimeline, .share, .shareAsPDF, .quickLook:
             return .file
@@ -282,7 +283,7 @@ enum Command: String, CaseIterable, Codable {
     /// it would be a no-op.
     var requires: CommandPrecondition {
         switch self {
-        case .newDocument, .open, .preferences, .showKeybindings,
+        case .newDocument, .newWindow, .open, .preferences, .showKeybindings,
              .reloadTheme, .compareFiles, .toggleLightDark:
             return .always
         case .checkForUpdates:

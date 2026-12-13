@@ -79,6 +79,7 @@ enum KeybindingDefaults {
 
         // Files and editing
         .newDocument:         [KeyBinding("n", .command)],
+        .newWindow:           [KeyBinding("n", [.command, .shift])],
         .open:                [KeyBinding("o", .command)],
         .save:                [KeyBinding("s", .command)],
         .saveAs:              [KeyBinding("s", [.command, .shift])],
