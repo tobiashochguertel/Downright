@@ -136,6 +136,13 @@ final class PreferencesWindowController: NSWindowController, NSSearchFieldDelega
         return panes.indices.contains(index) ? panes[index].pane : nil
     }
 
+    /// The selected pane's view, for the scroller regression tests.
+    var selectedPaneViewForTesting: NSView? {
+        let index = tabs.selectedTabViewItemIndex
+        guard panes.indices.contains(index) else { return nil }
+        return panes[index].controller.view
+    }
+
     func select(_ pane: SettingsPane) {
         guard let index = panes.firstIndex(where: { $0.pane == pane }) else { return }
         tabs.selectedTabViewItemIndex = index
@@ -510,15 +517,22 @@ final class PreferencesPane: NSViewController, PreferenceSearchable {
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
+        // Only while there is something to scroll. Without this the scroller
+        // track is drawn whenever the pane is as tall as its content — which a
+        // legacy scroller style, or a connected mouse, shows as a full-height
+        // grey bar down the right edge.
+        scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         scroll.documentView = stack
         stack.translatesAutoresizingMaskIntoConstraints = false
+        // The document view is its own height, not the clip view's: forcing it
+        // to `>= clip` made "the content fits" and "the content exactly fills
+        // the window" the same scrollable state, which is what drew the bar.
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
-            stack.heightAnchor.constraint(greaterThanOrEqualTo: scroll.contentView.heightAnchor),
         ])
         view = scroll
         rebuild()
@@ -1429,6 +1443,8 @@ final class KeybindingsPane: NSViewController, PreferenceSearchable {
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.hasVerticalScroller = true
+        // Same rule as the form panes: a table that fits its window shows no bar.
+        scroll.autohidesScrollers = true
 
         let hint = NSTextField(labelWithString: L10n.tr("Select a command and press Record, or double-click its shortcut. ⌫ clears it, ⎋ stops recording."))
         hint.font = .systemFont(ofSize: 11)

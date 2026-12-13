@@ -10,6 +10,18 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.4.2] - 2026-12-13
+
+### Fixed
+
+- The Settings window no longer draws a scrollbar when there is nothing to
+  scroll. Each pane's form was pinned to at least the clip view's height, which
+  made "the content fits" and "the content exactly fills the window" the same
+  scrollable state; with a legacy scroller style — or a connected mouse — that
+  state drew a full-height grey bar down the right edge of every pane. The form
+  now hugs its own height and the scrollers hide themselves (the Keys table
+  too), while a window shorter than its pane still scrolls.
+
 ## [2.4.1] - 2026-12-13
 
 ### Fixed

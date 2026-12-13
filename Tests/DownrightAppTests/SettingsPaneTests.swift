@@ -48,7 +48,9 @@ struct SettingsPaneTests {
         let form = try #require(scroll.documentView as? NSStackView)
         let firstRow = try #require(form.arrangedSubviews.first)
         #expect(form.isFlipped, "the document stack must use top-left coordinates")
-        #expect(form.frame.height >= scroll.contentView.bounds.height)
+        // The form is its own height, smaller than the window when the pane is
+        // short: filling the clip made the pane look scrollable when it was not.
+        #expect(form.frame.height < scroll.contentView.bounds.height)
         #expect(form.frame.minY == 0)
         #expect(scroll.contentView.bounds.origin.y == 0)
         #expect(firstRow.frame.minY <= 24, "the first row must stay at the top of a short pane")
@@ -156,5 +158,76 @@ struct SettingsWindowSizeTests {
         let controller = PreferencesWindowController()
         defer { controller.close() }
         #expect(controller.window?.frameAutosaveName == "DownrightSettingsWindow")
+    }
+}
+
+/// The pane's scroller appears only when the pane is taller than the window.
+///
+/// The document view was pinned to `>= clip height`, which made "content fits"
+/// and "content exactly fills the window" the same scrollable state; a legacy
+/// scroller style then drew a full-height grey bar down the right edge for
+/// every pane, whether or not there was anything to scroll.
+@Suite(.serialized)
+@MainActor
+struct SettingsScrollbarTests {
+    private func scrollView(in pane: SettingsPane) -> NSScrollView? {
+        let controller = PreferencesWindowController.controller(for: pane)
+        _ = controller.view
+        controller.view.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            for sub in view.subviews {
+                if let found = find(sub) { return found }
+            }
+            return nil
+        }
+        return find(controller.view)
+    }
+
+    @Test func theScrollerHidesWhenThereIsNothingToScroll() throws {
+        for pane in SettingsPane.allCases {
+            let scroll = try #require(scrollView(in: pane), "\(pane) has no scroll view")
+            #expect(scroll.autohidesScrollers, "\(pane) scroller would stay on screen")
+        }
+    }
+
+    @Test func aPaneInATallWindowHasNothingToScroll() throws {
+        // Appearance is the shortest pane; its content fits in a roomy window.
+        let controller = PreferencesWindowController()
+        defer { controller.close() }
+        guard let window = controller.window else {
+            Issue.record("no window")
+            return
+        }
+        window.setContentSize(NSSize(width: 900, height: 900))
+        controller.select(.appearance)
+
+        let paneView = try #require(controller.selectedPaneViewForTesting)
+        paneView.layoutSubtreeIfNeeded()
+        let scroll = try #require(paneView as? NSScrollView)
+        let document = try #require(scroll.documentView)
+
+        #expect(
+            document.frame.height < scroll.contentView.bounds.height,
+            "document \(document.frame.height) should be shorter than the clip \(scroll.contentView.bounds.height)"
+        )
+    }
+
+    @Test func aPaneInAShortWindowStillScrolls() throws {
+        let controller = PreferencesWindowController()
+        defer { controller.close() }
+        guard let window = controller.window else {
+            Issue.record("no window")
+            return
+        }
+        window.setContentSize(NSSize(width: 760, height: 300))
+        controller.select(.appearance)
+
+        let paneView = try #require(controller.selectedPaneViewForTesting)
+        paneView.layoutSubtreeIfNeeded()
+        let scroll = try #require(paneView as? NSScrollView)
+        let document = try #require(scroll.documentView)
+
+        #expect(document.frame.height > scroll.contentView.bounds.height, "a short window must still scroll")
     }
 }
