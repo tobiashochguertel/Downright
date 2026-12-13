@@ -61,7 +61,12 @@ final class PreferencesWindowController: NSWindowController, NSSearchFieldDelega
         let window = NSWindow(contentViewController: tabs)
         window.title = L10n.tr("Downright Settings")
         window.styleMask.insert(.resizable)
-        window.setContentSize(NSSize(width: 760, height: 620))
+        // A first-run size only. `setFrameAutosaveName` restores a frame the
+        // reader dragged before this point in a later launch, and this call
+        // must not overwrite it.
+        if !window.setFrameUsingName("DownrightSettingsWindow") {
+            window.setContentSize(NSSize(width: 760, height: 620))
+        }
         // Resizable, but not to the point of self-harm.  The forms lay out at a
         // fixed leading inset with wrapping help text under each control, so a
         // narrow window clips labels rather than reflowing them, and a short one
@@ -143,14 +148,35 @@ final class PreferencesWindowController: NSWindowController, NSSearchFieldDelega
         resizeWindow(for: SettingsPane.allCases[index], animated: true)
     }
 
-    private func resizeWindow(for pane: SettingsPane, animated: Bool) {
-        let height: CGFloat = switch pane {
-        case .appearance, .updates: 460
-        case .history: 500
-        case .general, .editor, .typography: 620
-        case .keys: 680
+    /// The shortest content height at which a pane is usable.
+    ///
+    /// A floor, not a size: the window used to be set to exactly these
+    /// dimensions on every pane change, so a reader who had resized Settings to
+    /// their liking lost that size the moment they switched pane — and got a
+    /// fixed 760 points of width back even if they had made it wider.
+    static func requiredContentHeight(for pane: SettingsPane) -> CGFloat {
+        switch pane {
+        case .appearance, .updates: return 460
+        case .history: return 500
+        case .general, .editor, .typography: return 620
+        case .keys: return 680
         }
-        window?.setContentSize(NSSize(width: 760, height: height))
+    }
+
+    /// Grows the window only when the pane needs more room than the reader left
+    /// it. Never shrinks, never touches the width, and keeps the top edge where
+    /// it is, so the window grows downwards instead of jumping.
+    private func resizeWindow(for pane: SettingsPane, animated: Bool) {
+        guard let window else { return }
+        let required = Self.requiredContentHeight(for: pane)
+        let current = window.contentLayoutRect.height
+        guard current + 1 < required else { return }
+
+        var frame = window.frame
+        let delta = required - current
+        frame.size.height += delta
+        frame.origin.y -= delta
+        window.setFrame(frame, display: true, animate: animated)
     }
 
     // MARK: - Search
