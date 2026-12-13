@@ -10,6 +10,20 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.8.0] - 2026-12-13
+
+### Added
+
+- **View → Tab Placement** lists the three placements with the current one
+  checked: horizontal, vertical left, vertical right. The toolbar button toggles
+  the sidebar; this is the one place that says where the tabs live and how to get
+  back to the horizontal strip, instead of a settings pane a reader has to find.
+- **Close Others** and **Close All** (⌥⌘W) in the File menu, for a workspace with
+  twenty documents open. Both confirm unsaved changes, one document at a time,
+  and a cancelled prompt stops the sweep rather than silently skipping a tab.
+  Close Others stays out of the default key map: it is a menu and palette item,
+  where it cannot be hit by accident.
+
 ## [2.7.0] - 2026-12-13
 
 ### Added
