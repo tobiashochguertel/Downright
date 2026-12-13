@@ -70,6 +70,24 @@ final class DocumentWindowController: NSWindowController {
     // Vertical tabs (structural chrome, outside the text surface)
     var documentArea: NSView!
     var verticalTabsSidebar: VerticalTabsSidebarView!
+
+    /// A narrow window collapses the sidebar to its rail while it is narrow.
+    ///
+    /// Transient by design: the reader's own "collapsed" setting is not touched,
+    /// so widening the window brings the sidebar back to whatever they chose.
+    private var sidebarCollapsedForWidth = false
+
+    /// Where the expanded sidebar stops fitting beside a readable column, and
+    /// where it starts fitting again. The gap is hysteresis — a window dragged
+    /// to the threshold must not flicker between the two states.
+    static let sidebarAutoCollapseWidth: CGFloat = 760
+    static let sidebarAutoExpandWidth: CGFloat = 800
+
+    /// Whether the sidebar is collapsed *now*, which is the reader's setting or
+    /// the width's doing.
+    var effectiveSidebarCollapsed: Bool {
+        Preferences.shared.values.verticalTabsCollapsed || sidebarCollapsedForWidth
+    }
     var horizontalTabsBar: HorizontalTabsBarView!
     var contentRow: NSStackView!
     var sidebarWidthConstraint: NSLayoutConstraint!
@@ -454,10 +472,7 @@ final class DocumentWindowController: NSWindowController {
         window.representedURL = documentURL
         window.toolbarStyle = .unified
         window.titleVisibility = .hidden
-        window.minSize = NSSize(
-            width: Preferences.shared.values.tabPlacement.isVertical ? 780 : 520,
-            height: 400
-        )
+        window.minSize = NSSize(width: 520, height: 400)
         AppLog.write(
             .debug,
             "layout",
@@ -1202,6 +1217,34 @@ final class DocumentWindowController: NSWindowController {
         }
     }
 
+    /// Collapses the sidebar while the window is too narrow to hold it, and
+    /// expands it again on the way back.
+    ///
+    /// The alternative — a 780 pt minimum window — turned "make the window
+    /// narrower" into "you cannot", which is a hard stop in split screen and on
+    /// a small display.
+    private func updateSidebarForWindowWidth() {
+        guard Preferences.shared.values.tabPlacement.isVertical, verticalTabsSidebar != nil else {
+            guard sidebarCollapsedForWidth else { return }
+            sidebarCollapsedForWidth = false
+            applyVerticalTabsPreference()
+            return
+        }
+        let width = window?.contentLayoutRect.width ?? window?.frame.width ?? 0
+        guard width > 0 else { return }
+        let shouldCollapse = sidebarCollapsedForWidth
+            ? width < Self.sidebarAutoExpandWidth
+            : width < Self.sidebarAutoCollapseWidth
+        guard shouldCollapse != sidebarCollapsedForWidth else { return }
+        sidebarCollapsedForWidth = shouldCollapse
+        AppLog.write(
+            .debug,
+            "layout",
+            "sidebar auto-\(shouldCollapse ? "collapsed" : "expanded") at content width \(Int(width))"
+        )
+        applyVerticalTabsPreference()
+    }
+
     /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
     /// not a panel: the document keeps its own view and only loses width.
     func applyVerticalTabsPreference() {
@@ -1216,19 +1259,23 @@ final class DocumentWindowController: NSWindowController {
                 + " rows=\(OpenDocumentsModel.shared.items.count)"
         )
         sidebar.position = placement.sidebarPosition
-        sidebar.isCollapsed = values.verticalTabsCollapsed
+        sidebar.isCollapsed = effectiveSidebarCollapsed
         sidebar.isHidden = !vertical
-        sidebarWidthConstraint.constant = vertical
-            ? (values.verticalTabsCollapsed ? sidebar.preferredWidth : 220)
+        // Optional: a resize can arrive while `buildInterface` is still
+        // creating this constraint, and a nil here used to crash the window.
+        sidebarWidthConstraint?.constant = vertical
+            ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : 220)
             : 0
-        window?.minSize = NSSize(width: vertical ? 780 : 520, height: 400)
+        // The sidebar no longer dictates the floor: below its own threshold it
+        // collapses to the rail, so the window can be half a laptop screen wide.
+        window?.minSize = NSSize(width: 520, height: 400)
         if vertical {
             contentRow.removeArrangedSubview(sidebar)
             sidebar.removeFromSuperview()
             let index = placement == .verticalLeading ? 0 : contentRow.arrangedSubviews.count
             contentRow.insertArrangedSubview(sidebar, at: index)
         }
-        toolbarVerticalTabsButton?.isOn = vertical && !values.verticalTabsCollapsed
+        toolbarVerticalTabsButton?.isOn = vertical && !effectiveSidebarCollapsed
         toolbarVerticalTabsButton?.setSymbol(
             placement == .verticalTrailing ? "sidebar.right" : "sidebar.left"
         )
@@ -3331,6 +3378,7 @@ extension DocumentWindowController: NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
+        updateSidebarForWindowWidth()
         // A resize reflows both presentations, so a swipe in flight is holding
         // stills that no longer describe the document. Ground it first.
         presentationSwipe.cancelInFlight()
