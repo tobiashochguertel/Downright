@@ -863,6 +863,12 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.onSelect = { id in
             DocumentActivationService.shared.activate(id, origin: .sidebar)
         }
+        verticalTabsSidebar.onReorder = { [weak self] id, index in
+            guard let self, let workspace = self.workspace,
+                  let document = workspace.documents.first(where: { ObjectIdentifier($0) == id })
+            else { return }
+            _ = workspace.move(document, to: index)
+        }
         verticalTabsSidebar.onClose = { id in
             DocumentActivationService.shared.close(id)
         }
@@ -870,6 +876,12 @@ final class DocumentWindowController: NSWindowController {
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
         horizontalTabsBar.onSelect = { id in
             DocumentActivationService.shared.activate(id, origin: .horizontalBar)
+        }
+        horizontalTabsBar.onReorder = { [weak self] id, index in
+            guard let self, let workspace = self.workspace,
+                  let document = workspace.documents.first(where: { ObjectIdentifier($0) == id })
+            else { return }
+            _ = workspace.move(document, to: index)
         }
         horizontalTabsBar.onClose = { id in
             DocumentActivationService.shared.close(id)

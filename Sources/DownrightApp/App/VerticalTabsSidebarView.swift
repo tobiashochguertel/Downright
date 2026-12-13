@@ -29,6 +29,8 @@ final class VerticalTabsSidebarView: NSView {
     }
 
     var onSelect: ((ObjectIdentifier) -> Void)?
+    /// A row was dropped on another position: (document id, target index).
+    var onReorder: ((ObjectIdentifier, Int) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
 
     private(set) var items: [OpenDocumentsModel.Item] = []
@@ -47,6 +49,19 @@ final class VerticalTabsSidebarView: NSView {
     /// Test seam: a point in the row's leading padding, in window coordinates.
     /// The padding is the one spot no subview covers, so a synthetic click
     /// reaches the row's own `mouseDown`.
+    /// The row index a drop at `point` (in this view) lands on.
+    func reorderIndex(for point: NSPoint) -> Int? {
+        rows.firstIndex { row in
+            let frame = row.convert(row.bounds, to: self)
+            return point.y >= frame.minY && point.y <= frame.maxY
+        }
+    }
+
+    private func finishDrag(of row: VerticalTabRowView, at windowPoint: NSPoint) {
+        guard let index = reorderIndex(for: convert(windowPoint, from: nil)) else { return }
+        onReorder?(row.id, index)
+    }
+
     func rowClickPointForTesting(_ id: ObjectIdentifier) -> NSPoint? {
         guard let row = rows.first(where: { $0.id == id }) else { return nil }
         return row.convert(NSPoint(x: row.bounds.minX + 3, y: row.bounds.midY), to: nil)
@@ -114,6 +129,9 @@ final class VerticalTabsSidebarView: NSView {
         for item in items {
             let row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
             row.onSelect = { [weak self] id in self?.onSelect?(id) }
+            row.onDragEnded = { [weak self] windowPoint in
+                self?.finishDrag(of: row, at: windowPoint)
+            }
             row.onClose = { [weak self] id in self?.onClose?(id) }
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12).isActive = true
@@ -273,11 +291,36 @@ private final class VerticalTabRowView: NSView {
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
+    /// A drag moves the row; it is only a drag once the pointer has travelled,
+    /// so a click still selects immediately.
+    private var dragOrigin: NSPoint?
+    private var isDraggingTab = false
+    var onDragEnded: ((NSPoint) -> Void)?
+
     override func mouseDown(with event: NSEvent) {
         // The click is the start of a switch measurement; the service finishes
         // it when the target window is key.
         TabSwitchTrace.noteVerticalClick(document: id)
         onSelect?(id)
+        dragOrigin = event.locationInWindow
+        isDraggingTab = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !isDraggingTab, let origin = dragOrigin else { return }
+        if hypot(event.locationInWindow.x - origin.x, event.locationInWindow.y - origin.y) > 4 {
+            isDraggingTab = true
+            NSCursor.closedHand.push()
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if isDraggingTab {
+            NSCursor.pop()
+            onDragEnded?(event.locationInWindow)
+        }
+        dragOrigin = nil
+        isDraggingTab = false
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

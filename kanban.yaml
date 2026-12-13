@@ -4,9 +4,12 @@ board:
       todos:
         - release-inactive-document-surfaces
         - remove-test-seams
-        - tab-drag-reorder
     - name: next
-      todos: []
+      todos:
+        - typography-live-preview
+        - empty-workspace-recents
+        - tab-drag-reorder
+        - window-menu-workspace-names
     - name: in-progress
       todos: []
       wip_limit: 3

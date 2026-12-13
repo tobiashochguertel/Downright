@@ -267,6 +267,9 @@ enum PreferenceRow {
     case section(String)
     case note(String)
     case themePreview
+    /// A live sample of the document typography, so a font, weight or size
+    /// change can be judged where it is made instead of in a document.
+    case typographyPreview
 
     /// What a popup should show.
     ///
@@ -302,7 +305,7 @@ enum PreferenceRow {
             return title
         case .note(let text):
             return text
-        case .themePreview:
+        case .themePreview, .typographyPreview:
             return L10n.tr("theme preview colors typography sample")
         }
     }
@@ -409,6 +412,92 @@ private final class FlippedStackView: NSStackView {
 }
 
 @MainActor
+/// The document's own typography, rendered at the size and weight the reader
+/// has chosen: a heading, a sentence with a link and inline code, and a line of
+/// source. Without it, choosing a font means finding a document to look at.
+private final class TypographyPreviewView: NSView {
+    private let heading = NSTextField(labelWithString: "")
+    private let prose = NSTextField(labelWithString: "")
+    private let code = NSTextField(labelWithString: "")
+    private var observer: NSObjectProtocol?
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.borderWidth = 1
+        for label in [heading, prose, code] {
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.lineBreakMode = .byTruncatingTail
+            addSubview(label)
+        }
+        NSLayoutConstraint.activate([
+            heading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            heading.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -18),
+            heading.topAnchor.constraint(equalTo: topAnchor, constant: 14),
+            prose.leadingAnchor.constraint(equalTo: heading.leadingAnchor),
+            prose.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -18),
+            prose.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 10),
+            code.leadingAnchor.constraint(equalTo: heading.leadingAnchor),
+            code.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -18),
+            code.topAnchor.constraint(equalTo: prose.bottomAnchor, constant: 10),
+        ])
+        observer = NotificationCenter.default.addObserver(
+            forName: Preferences.didChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        refresh()
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(L10n.tr("Typography preview"))
+        setAccessibilityElement(true)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    deinit { observer.map(NotificationCenter.default.removeObserver) }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 520, height: 150) }
+
+    private func refresh() {
+        let sheet = DocumentWindowController.baseStyleSheet(
+            theme: ThemeStore.shared.current,
+            appearance: effectiveAppearance
+        )
+        layer?.backgroundColor = sheet.background.cgColor
+        layer?.borderColor = sheet.rule.cgColor
+
+        heading.stringValue = L10n.tr("A heading in the chosen face")
+        heading.font = sheet.headingFont(level: 2)
+        heading.textColor = sheet.headingColor(level: 2)
+
+        // One sentence with the two inline marks that change typography most:
+        // a link and a code word.
+        let sentence = NSMutableAttributedString(
+            string: L10n.tr("Readable prose, a "),
+            attributes: [.font: sheet.bodyFont(), .foregroundColor: sheet.text]
+        )
+        sentence.append(NSAttributedString(
+            string: L10n.tr("link"),
+            attributes: [.font: sheet.bodyFont(), .foregroundColor: sheet.link]
+        ))
+        sentence.append(NSAttributedString(
+            string: L10n.tr(" and "),
+            attributes: [.font: sheet.bodyFont(), .foregroundColor: sheet.text]
+        ))
+        var codeAttributes = sheet.inlineCodeFontAttributes(blockPointSize: sheet.bodyFont().pointSize)
+        codeAttributes[.foregroundColor] = sheet.text
+        sentence.append(NSAttributedString(string: "inline code", attributes: codeAttributes))
+        prose.attributedStringValue = sentence
+
+        code.stringValue = L10n.tr("Sources/DownrightApp/App/DocumentWindowController.swift:1")
+        code.font = sheet.monoFont()
+        code.textColor = sheet.textSecondary
+    }
+}
+
 private final class ThemePreviewView: NSView {
     private let heading = NSTextField(labelWithString: L10n.tr("A clear document"))
     private let body = NSTextField(labelWithString: L10n.tr("Readable prose, a link, and `inline code`."))
@@ -594,6 +683,15 @@ final class PreferencesPane: NSViewController, PreferenceSearchable {
             label.textColor = .tertiaryLabelColor
             label.preferredMaxLayoutWidth = 520
             return label
+
+        case .typographyPreview:
+            let preview = TypographyPreviewView()
+            preview.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                preview.widthAnchor.constraint(equalToConstant: 520),
+                preview.heightAnchor.constraint(equalToConstant: 150),
+            ])
+            return preview
 
         case .themePreview:
             let preview = ThemePreviewView()
@@ -1041,6 +1139,7 @@ enum PreferencesForms {
     @MainActor
     static func typography() -> [PreferenceRow] {
         [
+            .typographyPreview,
             .section(L10n.tr("Body")),
             .choice(L10n.tr("Preset"), help: L10n.tr("Reading is set in New York, Working in SF Pro Text. A font family chosen below replaces the preset’s face."),
                     options: TypographyConfig.BodyPreset.allCases.map(L10n.bodyPresetTitle),

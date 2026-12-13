@@ -18,6 +18,8 @@ final class HorizontalTabsBarView: NSView {
 
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// A chip was dropped on another position: (document id, target index).
+    var onReorder: ((ObjectIdentifier, Int) -> Void)?
 
     private(set) var items: [OpenDocumentsModel.Item] = []
     private var chips: [HorizontalTabChipView] = []
@@ -166,10 +168,26 @@ final class HorizontalTabsBarView: NSView {
             let chip = HorizontalTabChipView(item: item, styleSheet: styleSheet)
             chip.onSelect = { [weak self] id in self?.onSelect?(id) }
             chip.onClose = { [weak self] id in self?.onClose?(id) }
+            chip.onDragEnded = { [weak self] windowPoint in
+                self?.finishDrag(of: chip, at: windowPoint)
+            }
             stack.addArrangedSubview(chip)
             chips.append(chip)
         }
         needsLayout = true
+    }
+
+    /// The chip index a drop at `point` (in this view) lands on.
+    func reorderIndex(for point: NSPoint) -> Int? {
+        chips.firstIndex { chip in
+            let frame = chip.convert(chip.bounds, to: self)
+            return point.x >= frame.minX && point.x <= frame.maxX
+        }
+    }
+
+    private func finishDrag(of chip: HorizontalTabChipView, at windowPoint: NSPoint) {
+        guard let index = reorderIndex(for: convert(windowPoint, from: nil)) else { return }
+        onReorder?(chip.id, index)
     }
 
     private func applyStyle() {
@@ -213,6 +231,8 @@ private final class HorizontalTabChipView: NSView {
     var styleSheet: StyleSheet { didSet { applyStyle() } }
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// A chip was dropped on another position: (document id, target index).
+    var onReorder: ((ObjectIdentifier, Int) -> Void)?
 
     let item: OpenDocumentsModel.Item
     private let iconView = NSImageView()
@@ -310,9 +330,34 @@ private final class HorizontalTabChipView: NSView {
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
+    /// A drag moves the tab; it is only a drag once the pointer has travelled,
+    /// so a click still selects immediately.
+    private var dragOrigin: NSPoint?
+    private var isDraggingTab = false
+    var onDragEnded: ((NSPoint) -> Void)?
+
     override func mouseDown(with event: NSEvent) {
         TabSwitchTrace.noteHorizontalClick(document: id)
         onSelect?(id)
+        dragOrigin = event.locationInWindow
+        isDraggingTab = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !isDraggingTab, let origin = dragOrigin else { return }
+        if hypot(event.locationInWindow.x - origin.x, event.locationInWindow.y - origin.y) > 4 {
+            isDraggingTab = true
+            NSCursor.closedHand.push()
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if isDraggingTab {
+            NSCursor.pop()
+            onDragEnded?(event.locationInWindow)
+        }
+        dragOrigin = nil
+        isDraggingTab = false
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

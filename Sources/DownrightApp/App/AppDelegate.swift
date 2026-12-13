@@ -522,6 +522,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspace.onEmptySurfaceOpen = { [weak self, weak workspace] in
             self?.showOpenPanel(hosting: workspace)
         }
+        workspace.onEmptySurfaceOpenRecent = { [weak self, weak workspace] url in
+            _ = try? self?.open(url, disposition: .tab, tabbingWith: workspace?.window)
+        }
         workspace.showEmptySurface()
         workspace.showWindow(nil)
         workspace.window?.makeKeyAndOrderFront(nil)
@@ -538,6 +541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frame: NSRect = NSRect(x: 0, y: 0, width: 1020, height: 780)
     ) -> DocumentWorkspace {
         let workspace = DocumentWorkspace(frame: frame)
+        workspace.ordinal = workspaces.count + 1
         adopt(workspace)
         return workspace
     }
