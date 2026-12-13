@@ -10,6 +10,26 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.9.0] - 2026-12-13
+
+### Added
+
+- **Move Tab Left / Right** (⌃⌘←, ⌃⌘→), in the View menu under Tab Placement.
+  Documents were listed in the order they were opened with no way to change it;
+  the tab order is now the reader's, the active document stays active through a
+  move, and the session writes the order it is in. Drag-to-reorder is not built
+  yet — it is tracked separately.
+
+### Verified
+
+- A session that lost files explains it **once**: one warning naming up to six
+  of them and counting the rest, rather than a line in a log nobody reads. The
+  files that do exist still open.
+- A very large session is reported as large in the restore timing line
+  (`large=true` past 50 documents) and stays lazy: six restored documents
+  register six controllers and build exactly one surface — the one that is
+  shown.
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

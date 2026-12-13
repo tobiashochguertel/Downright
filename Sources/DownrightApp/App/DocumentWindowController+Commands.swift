@@ -264,6 +264,10 @@ extension DocumentWindowController: CommandResponder {
         case .stopSpeaking: stopSpeaking()
 
         // MARK: Application-level
+        case .moveTabLeft:
+            return workspace?.move(self, by: -1) ?? false
+        case .moveTabRight:
+            return workspace?.move(self, by: 1) ?? false
         case .closeOtherDocuments:
             return workspace?.closeOtherDocuments(than: self) ?? false
         case .closeAllDocuments:

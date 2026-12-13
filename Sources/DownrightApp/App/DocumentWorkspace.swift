@@ -199,6 +199,20 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         return true
     }
 
+    /// Moves a document within the tab order, keeping the active document
+    /// active. The order is the tab surfaces' order and the session's order, so
+    /// it needs no separate storage.
+    @discardableResult
+    func move(_ document: DocumentWindowController, by offset: Int) -> Bool {
+        guard let index = documents.firstIndex(where: { $0 === document }) else { return false }
+        let target = index + offset
+        guard documents.indices.contains(target) else { return false }
+        documents.swapAt(index, target)
+        OpenDocumentsModel.shared.refresh()
+        onDocumentsChanged?()
+        return true
+    }
+
     /// Closes every document except `keep` — the "I have twenty tabs and want
     /// one" move. A cancelled prompt leaves the rest alone.
     @discardableResult

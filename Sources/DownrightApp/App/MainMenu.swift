@@ -257,6 +257,7 @@ enum MainMenu {
                 ]),
                 .commands([.sourceMode, .verticalTabs]),
                 .dynamicSubmenu(title: L10n.tr("Tab Placement"), delegate: TabPlacementMenuDelegate.shared),
+                .commands([.moveTabLeft, .moveTabRight]),
                 .commands([.zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4, .zoomLevel5, .zoomIn, .zoomOut]),
                 .commands([.increaseTextSize, .decreaseTextSize, .resetTextSize]),
                 .commands([.taskPanel]),

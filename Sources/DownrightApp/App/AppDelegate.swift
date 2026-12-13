@@ -80,6 +80,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// test, not to a window. The app only ever adds to `workspaces`.
     private var offscreenDocuments: [DocumentWindowController] = []
 
+    /// A session this large is worth saying out loud in the log: the restore is
+    /// lazy, so only the active document is built, but the reader does open a
+    /// window full of tabs. The number is the point where the tab surfaces, not
+    /// the documents, become the cost.
+    static let largeSessionDocumentCount = 50
+
+    /// Every warning the app raised, whether or not a window was there to show
+    /// it. The session tests count these: a warning that is presented is no
+    /// longer in the queue.
+    private(set) var warningsRaised = 0
+    private(set) var lastWarningRaised: (title: String, message: String)?
+    var warningsRaisedForTesting: Int { warningsRaised }
+    var lastWarningForTesting: (title: String, message: String)? { lastWarningRaised }
+
+    /// Warnings queued for presentation, for the session-report tests.
+    var pendingWarningsForTesting: [(title: String, message: String)] {
+        pendingWarnings.map { ($0.title, $0.message) }
+    }
+
     /// How many windows the app holds, for the New Window regression tests.
     var workspaceCountForTesting: Int { workspaces.count }
 
@@ -827,7 +846,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         defer {
             AppLog.timing(
                 "session",
-                "restore workspaces=\(saved.count)/\(restoredWorkspaces) documents=\(restored) missing=\(missing.count)",
+                "restore workspaces=\(saved.count)/\(restoredWorkspaces) documents=\(restored)"
+                    + " missing=\(missing.count) large=\(restored >= Self.largeSessionDocumentCount)",
                 start.duration(to: .now)
             )
         }
@@ -1264,6 +1284,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// blocking; a fault raised before any window exists waits for one rather
     /// than seizing the app during launch.
     private func warn(_ title: String, _ message: String) {
+        warningsRaised += 1
+        lastWarningRaised = (title, message)
         pendingWarnings.append(Warning(title: title, message: message))
         flushWarnings()
     }
