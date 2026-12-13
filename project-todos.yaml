@@ -53,7 +53,7 @@ todos:
         the toolbar button does when it is already vertical. Expected outcome: a
         reader can change the placement without opening Settings, and the
         toolbar button's behaviour is predictable in every state.
-    status: todo
+    status: done
     priority: medium
     tags: [tabs, menu, settings]
     created:
@@ -65,6 +65,16 @@ todos:
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Sources/DownrightApp/Support/Preferences.swift
 
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:38:33
+          timezone: +01:00
+        text: 'Shipped in 2.8.0 (0129f4e): View → Tab Placement lists horizontal / vertical left / vertical right with the current value checked, built like the theme picker from the one Preferences.tabPlacement value. 3 tests.'
+    updated:
+      date: '2026-12-13'
+      time: 17:38:34
+      timezone: +01:00
   - id: sidebar-narrow-window
     title: Let the window shrink below the sidebar's 780 pt floor
     description:
@@ -110,7 +120,7 @@ todos:
         Close Others, Close All, and Show in Finder. Closing several documents
         must collect the save/discard decisions coherently (no prompt storm) and
         leave the window open when documents remain.
-    status: todo
+    status: done
     priority: medium
     tags: [tabs, documents, ux]
     created:
@@ -122,6 +132,16 @@ todos:
       - Sources/DownrightApp/App/HorizontalTabsBarView.swift
       - Sources/DownrightApp/App/DocumentWorkspace.swift
 
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:38:34
+          timezone: +01:00
+        text: 'Shipped in 2.8.0 (0129f4e): File → Close Others and Close All (Option-Cmd-W); both confirm unsaved changes per document and a cancelled prompt stops the sweep. 4 tests.'
+    updated:
+      date: '2026-12-13'
+      time: 17:38:35
+      timezone: +01:00
   - id: tab-overflow-affordance
     title: Keep the horizontal strip navigable when the chips overflow
     description:
