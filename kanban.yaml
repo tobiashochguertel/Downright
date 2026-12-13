@@ -5,11 +5,7 @@ board:
         - release-inactive-document-surfaces
         - remove-test-seams
     - name: next
-      todos:
-        - typography-live-preview
-        - empty-workspace-recents
-        - tab-drag-reorder
-        - window-menu-workspace-names
+      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
@@ -24,5 +20,9 @@ board:
         - close-other-documents
         - reorder-documents
         - session-size-and-missing-files
+        - typography-live-preview
+        - empty-workspace-recents
+        - tab-drag-reorder
+        - window-menu-workspace-names
       started: true
       finished: true

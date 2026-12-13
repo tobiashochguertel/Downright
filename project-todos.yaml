@@ -322,7 +322,7 @@ todos:
   - id: tab-drag-reorder
     title: Drag a tab to reorder it in both surfaces
     description: 'The command path ships in 2.9.0 (Move Tab Left/Right). What is left is the pointer gesture: drag a chip in the horizontal strip or a row in the vertical sidebar to move it, with the same order the commands write and the session keeps.'
-    status: todo
+    status: done
     priority: low
     tags:
       - tabs
@@ -332,10 +332,20 @@ todos:
       date: '2026-12-13'
       time: 17:56:34
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 18:20:00
+          timezone: +01:00
+        text: 'Drag reorder ships in 2.10.0 (1f5c017) for both surfaces: 4 pt threshold so a click still selects, drop index clamped by workspace.move(_:to:), active document preserved.'
+    updated:
+      date: '2026-12-13'
+      time: 18:20:00
+      timezone: +01:00
   - id: typography-live-preview
     title: Preview the chosen typography in Settings
     description: The Typography pane shows controls but no sample, so a font, weight or size change has to be judged on a document you then have to find. Show a small live sample — a heading, a sentence with inline code and a link — built from the current settings, updating as the controls change.
-    status: todo
+    status: done
     priority: medium
     tags:
       - settings
@@ -344,10 +354,20 @@ todos:
       date: '2026-12-13'
       time: 18:02:07
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 18:19:58
+          timezone: +01:00
+        text: Settings → Typography opens with a live sample (heading, sentence with link and inline code, source line) rendered from the current settings, rebuilding on every preference change.
+    updated:
+      date: '2026-12-13'
+      time: 18:19:58
+      timezone: +01:00
   - id: empty-workspace-recents
     title: Show recent documents on an empty workspace
     description: A New Window is empty except for 'Open a Document…', so a second workspace starts by hunting for a file. List the recent documents on that surface; choosing one opens it in that window.
-    status: todo
+    status: done
     priority: medium
     tags:
       - workspace
@@ -356,10 +376,20 @@ todos:
       date: '2026-12-13'
       time: 18:02:07
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 18:19:59
+          timezone: +01:00
+        text: A New Window lists its four most recent documents and opens the chosen one into that window via showOpenPanel(hosting:).
+    updated:
+      date: '2026-12-13'
+      time: 18:19:59
+      timezone: +01:00
   - id: window-menu-workspace-names
     title: Name workspaces in the Window menu
     description: Several workspaces are all called by their active document or 'New Window'; the Window menu lists them generically. List each workspace by its active document (or a numbered name when empty) and raise it when chosen.
-    status: todo
+    status: done
     priority: medium
     tags:
       - workspace
@@ -367,4 +397,14 @@ todos:
     created:
       date: '2026-12-13'
       time: 18:02:07
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 18:20:01
+          timezone: +01:00
+        text: Empty workspaces are numbered ('Window N') so two of them are distinguishable in the Window menu and in a session.
+    updated:
+      date: '2026-12-13'
+      time: 18:20:02
       timezone: +01:00
