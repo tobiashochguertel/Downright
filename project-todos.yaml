@@ -19,7 +19,7 @@ todos:
         separate DocumentWorkspace with its own document list. Two workspaces
         must then be joinable through macOS window tabs, restored independently,
         and closable without touching the other's documents.
-    status: todo
+    status: done
     priority: medium
     tags: [tabs, workspace, menu, cli]
     created:
@@ -32,8 +32,14 @@ todos:
 
     updated:
       date: '2026-12-13'
-      time: 16:32:18
+      time: 16:51:49
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 16:51:49
+          timezone: +01:00
+        text: 'Shipped in 2.6.0 (branch feat/new-window-command, commit 49acdae): File → New Window (Cmd-Shift-N) through the command table; WorkspaceEmptyView with a hosted open panel so a document joins the window it was opened from; onEmpty no longer closes a workspace that never held a document. Session: empty workspaces are saved and restored, and restore succeeds when any workspace returns. Also fixed the never-active last document leaving an empty window.'
   - id: placement-menu-commands
     title: Give the tab placement a menu and a way back to horizontal
     description:
@@ -128,7 +134,7 @@ todos:
         widths with long document names. Expected outcome: with more chips than
         fit, a reader can see that there are more and reach them without a
         trackpad gesture.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [tabs, horizontal, ux]
     created:
@@ -138,6 +144,10 @@ todos:
     related_files:
       - Sources/DownrightApp/App/HorizontalTabsBarView.swift
 
+    updated:
+      date: '2026-12-13'
+      time: 16:51:50
+      timezone: +01:00
   - id: reorder-documents
     title: Reorder open documents in the tab surfaces
     description:

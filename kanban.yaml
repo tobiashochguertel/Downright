@@ -9,16 +9,16 @@ board:
         - remove-test-seams
     - name: next
       todos:
-        - tab-overflow-affordance
         - placement-menu-commands
         - close-other-documents
-        - add-new-window-command
     - name: in-progress
-      todos: []
+      todos:
+        - tab-overflow-affordance
       wip_limit: 3
       started: true
     - name: done
       todos:
         - sidebar-narrow-window
+        - add-new-window-command
       started: true
       finished: true
