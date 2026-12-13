@@ -10,6 +10,26 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.5.0] - 2026-12-13
+
+### Added
+
+- The window can be narrower than the expanded sidebar. With vertical tabs on,
+  the minimum window width was 780 points whenever the sidebar was expanded, so
+  split screen and small displays simply could not be used. The floor is now 520
+  points for both placements, and below 760 points of content width the sidebar
+  collapses to its 46 pt rail, expanding again above 800. The gap between the two
+  thresholds is deliberate: a window parked at the edge cannot flicker between
+  states.
+- The collapse is transient. The reader's own "collapsed" setting is never
+  written, so widening the window restores exactly the state they chose, and an
+  explicit collapse is never overridden by width.
+
+### Fixed
+
+- A resize arriving while the window was still building its chrome dereferenced
+  a width constraint that did not exist yet. It is optional in the reflow now.
+
 ## [2.4.3] - 2026-12-13
 
 ### Fixed
