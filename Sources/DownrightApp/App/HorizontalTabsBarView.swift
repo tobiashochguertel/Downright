@@ -26,6 +26,11 @@ final class HorizontalTabsBarView: NSView {
     private let documentView = FlippedTabsContainer()
     private let stack = NSStackView()
     private let separator = NSView()
+    private let leadingFade = GradientFadeView()
+    private let trailingFade = GradientFadeView()
+    /// Guards the scroll-to-active pass: scrolling inside `layout()` re-enters
+    /// layout, and the second pass has nothing left to do.
+    private var isScrollingActive = false
 
     var chipCountForTesting: Int { chips.count }
 
@@ -60,6 +65,15 @@ final class HorizontalTabsBarView: NSView {
         separator.translatesAutoresizingMaskIntoConstraints = false
         addSubview(separator)
 
+        // The strip scrolls, so a chip past the edge is simply gone. A shade at
+        // the edge is the only thing that says "there is more over there".
+        for fade in [leadingFade, trailingFade] {
+            fade.wantsLayer = true
+            fade.translatesAutoresizingMaskIntoConstraints = false
+            fade.isHidden = true
+            addSubview(fade)
+        }
+
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -81,6 +95,15 @@ final class HorizontalTabsBarView: NSView {
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             separator.bottomAnchor.constraint(equalTo: bottomAnchor),
             separator.heightAnchor.constraint(equalToConstant: 1),
+
+            leadingFade.leadingAnchor.constraint(equalTo: leadingAnchor),
+            leadingFade.topAnchor.constraint(equalTo: topAnchor),
+            leadingFade.bottomAnchor.constraint(equalTo: separator.topAnchor),
+            leadingFade.widthAnchor.constraint(equalToConstant: 22),
+            trailingFade.trailingAnchor.constraint(equalTo: trailingAnchor),
+            trailingFade.topAnchor.constraint(equalTo: topAnchor),
+            trailingFade.bottomAnchor.constraint(equalTo: separator.topAnchor),
+            trailingFade.widthAnchor.constraint(equalToConstant: 22),
         ])
         applyStyle()
         setAccessibilityRole(.tabGroup)
@@ -88,6 +111,52 @@ final class HorizontalTabsBarView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        for fade in [leadingFade, trailingFade] {
+            fade.gradient?.frame = fade.bounds
+        }
+        updateOverflowFades()
+        scrollActiveChipIntoView()
+    }
+
+    /// A shade on whichever edge has content beyond it. Both hidden when the
+    /// chips fit, which is the common case.
+    private func updateOverflowFades() {
+        let clip = scrollView.contentView.bounds
+        let content = documentView.frame.width
+        let overflow = content - clip.width
+        let showsLeading = clip.minX > 0.5 && overflow > 0.5
+        let showsTrailing = clip.maxX < content - 0.5 && overflow > 0.5
+        leadingFade.isHidden = !showsLeading
+        trailingFade.isHidden = !showsTrailing
+    }
+
+    /// Scrolls the active chip into the strip. Selecting a document from the
+    /// palette, a link or the sidebar must not leave its chip out of sight.
+    private func scrollActiveChipIntoView() {
+        guard !isScrollingActive, let chip = chips.first(where: { $0.item.isActive }) else { return }
+        let visible = scrollView.contentView.bounds
+        let frame = chip.convert(chip.bounds, to: documentView)
+        guard !visible.contains(frame) else { return }
+        isScrollingActive = true
+        defer { isScrollingActive = false }
+        let target = frame.insetBy(dx: -8, dy: 0)
+        documentView.scrollToVisible(target)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    var overflowFadesForTesting: (leading: Bool, trailing: Bool) {
+        (!leadingFade.isHidden, !trailingFade.isHidden)
+    }
+
+    var chipFrameInClipForTesting: ((ObjectIdentifier) -> CGRect)? {
+        { [weak self] id in
+            guard let self, let chip = chips.first(where: { $0.id == id }) else { return .zero }
+            return chip.convert(chip.bounds, to: scrollView.contentView)
+        }
+    }
 
     func update(items: [OpenDocumentsModel.Item]) {
         self.items = items
@@ -106,11 +175,34 @@ final class HorizontalTabsBarView: NSView {
     private func applyStyle() {
         layer?.backgroundColor = styleSheet.surface.cgColor
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
+        leadingFade.layer?.backgroundColor = NSColor.clear.cgColor
+        trailingFade.layer?.backgroundColor = NSColor.clear.cgColor
+        configureFade(leadingFade, fromLeading: true)
+        configureFade(trailingFade, fromLeading: false)
+    }
+
+    /// A gradient from the strip's own surface to nothing, over the chip below.
+    private func configureFade(_ view: GradientFadeView, fromLeading: Bool) {
+        guard let gradient = view.gradient else { return }
+        gradient.colors = [
+            styleSheet.surface.cgColor,
+            styleSheet.surface.withAlphaComponent(0).cgColor,
+        ]
+        gradient.startPoint = CGPoint(x: fromLeading ? 0 : 1, y: 0.5)
+        gradient.endPoint = CGPoint(x: fromLeading ? 1 : 0, y: 0.5)
     }
 }
 
 private final class FlippedTabsContainer: NSView {
     override var isFlipped: Bool { true }
+}
+
+/// A layer-backed view whose backing layer is a gradient, so an edge shade is
+/// one layer property rather than a drawn path that has to be invalidated.
+private final class GradientFadeView: NSView {
+    var gradient: CAGradientLayer? { layer as? CAGradientLayer }
+
+    override func makeBackingLayer() -> CALayer { CAGradientLayer() }
 }
 
 /// One document in the horizontal strip: icon, name, and a close button that
@@ -122,7 +214,7 @@ private final class HorizontalTabChipView: NSView {
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
 
-    private let item: OpenDocumentsModel.Item
+    let item: OpenDocumentsModel.Item
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let closeButton: NSButton
