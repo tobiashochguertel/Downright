@@ -19,7 +19,7 @@ todos:
         separate DocumentWorkspace with its own document list. Two workspaces
         must then be joinable through macOS window tabs, restored independently,
         and closable without touching the other's documents.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [tabs, workspace, menu, cli]
     created:
@@ -30,6 +30,10 @@ todos:
       - Sources/DownrightApp/App/AppDelegate.swift
       - Sources/DownrightApp/App/DocumentWorkspace.swift
 
+    updated:
+      date: '2026-12-13'
+      time: 16:32:06
+      timezone: +01:00
   - id: placement-menu-commands
     title: Give the tab placement a menu and a way back to horizontal
     description:
@@ -68,7 +72,7 @@ todos:
         Expected outcome: the window can be resized to roughly half a 13-inch
         screen without the sidebar blocking it, and the document stays legible
         (the measure follows the window).
-    status: in-progress
+    status: done
     priority: high
     tags: [tabs, sidebar, layout]
     created:
@@ -81,8 +85,14 @@ todos:
 
     updated:
       date: '2026-12-13'
-      time: 16:20:23
+      time: 16:32:05
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 16:32:05
+          timezone: +01:00
+        text: 'Shipped in 2.5.0 (branch feat/narrow-window-sidebar, commit 04034ce): floor is 520pt for both placements; below 760pt content width the sidebar collapses to the 46pt rail and expands above 800 (hysteresis); the collapse is transient and never writes verticalTabsCollapsed; the toolbar button reflects the effective state. Tests: 6 in SidebarNarrowWindowTests. Also fixed a latent nil-crash when a resize arrives during chrome construction.'
   - id: close-other-documents
     title: Close Others and Close All for a workspace with many documents
     description:
