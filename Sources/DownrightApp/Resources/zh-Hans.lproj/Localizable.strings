@@ -144,6 +144,10 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Inline code family" = "行内代码字体";
+"Inline code spacing" = "行内代码间距";
+"Set code words in a different monospace family from code blocks. Preset uses the family above." = "为行内代码单独选择等宽字体。选择“预设”则沿用上方的等宽字体。";
+"Air on each side of a code word. The pill is measured from the glyphs, so this is the whole gap to the words beside it." = "代码词两侧的留白。底色块按字形测量，因此这就是与相邻单词之间的全部间距。";
 "Book" = "书籍";
 "Dense" = "紧凑";
 "Custom" = "自定义";

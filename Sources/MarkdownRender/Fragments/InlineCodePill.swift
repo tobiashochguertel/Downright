@@ -25,13 +25,19 @@ import AppKit
 ///     there is nothing to enumerate over it.
 extension NSTextLayoutFragment {
 
-    /// Horizontal air on each side of the code run.
+    /// Horizontal air on each side of the code run, when no style sheet is at
+    /// hand (measurement in tests). The drawn value comes from the typography
+    /// setting, `StyleSheet.inlineCodePadding`.
     ///
     /// The pill is measured from the glyphs, so this is the whole of the gap
     /// between a code word and the space that follows it: at 3pt the adjacent
     /// word sat against the box. 5pt separates the two without turning a short
     /// span into a wide lozenge.
     static let inlineCodePillPadX: CGFloat = 5
+
+    /// The widest a pill can overhang its glyphs, so a fragment's drawing
+    /// surface can be widened by it whatever the setting says.
+    static let inlineCodePillMaxPadX: CGFloat = 12
 
 
     /// Bands for every `.drInlineCode` run this fragment lays out, one per
@@ -40,7 +46,11 @@ extension NSTextLayoutFragment {
     /// `textOffset` is the vertical offset the fragment draws its glyphs at —
     /// `DownrightFragment` shifts them down by its top padding — so the band
     /// travels with the text rather than with the fragment box.
-    func inlineCodePillBands(at point: CGPoint, textOffset: CGFloat = 0) -> [CGRect] {
+    func inlineCodePillBands(
+        at point: CGPoint,
+        textOffset: CGFloat = 0,
+        padX: CGFloat = NSTextLayoutFragment.inlineCodePillPadX
+    ) -> [CGRect] {
         var bands: [CGRect] = []
         for line in textLineFragments {
             let string = line.attributedString
@@ -62,9 +72,9 @@ extension NSTextLayoutFragment {
                 // ascent and descent instead put it off-centre against the text
                 // and pushed it out of the fragment's drawing surface.
                 bands.append(CGRect(
-                    x: point.x + leading - Self.inlineCodePillPadX,
+                    x: point.x + leading - padX,
                     y: point.y + bounds.minY + textOffset,
-                    width: trailing - leading + Self.inlineCodePillPadX * 2,
+                    width: trailing - leading + padX * 2,
                     height: bounds.height
                 ))
             }
@@ -154,7 +164,9 @@ extension NSTextLayoutFragment {
         // the pill over it stacks a rounded box on the highlight, which is what
         // made a selected code word look like a box inside the text.
         guard !suppress else { return }
-        let bands = inlineCodePillBands(at: point, textOffset: textOffset)
+        let bands = inlineCodePillBands(
+            at: point, textOffset: textOffset, padX: styleSheet.inlineCodePadding
+        )
         guard !bands.isEmpty else { return }
         cg.saveGState()
         for band in bands {

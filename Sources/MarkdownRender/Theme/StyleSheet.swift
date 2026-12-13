@@ -27,6 +27,7 @@ public struct StyleSheet {
     private let body: NSFont
     private let headings: [NSFont]
     private let mono: NSFont
+    private let inlineCodeMono: NSFont
     private let emphasis: [NSFont]  // indexed by `emphasisIndex(bold:italic:)`
 
     // MARK: Metrics
@@ -165,6 +166,20 @@ public struct StyleSheet {
             size: StyleSheet.monoPointSize(typography: typography),
             ligatures: typography.monoLigatures
         )
+        // Inline code may name its own family; otherwise it is the code face,
+        // calibrated the same way so the size setting keeps its meaning.
+        if let inline = typography.inlineCodeFamily?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !inline.isEmpty, inline != typography.monoFamily {
+            inlineCodeMono = StyleSheet.monoFont(
+                family: inline,
+                size: StyleSheet.monoPointSize(
+                    family: inline, requested: typography.bodySize * typography.monoSizeAdjust
+                ),
+                ligatures: typography.monoLigatures
+            )
+        } else {
+            inlineCodeMono = mono
+        }
         emphasis = [
             bodyFont,
             StyleSheet.applying(bold: true, italic: false, to: bodyFont),
@@ -278,8 +293,15 @@ public struct StyleSheet {
     /// and changing the body face moved the code with it.
     public func inlineCodeFont(blockPointSize: CGFloat) -> NSFont {
         let bodyPointSize = bodyFont().pointSize
-        guard bodyPointSize > 0 else { return mono }
-        return monoFont(size: mono.pointSize * (blockPointSize / bodyPointSize))
+        guard bodyPointSize > 0 else { return inlineCodeMono }
+        let size = inlineCodeMono.pointSize * (blockPointSize / bodyPointSize)
+        guard size != inlineCodeMono.pointSize else { return inlineCodeMono }
+        return NSFont(descriptor: inlineCodeMono.fontDescriptor, size: size) ?? inlineCodeMono
+    }
+
+    /// Air each side of an inline code pill, from the typography settings.
+    public var inlineCodePadding: CGFloat {
+        min(12, max(0, theme.typography.inlineCodePadding))
     }
 
     /// Font plus `.ligature`, because a ligature toggle is not purely a font
@@ -516,8 +538,12 @@ public struct StyleSheet {
     /// resolved face onto SF Mono's x-height keeps the setting's meaning and is a
     /// no-op when the configured face *is* SF Mono — today's calibration stands.
     private static func monoPointSize(typography: TypographyConfig) -> CGFloat {
-        let requested = typography.bodySize * typography.monoSizeAdjust
-        let resolved = monoFont(family: typography.monoFamily, size: requested, ligatures: true)
+        monoPointSize(family: typography.monoFamily, requested: typography.bodySize * typography.monoSizeAdjust)
+    }
+
+    /// The calibrated size for one monospace family at an already adjusted size.
+    static func monoPointSize(family: String, requested: CGFloat) -> CGFloat {
+        let resolved = monoFont(family: family, size: requested, ligatures: true)
         let reference = monoFont(family: "SF Mono", size: requested, ligatures: true)
         guard resolved.xHeight > 0, reference.xHeight > 0 else { return requested }
         let corrected = requested * (reference.xHeight / resolved.xHeight)

@@ -336,8 +336,10 @@ public final class ProseFragment: NSTextLayoutFragment {
     /// A pill overhangs the code run it bounds, so the surface has to be wider
     /// than the glyphs or the first and last few points of it are clipped away.
     public override var renderingSurfaceBounds: CGRect {
+        // Widened by the largest padding the setting allows, so a pill is never
+        // clipped at the surface edge whatever the reader chose.
         super.renderingSurfaceBounds.insetBy(
-            dx: -(NSTextLayoutFragment.inlineCodePillPadX + 1), dy: 0
+            dx: -(NSTextLayoutFragment.inlineCodePillMaxPadX + 1), dy: 0
         )
     }
 
