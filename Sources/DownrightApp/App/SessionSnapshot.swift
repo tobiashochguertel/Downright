@@ -9,6 +9,9 @@ struct SessionWorkspace: Codable, Equatable {
     var fullScreen: Bool?
     var activeIndex: Int?
     var documents: [SessionDocument]
+    /// Workspaces that were one native macOS tab group. Nil for a window on
+    /// its own, and for every session written before window tabs were joined.
+    var tabGroup: Int?
 }
 
 /// One document inside a workspace. Reading state (scroll position, mode, zoom,
@@ -42,7 +45,8 @@ extension SessionWorkspace {
                 frame: ordered.first?.frame ?? "",
                 fullScreen: ordered.first?.fullScreen,
                 activeIndex: ordered.firstIndex { $0.selectedTab == true },
-                documents: ordered.map { SessionDocument(path: $0.path, mode: $0.mode) }
+                documents: ordered.map { SessionDocument(path: $0.path, mode: $0.mode) },
+                tabGroup: nil
             )
         }
     }
