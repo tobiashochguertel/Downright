@@ -2,7 +2,6 @@ board:
   columns:
     - name: backlog
       todos:
-        - verify-native-window-tabs
         - reorder-documents
         - release-inactive-document-surfaces
         - session-size-and-missing-files
@@ -11,6 +10,7 @@ board:
       todos:
         - placement-menu-commands
         - close-other-documents
+        - verify-native-window-tabs
     - name: in-progress
       todos:
         - tab-overflow-affordance
