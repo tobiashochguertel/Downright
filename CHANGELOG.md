@@ -10,6 +10,27 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.7.0] - 2026-12-13
+
+### Added
+
+- The horizontal tab strip says when it continues: a shade on whichever edge
+  has chips beyond it, gone when they all fit. The active chip is scrolled into
+  view after a switch, so a document opened from the palette, a link or the
+  sidebar never leaves its chip out of sight.
+- Joined workspaces stay joined. Two windows merged into one native macOS tab
+  group come back as one group after a relaunch: the session records a
+  `tabGroup` number per workspace and rejoins them on restore. Sessions written
+  before this reopen as separate windows, as they did.
+
+### Verified
+
+- Native window tabs belong to workspaces and nothing else. Two workspaces join
+  into one tab group; a document never gets a window of its own — it shares its
+  workspace's window — so AppKit has nothing to put in a tab; activating a
+  document in a background workspace switches to it; closing one tab leaves the
+  other workspace open.
+
 ## [2.6.0] - 2026-12-13
 
 ### Added
