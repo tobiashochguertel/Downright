@@ -1447,8 +1447,17 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
             addSubview(glass)
             symbolView.image = configuredImage
             symbolView.imageScaling = .scaleProportionallyDown
-            symbolView.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+            // Centred in the glass, not positioned from the button's bounds.
+            // `layout()` used to put it at `bounds.insetBy(dx: 8, dy: 8)`,
+            // measured against the button while its superview — the glass's
+            // content view — had not been resized yet, so the glyph landed in
+            // a corner of the circle whenever that ordering went the other way.
+            symbolView.translatesAutoresizingMaskIntoConstraints = false
             glass.contentView.addSubview(symbolView)
+            NSLayoutConstraint.activate([
+                symbolView.centerXAnchor.constraint(equalTo: glass.contentView.centerXAnchor),
+                symbolView.centerYAnchor.constraint(equalTo: glass.contentView.centerYAnchor),
+            ])
             self.glass = glass
         }
         applyTint()
@@ -1471,7 +1480,12 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
     override func layout() {
         super.layout()
         glass?.frame = bounds
-        symbolView.frame = bounds.insetBy(dx: 8, dy: 8)
+    }
+
+    /// Where the glyph sits, in this button's coordinates. The regression test
+    /// reads it: a centred glyph is centred at every control size.
+    var symbolFrameForTesting: NSRect {
+        symbolView.convert(symbolView.bounds, to: self)
     }
 
     private func applyTint() {
