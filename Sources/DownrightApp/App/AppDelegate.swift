@@ -739,6 +739,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Internal rather than private so a test can prove what a quit writes.
     func saveSession() {
         let start = ContinuousClock.now
+        // Windows joined into one native tab group get one group number, so the
+        // way the reader arranged two workspaces survives the relaunch.
+        var tabGroups: [ObjectIdentifier: Int] = [:]
+        func tabGroup(for window: NSWindow) -> Int? {
+            guard let members = window.tabbedWindows, members.count > 1 else { return nil }
+            let key = ObjectIdentifier(members[0])
+            if let existing = tabGroups[key] { return existing }
+            let next = tabGroups.count
+            tabGroups[key] = next
+            return next
+        }
         let snapshot = workspaces.compactMap { workspace -> SessionWorkspace? in
             guard let window = workspace.window, !workspace.isClosing else { return nil }
             // A document that was never saved to disk has no path to restore.
@@ -753,7 +764,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 frame: NSStringFromRect(window.frame),
                 fullScreen: window.styleMask.contains(.fullScreen),
                 activeIndex: documents.firstIndex { $0.path == activePath },
-                documents: documents
+                documents: documents,
+                tabGroup: tabGroup(for: window)
             )
         }
         defer {
@@ -810,6 +822,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = ContinuousClock.now
         var restored = 0
         var restoredWorkspaces = 0
+        var restoredOrder: [DocumentWorkspace] = []
         var missing: [String] = []
         defer {
             AppLog.timing(
@@ -843,6 +856,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 restored += 1
             }
             restoredWorkspaces += 1
+            restoredOrder.append(workspace)
             if let first = workspace.documents.first {
                 workspace.activate(selected ?? first)
             } else {
@@ -853,6 +867,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             workspace.window?.makeKeyAndOrderFront(nil)
             if entry.fullScreen == true, let window = workspace.window {
                 DispatchQueue.main.async { window.toggleFullScreen(nil) }
+            }
+        }
+        // Rejoin the tab groups the reader had arranged.
+        var groups: [Int: [DocumentWorkspace]] = [:]
+        for (index, entry) in saved.enumerated() {
+            guard let group = entry.tabGroup, restoredOrder.indices.contains(index) else { continue }
+            groups[group, default: []].append(restoredOrder[index])
+        }
+        for members in groups.values where members.count > 1 {
+            guard let anchor = members[0].window else { continue }
+            for member in members.dropFirst() {
+                guard let window = member.window else { continue }
+                anchor.addTabbedWindow(window, ordered: .above)
             }
         }
         reportSkippedSessionFiles(missing)
