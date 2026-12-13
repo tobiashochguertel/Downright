@@ -123,7 +123,7 @@ enum MainMenu {
             return [
                 .commands([.newDocument, .newWindow, .open]),
                 .dynamicSubmenu(title: L10n.tr("Open Recent"), delegate: RecentsMenuDelegate.shared),
-                .commands([.save, .saveAs, .close]),
+                .commands([.save, .saveAs, .close, .closeOtherDocuments, .closeAllDocuments]),
                 // The app's own version history.  macOS's Revert To / Browse
                 // All Versions are NSDocument features Downright does not use.
                 .commands([.versionTimeline]),
@@ -256,6 +256,7 @@ enum MainMenu {
                     ),
                 ]),
                 .commands([.sourceMode, .verticalTabs]),
+                .dynamicSubmenu(title: L10n.tr("Tab Placement"), delegate: TabPlacementMenuDelegate.shared),
                 .commands([.zoomLevel1, .zoomLevel2, .zoomLevel3, .zoomLevel4, .zoomLevel5, .zoomIn, .zoomOut]),
                 .commands([.increaseTextSize, .decreaseTextSize, .resetTextSize]),
                 .commands([.taskPanel]),
@@ -563,6 +564,27 @@ final class RecentsMenuDelegate: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L10n.tr("Clear Menu"), action: #selector(AppDelegate.clearRecentDocuments(_:)), keyEquivalent: ""))
+    }
+}
+
+/// The three placements, with the current one checked. The vertical tabs button
+/// toggles the sidebar; this is where the *side* and the way back to horizontal
+/// live, in one place rather than in a settings pane a reader has to find.
+final class TabPlacementMenuDelegate: NSObject, NSMenuDelegate {
+    static let shared = TabPlacementMenuDelegate()
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for placement in TabPlacement.allCases {
+            let item = NSMenuItem(
+                title: placement.title,
+                action: #selector(AppDelegate.selectTabPlacement(_:)),
+                keyEquivalent: ""
+            )
+            item.representedObject = placement.rawValue
+            item.state = Preferences.shared.values.tabPlacement == placement ? .on : .off
+            menu.addItem(item)
+        }
     }
 }
 

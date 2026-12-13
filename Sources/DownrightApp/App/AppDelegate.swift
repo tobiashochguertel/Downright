@@ -951,6 +951,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    /// View → Tab Placement. The value is the one setting the sidebar, the
+    /// strip and the native tab bar all derive from.
+    @objc func selectTabPlacement(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let placement = TabPlacement(rawValue: raw) else { return }
+        Preferences.shared.update { $0.tabPlacement = placement }
+    }
+
     @objc func selectLightTheme(_ sender: NSMenuItem) {
         selectTheme(sender, for: .light)
     }

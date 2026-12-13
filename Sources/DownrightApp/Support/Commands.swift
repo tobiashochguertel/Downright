@@ -49,6 +49,7 @@ enum Command: String, CaseIterable, Codable {
 
     // Files and export (§9.5)
     case newDocument, newWindow, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
+    case closeOtherDocuments, closeAllDocuments
     /// Previews the file the caret is on — a path token, or a link to a local
     /// file — in the system Quick Look panel, the same affordance Space gives
     /// in Finder.  Embedded images take the app's own lightbox instead.
@@ -171,6 +172,8 @@ enum Command: String, CaseIterable, Codable {
         case .revealInFinder: return "Reveal in Finder"
         case .openInEditor: return "Open in Editor"
         case .close: return "Close"
+        case .closeOtherDocuments: return "Close Others"
+        case .closeAllDocuments: return "Close All"
         case .copyAsMarkdown: return "Copy as Markdown"
         case .copyAsRichText: return "Copy as Rich Text"
         case .copyAsPlainText: return "Copy as Plain Text"
@@ -223,7 +226,8 @@ enum Command: String, CaseIterable, Codable {
 
     var menu: Menu {
         switch self {
-        case .newDocument, .newWindow, .open, .save, .saveAs, .close, .revealInFinder, .openInEditor, .copyPath,
+        case .newDocument, .newWindow, .open, .save, .saveAs, .close, .closeOtherDocuments, .closeAllDocuments,
+             .revealInFinder, .openInEditor, .copyPath,
              .printDocument, .exportHTML, .exportPDF, .exportSelectionAsImage, .compareFiles,
              .versionTimeline, .share, .shareAsPDF, .quickLook:
             return .file

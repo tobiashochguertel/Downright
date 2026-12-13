@@ -264,6 +264,10 @@ extension DocumentWindowController: CommandResponder {
         case .stopSpeaking: stopSpeaking()
 
         // MARK: Application-level
+        case .closeOtherDocuments:
+            return workspace?.closeOtherDocuments(than: self) ?? false
+        case .closeAllDocuments:
+            return workspace?.closeAllDocuments() ?? false
         case .newDocument, .newWindow, .open, .preferences, .showKeybindings, .reloadTheme,
              .compareFiles, .checkForUpdates, .toggleLightDark:
             return (NSApp.delegate as? AppDelegate)?.handleApplicationCommand(command) ?? false

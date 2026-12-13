@@ -199,6 +199,28 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         return true
     }
 
+    /// Closes every document except `keep` — the "I have twenty tabs and want
+    /// one" move. A cancelled prompt leaves the rest alone.
+    @discardableResult
+    func closeOtherDocuments(than keep: DocumentWindowController) -> Bool {
+        for document in documents where document !== keep {
+            // `closeDocument` prompts and refuses on cancel; a refusal stops
+            // the sweep rather than silently skipping one tab.
+            guard closeDocument(document) else { return false }
+        }
+        return true
+    }
+
+    /// Closes every document in the workspace. The window closes too, the way
+    /// closing the last document always has.
+    @discardableResult
+    func closeAllDocuments() -> Bool {
+        for document in documents {
+            guard closeDocument(document) else { return false }
+        }
+        return true
+    }
+
     /// Closes every document, then the window. A cancelled prompt keeps the
     /// workspace open with the documents that were not closed.
     @discardableResult

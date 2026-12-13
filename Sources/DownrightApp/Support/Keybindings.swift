@@ -84,6 +84,9 @@ enum KeybindingDefaults {
         .save:                [KeyBinding("s", .command)],
         .saveAs:              [KeyBinding("s", [.command, .shift])],
         .close:               [KeyBinding("w", .command)],
+        // Close All is the one that needs a chord; Close Others stays a menu
+        // and palette item, where it cannot be hit by accident.
+        .closeAllDocuments:   [KeyBinding("w", [.option, .command])],
         // ⌘Y is Quick Look everywhere else on the system — Finder, Mail,
         // Photos — and nothing in Downright had claimed it.  Deliberately a
         // chord and not the bare Space that Finder also accepts: the document
