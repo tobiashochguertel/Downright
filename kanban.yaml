@@ -10,15 +10,15 @@ board:
       todos:
         - placement-menu-commands
         - close-other-documents
-        - verify-native-window-tabs
     - name: in-progress
-      todos:
-        - tab-overflow-affordance
+      todos: []
       wip_limit: 3
       started: true
     - name: done
       todos:
         - sidebar-narrow-window
         - add-new-window-command
+        - tab-overflow-affordance
+        - verify-native-window-tabs
       started: true
       finished: true

@@ -134,7 +134,7 @@ todos:
         widths with long document names. Expected outcome: with more chips than
         fit, a reader can see that there are more and reach them without a
         trackpad gesture.
-    status: in-progress
+    status: done
     priority: medium
     tags: [tabs, horizontal, ux]
     created:
@@ -146,8 +146,14 @@ todos:
 
     updated:
       date: '2026-12-13'
-      time: 16:51:50
+      time: 17:10:19
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:10:19
+          timezone: +01:00
+        text: 'Shipped in 2.7.0 (bc7ec87): edge shades show when the strip continues, and the active chip is scrolled into view after a switch. 4 tests in TabOverflowAffordanceTests.'
   - id: reorder-documents
     title: Reorder open documents in the tab surfaces
     description:
@@ -208,7 +214,7 @@ todos:
         enter full screen from a tab. Expected outcome: each tab is a complete
         workspace (its own documents and active document), closing one preserves
         the other, and the session restores both groups.
-    status: todo
+    status: done
     priority: medium
     tags: [workspace, native-tabs, verification, session]
     created:
@@ -219,6 +225,16 @@ todos:
       - Sources/DownrightApp/App/DocumentWorkspace.swift
       - Sources/DownrightApp/App/AppDelegate.swift
 
+    comments:
+      - date:
+          date: '2026-12-13'
+          time: 17:10:19
+          timezone: +01:00
+        text: 'Verified in 2.7.0 (fb0bbc9): workspaces tab natively, documents share the workspace window (never tabbed), activation crosses tabs, closing one tab keeps the other workspace. Gap found and fixed: a joined pair reopened as two loose windows; SessionWorkspace.tabGroup records the group and restore rejoins it. 5 tests across NativeWindowTabsTests and NativeWindowTabSessionTests.'
+    updated:
+      date: '2026-12-13'
+      time: 17:10:20
+      timezone: +01:00
   - id: session-size-and-missing-files
     title: Report a large or partially missing session before restoring it
     description:
