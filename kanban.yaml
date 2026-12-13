@@ -12,9 +12,9 @@ board:
         - tab-overflow-affordance
         - placement-menu-commands
         - close-other-documents
-    - name: in-progress
-      todos:
         - add-new-window-command
+    - name: in-progress
+      todos: []
       wip_limit: 3
       started: true
     - name: done

@@ -19,7 +19,7 @@ todos:
         separate DocumentWorkspace with its own document list. Two workspaces
         must then be joinable through macOS window tabs, restored independently,
         and closable without touching the other's documents.
-    status: in-progress
+    status: todo
     priority: medium
     tags: [tabs, workspace, menu, cli]
     created:
@@ -32,7 +32,7 @@ todos:
 
     updated:
       date: '2026-12-13'
-      time: 16:32:06
+      time: 16:32:18
       timezone: +01:00
   - id: placement-menu-commands
     title: Give the tab placement a menu and a way back to horizontal
