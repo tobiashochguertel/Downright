@@ -144,6 +144,14 @@
 "Block quote" = "引用块";
 "Block text needs Source Focus." = "多行块文本需要在专注源码模式下编辑。";
 "Body" = "正文";
+"Light" = "细体";
+"Regular" = "常规";
+"Medium" = "中等";
+"Semibold" = "半粗";
+"Weight" = "字重";
+"Heading weight" = "标题字重";
+"How heavy prose is set. A family whose regular face reads heavy on a dark ground can be calmed down here." = "正文字体的粗细。若某字体在深色背景下的常规字重显得过重，可在此调轻。";
+"Preset keeps the designed hierarchy: bold to H3, semibold H4–H5. A fixed weight applies to levels 1–5; H6 stays an italic note." = "预设保留设计层级：H1–H3 加粗，H4–H5 半粗。固定字重应用于 1–5 级；H6 仍为斜体注释。";
 "Borders around inline code" = "行内代码边框";
 "Draw a hairline edge around code words in a paragraph. Off keeps only the tint, which reads quieter between the words either side." = "为段落中的代码词绘制一圈细边框。关闭后仅保留底色，与前后单词之间更安静。";
 "Body Text" = "正文";

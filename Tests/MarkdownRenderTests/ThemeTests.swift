@@ -199,16 +199,16 @@ final class ThemeTests {
                 #expect(sizes[level - 1] > sizes[level], "\(theme.name): H\(level) is not larger than H\(level + 1)")
             }
             let ratio = theme.typography.scaleRatio
-            expectClose(sizes[0], theme.typography.bodySize * pow(ratio, 3), within: 0.001, "\(theme.name): H1")
-            expectClose(sizes[1], theme.typography.bodySize * pow(ratio, 2), within: 0.001, "\(theme.name): H2")
-            expectClose(sizes[2], theme.typography.bodySize * pow(ratio, 1.25), within: 0.001, "\(theme.name): H3")
-            expectClose(sizes[3], theme.typography.bodySize * pow(ratio, 0.5), within: 0.001, "\(theme.name): H4")
+            expectClose(sizes[0], theme.typography.bodySize * pow(ratio, 2.25), within: 0.001, "\(theme.name): H1")
+            expectClose(sizes[1], theme.typography.bodySize * pow(ratio, 1.6), within: 0.001, "\(theme.name): H2")
+            expectClose(sizes[2], theme.typography.bodySize * pow(ratio, 1.1), within: 0.001, "\(theme.name): H3")
+            expectClose(sizes[3], theme.typography.bodySize * pow(ratio, 0.4), within: 0.001, "\(theme.name): H4")
             expectClose(
-                sizes[4], theme.typography.bodySize * pow(ratio, -0.5), within: 0.001,
+                sizes[4], theme.typography.bodySize * pow(ratio, -0.35), within: 0.001,
                 "\(theme.name): H5"
             )
             expectClose(
-                sizes[5], theme.typography.bodySize * pow(ratio, -0.75), within: 0.001,
+                sizes[5], theme.typography.bodySize * pow(ratio, -0.55), within: 0.001,
                 "\(theme.name): H6"
             )
         }

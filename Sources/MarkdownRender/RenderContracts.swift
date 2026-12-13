@@ -455,6 +455,53 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
         public var title: String { self == .reading ? "Reading" : "Working" }
     }
 
+    /// How heavy prose is set.  A family's Light or Medium face is part of
+    /// choosing that family: with the weight pinned to `.regular`, a face whose
+    /// regular reads heavy on a dark ground could not be calmed down at all.
+    public enum ProseWeight: String, Codable, Sendable, CaseIterable {
+        case light, regular, medium
+
+        public var nsWeight: NSFont.Weight {
+            switch self {
+            case .light: return .light
+            case .regular: return .regular
+            case .medium: return .medium
+            }
+        }
+
+        /// English key, translated at the settings row.
+        public var title: String {
+            switch self {
+            case .light: return "Light"
+            case .regular: return "Regular"
+            case .medium: return "Medium"
+            }
+        }
+    }
+
+    /// How heavy headings are set.  `nil` keeps the designed hierarchy — bold
+    /// H1–H3, semibold H4–H5, medium italic H6 — which is what an existing
+    /// document renders today.
+    public enum HeadingWeight: String, Codable, Sendable, CaseIterable {
+        case regular, semibold, bold
+
+        public var nsWeight: NSFont.Weight {
+            switch self {
+            case .regular: return .regular
+            case .semibold: return .semibold
+            case .bold: return .bold
+            }
+        }
+
+        public var title: String {
+            switch self {
+            case .regular: return "Regular"
+            case .semibold: return "Semibold"
+            case .bold: return "Bold"
+            }
+        }
+    }
+
     /// The chosen body family, or nil when the preset's face applies.  An
     /// empty or whitespace-only name means no choice was made.
     public var customBodyFamily: String? {
@@ -470,6 +517,10 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
     /// A family that is no longer installed resolves to the preset's face.
     public var bodyFamily: String?
     public var bodySize: CGFloat
+    /// Weight of prose and headings.  Regular body keeps the designed page;
+    /// `headingWeight == nil` keeps the per-level heading weights.
+    public var bodyWeight: ProseWeight = .regular
+    public var headingWeight: HeadingWeight?
     /// 1.2 / 1.25 / 1.333 — one ratio drives every heading size (§11.1).
     public var scaleRatio: CGFloat
     public var lineHeightMultiple: CGFloat
@@ -493,17 +544,69 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
     /// the reason most apps render formulas visibly too large (§11.3).
     public var mathScale: CGFloat
 
+    /// Explicit, because a custom `init(from:)` suppresses the memberwise one.
+    /// Every parameter defaults to the designed page.
+    public init(
+        preset: BodyPreset = .reading,
+        bodyFamily: String? = nil,
+        bodySize: CGFloat = 16,
+        bodyWeight: ProseWeight = .regular,
+        headingWeight: HeadingWeight? = nil,
+        scaleRatio: CGFloat = 1.25,
+        lineHeightMultiple: CGFloat = 1.6,
+        measureCharacters: CGFloat = 70,
+        monoFamily: String = "SF Mono",
+        monoSizeAdjust: CGFloat = 0.88,
+        monoLigatures: Bool = false,
+        opticalMargins: Bool = true,
+        mathScale: CGFloat = 1.0
+    ) {
+        self.preset = preset
+        self.bodyFamily = bodyFamily
+        self.bodySize = bodySize
+        self.bodyWeight = bodyWeight
+        self.headingWeight = headingWeight
+        self.scaleRatio = scaleRatio
+        self.lineHeightMultiple = lineHeightMultiple
+        self.measureCharacters = measureCharacters
+        self.monoFamily = monoFamily
+        self.monoSizeAdjust = monoSizeAdjust
+        self.monoLigatures = monoLigatures
+        self.opticalMargins = opticalMargins
+        self.mathScale = mathScale
+    }
+
     /// `lineHeightMultiple` is 1.6, which the half-unit baseline grid resolves to
     /// 26pt at a 16pt body.  1.55 resolved to 24pt — 1.50 in practice, which is
     /// tight for a serif running to 70 characters: the eye loses the line it is
     /// returning to.  The next value a whole-unit grid could reach was 28pt,
     /// loose enough to stripe the page, which is why the grid gained half units
     /// before this number moved.
-    public static let `default` = TypographyConfig(
-        preset: .reading, bodySize: 16, scaleRatio: 1.25, lineHeightMultiple: 1.6,
-        measureCharacters: 70, monoFamily: "SF Mono", monoSizeAdjust: 0.88,
-        monoLigatures: false, opticalMargins: true, mathScale: 1.0
-    )
+    public static let `default` = TypographyConfig()
+
+    /// Decoded field by field, so a settings file or theme written before a
+    /// field existed keeps every choice it does have instead of failing whole
+    /// and falling back to the default typography.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+        }
+        let fallback = TypographyConfig.default
+        preset = value(.preset, fallback.preset)
+        bodyFamily = value(.bodyFamily, fallback.bodyFamily)
+        bodySize = value(.bodySize, fallback.bodySize)
+        bodyWeight = value(.bodyWeight, fallback.bodyWeight)
+        headingWeight = value(.headingWeight, fallback.headingWeight)
+        scaleRatio = value(.scaleRatio, fallback.scaleRatio)
+        lineHeightMultiple = value(.lineHeightMultiple, fallback.lineHeightMultiple)
+        measureCharacters = value(.measureCharacters, fallback.measureCharacters)
+        monoFamily = value(.monoFamily, fallback.monoFamily)
+        monoSizeAdjust = value(.monoSizeAdjust, fallback.monoSizeAdjust)
+        monoLigatures = value(.monoLigatures, fallback.monoLigatures)
+        opticalMargins = value(.opticalMargins, fallback.opticalMargins)
+        mathScale = value(.mathScale, fallback.mathScale)
+    }
 }
 
 public struct Theme: Codable, Sendable, Equatable {
