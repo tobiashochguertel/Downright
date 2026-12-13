@@ -10,6 +10,19 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [2.4.3] - 2026-12-13
+
+### Fixed
+
+- The glyph inside a glass toolbar button (Find, and the other circular
+  controls) stays in the middle of its circle. It was positioned with
+  `symbolView.frame = bounds.insetBy(dx: 8, dy: 8)` in the button's `layout()`,
+  measured against the button while its superview — the glass's content view —
+  had not been resized yet. Depending on which layout pass came first, the
+  magnifier landed at the bottom-left of the circle, small and half outside it.
+  The glyph is now centred in the glass with two constraints, so the ordering
+  cannot matter, and it keeps its 15 pt size instead of scaling with the button.
+
 ## [2.4.2] - 2026-12-13
 
 ### Fixed
