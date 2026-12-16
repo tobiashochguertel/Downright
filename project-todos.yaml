@@ -733,12 +733,22 @@ todos:
       - Each definition states what the term means in today's code (type/owner), not a generic industry definition, and names the Swift type/file it maps to.
       - Each term cites source files with line numbers; diagrams (Mermaid, PlantUML, or C4 — mixed is fine) illustrate the workspace→document containment, window tab group, and session snapshot/restore relationships.
       - Glossary is linked from `Docs/ARCHITECTURE.md`; definitions and code references were verified against the current checkout, and stale terms (e.g. the legacy one-document-per-window model) are labelled as such.
-    status: todo
+    status: done
     priority: high
     tags: [docs, glossary, session, research]
     created:
       date: "2026-12-16"
       time: "11:21:22"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-16'
+          time: "23:22:05"
+          timezone: "+01:00"
+        text: 'Added Docs/GLOSSARY.md, linked from Docs/ARCHITECTURE.md. Defines app instance, session (and its overloads), workspace, window, document, active document, window tab group, document state, session snapshot/restore, plus discovered terms (offscreen document, front workspace, document tab surfaces, legacy session window, named session). Every entry cites current source file:line references (checked against the checkout) and three Mermaid diagrams show containment, native window tabs over workspaces, and the session save/lazy-restore sequence.'
+    updated:
+      date: '2026-12-16'
+      time: "23:22:05"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/SessionSnapshot.swift
@@ -748,6 +758,7 @@ todos:
       - Sources/DownrightApp/App/AppDelegate.swift
       - Sources/DownrightApp/AI/DocumentStateStore.swift
       - Docs/ARCHITECTURE.md
+      - Docs/GLOSSARY.md
   - id: named-session-yaml-format
     title: Specify the YAML file format and storage location for named sessions
     description:

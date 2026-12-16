@@ -372,6 +372,9 @@ run them without an isolated Application Support directory.
 
 ## Workspace and path resolution
 
+For definitions of windows, workspaces, documents, native window tab groups, and
+session restore, see [GLOSSARY.md](GLOSSARY.md).
+
 Local document links resolve URL encoding and heading fragments separately from
 filesystem paths. The text surface routes native link activation through the app
 so Launch Services cannot independently open the same click. In-place navigation
