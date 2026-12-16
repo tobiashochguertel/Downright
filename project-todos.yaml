@@ -408,3 +408,411 @@ todos:
       date: '2026-12-13'
       time: 18:20:02
       timezone: +01:00
+  - id: render-inline-html-images
+    title: Render raw inline HTML such as an `<img>` inside a heading
+    description:
+      short: |
+        Raw HTML inside a Markdown inline context is shown as literal source: a
+        heading like `# <img src="docs/specs/logo.svg" width="40" align="top"
+        alt="logo" /> shop-inventory` displays the whole tag as faint text next
+        to the title instead of the 40 pt logo.
+      long: |
+        Extend the conservative native HTML presentation to inline HTML inside
+        Markdown headings and inline spans, starting with `<img>` (`src`,
+        `width`, `height`, `align`, `alt`). A local image should render in place
+        at its declared size and vertical alignment, with alt text as fallback;
+        remote sources stay unfetched and inert. Source bytes and UTF-16
+        positions stay unchanged, the original tag reappears at the caret as in
+        safe HTML blocks, and unknown or unsafe markup remains literal. Expected
+        outcome: the sample heading shows the logo inline before `shop-inventory`.
+    status: todo
+    priority: medium
+    tags: [render, html, images, markdown]
+    created:
+      date: "2026-12-15"
+      time: "16:02:09"
+      timezone: "+01:00"
+    related_files:
+      - Sources/MarkdownCore/Parser.swift
+      - Sources/MarkdownCore/SafeHTML.swift
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Fragments/InlineImageDisplay.swift
+  - id: fix-sidebar-selection-hang
+    title: Fix the hang when selecting a different listed document in the sidebar
+    description:
+      short: |
+        Clicking a sidebar row for a document other than the currently shown
+        one hangs Downright instead of switching to it. Opening the same file
+        via CLI / AI agent hook works: the new document joins the sidebar,
+        becomes the active selection, and renders.
+      long: |
+        Reproduce with a workspace holding several listed documents, including
+        lazy-restored ones, and select an inactive row in the vertical sidebar
+        (check the horizontal strip too). The app must become responsive and
+        show that document's content and toolbar with its row marked active,
+        matching the path where the CLI / AI agent hook opens a document that is
+        added to the sidebar, selected, and rendered. Cover switching away and
+        back, including documents restored but never materialized, without losing
+        source or reading state. Expected outcome: selecting any listed document
+        activates it immediately with no hang.
+    status: todo
+    priority: high
+    tags: [sidebar, tabs, hang, bug]
+    created:
+      date: "2026-12-15"
+      time: "16:03:08"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/DocumentActivationService.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+  - id: fix-inline-code-rendering
+    title: Fix inline code rendering and add a background toggle and colour setting
+    description:
+      short: |
+        Inline code spans in paragraphs render awkwardly: the tinted background
+        around each span looks like an oversized/offset slab, the monospace
+        glyphs read unevenly against surrounding prose, and a span may sit
+        higher than its line so the line height is wrong. Spacing to adjacent
+        styled words also looks off.
+      long: |
+        The inline code pill is painted from `NSTextLayoutFragment.inlineCodePillBands`
+        using the line fragment's typographic bounds, `StyleSheet.inlineCodePadding`
+        and `inlineCodeBackground`; glyph attributes come from
+        `StyleSheet.inlineCodeFontAttributes` in `DecorationEngine`. Audit the
+        glyph size and baseline and the pill's vertical bounds so inline code
+        sits on the same text baseline, does not change the line height, and
+        keeps correct horizontal spacing next to plain, bold, italic and linked
+        text. Add a settings option to disable the inline-code background
+        (opt-out; keep it on by default) and to change its background colour in
+        the configuration dialog, persisted with typography preferences and
+        applied live.
+    notes: |
+      Acceptance criteria:
+      - Inline code glyphs share the paragraph baseline and do not increase or shift the paragraph's line height, including bold/italic/heading contexts and wrapped lines.
+      - The background/pill has correct vertical bounds and horizontal padding at all allowed sizes; spacing to neighboring plain/bold/italic/link text reads even on both sides.
+      - Settings → Typography offers an opt-out toggle for the inline code background (default remains on) and a background colour control; changes apply immediately to open documents and persist across restart.
+      - The inline-code sample in Settings reflects both settings; existing tests and theme contrast rules pass, with coverage for the layout and preferences.
+    status: todo
+    priority: medium
+    tags: [render, inline-code, typography, settings, bug]
+    created:
+      date: "2026-12-15"
+      time: "16:06:34"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/Theme/StyleSheet.swift
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/MarkdownRender/Engine/RenderMetrics.swift
+  - id: fix-source-view-inline-code-artifacts
+    title: Do not render inline-code pills or backgrounds in Source view
+    description:
+      short: |
+        In Source view, inline code spans and recognized path tokens still get
+        the rendered inline-code pill: a shaded background slab around path and
+        `code` runs. Source view should show the raw Markdown without these
+        rendering artefacts.
+      long: |
+        `.drInlineCode` is applied to inline code and path tokens in every mode
+        in `DecorationEngine`, and `ProseFragment.draw(at:in:)` / fragment draw
+        calls paint pills via `drawInlineCodePills` without checking the active
+        `DecorationPolicy`, so mode `.source` (which sets `rendersFragments =
+        false`) still draws the background and border from `InlineCodePill`.
+        Suppress pill drawing and any inline-code-only decoration whenever the
+        policy is source-shaped (Source view / Source Focus), keeping the raw
+        backticks, path text and uniform monospace source typography intact.
+        Expected outcome: no shaded slabs or borders around inline code or
+        paths in Source view; baselines, line height, selection and caret read
+        as plain source, while Document/Live view keeps its rendered pills.
+    notes: |
+      Acceptance criteria:
+      - In Source view, inline code spans (`...`) and recognized path tokens render as plain monospace source with no background fill, border edge, rounded pill, or extra padding; backticks remain visible.
+      - Source line height, baseline, selection, and caret geometry are unaffected by inline code/path spans and match surrounding source lines.
+      - The suppression applies to the whole Source view and Source Focus (source-shaped policy), not just selected text; switching back to Document/Live restores the inline-code pills/background and honors the background toggle and colour settings.
+      - Tests cover inline code and path tokens in Source mode (including wrapped lines and selection) asserting no pill bands are drawn and no `.drInlineCode` visual treatment leaks into source.
+    status: todo
+    priority: medium
+    tags: [source-view, inline-code, render, bug]
+    created:
+      date: "2026-12-15"
+      time: "16:11:38"
+      timezone: "+01:00"
+    related_files:
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/Fragments/FragmentBase.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/RenderContracts.swift
+  - id: fix-sidebar-theme-switch-readability
+    title: Keep sidebar document text readable after a dark/light theme switch
+    description:
+      short: |
+        After switching between dark and light theme appearance, the open
+        document sidebar keeps its old text colours: titles and paths render
+        nearly white on the light sidebar background (or the reverse) and are
+        unreadable until the rows are rebuilt.
+      long: |
+        `VerticalTabRowView` sets `titleLabel.textColor`, `subtitleLabel.textColor`
+        and `closeButton.contentTintColor` only in `init`. `applyStyle()` —
+        called when `styleSheet` changes — only updates the row's active/hover
+        background layer, so when ThemeStore / appearance changes update
+        `styleSheet`, row text and close tint stay on the previous palette.
+        Re-apply all row colours in `applyStyle()` from the current
+        `StyleSheet`, and audit sibling surfaces (horizontal tab chips, empty
+        and status chrome) for colours captured once at construction. Expected
+        outcome: sidebar titles, subtitles, active pill, hover and close control
+        are readable immediately after any light↔dark or named-theme switch.
+    notes: |
+      Acceptance criteria:
+      - After every light/ dark system appearance switch and named-theme switch, open-document sidebar titles and subtitles use the active theme's text/textFaint colours and remain legible against the row and sidebar backgrounds.
+      - Active row highlight, hover background and close-button tint update with the theme, including when rows are already present and the window is not reloaded.
+      - Both vertical sidebar placements and the collapsed rail are covered, and horizontal tab chips / other tab surfaces are checked for the same stale-colour capture.
+      - Regression tests cover a theme/appearance change with pre-existing rows and assert the label colours follow the new style sheet.
+    status: todo
+    priority: high
+    tags: [sidebar, theme, appearance, readability, bug]
+    created:
+      date: "2026-12-16"
+      time: "11:00:44"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/HorizontalTabsBarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ThemedWindowAppearance.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+  - id: audit-central-theme-colour-usage
+    title: Audit and centralize theme colour use across the app
+    description:
+      short: |
+        Check whether theme colours are owned in one central place and not
+        re-derived or hardcoded across views. Today `StyleSheet` and
+        `ThemeStore` exist, but views also capture `ThemeStore.shared.current`,
+        build `StyleSheet`s independently, and hardcode `NSColor`s, which is how
+        the sidebar kept stale text colours across a theme switch.
+      long: |
+        Audit the theme architecture for a single source of truth: tokens and
+        resolution in the renderer (`Theme`, `ThemePalette`, `CodeTheme`,
+        `ThemeStore`, `StyleSheet`), app propagation (`DocumentWindowController`,
+        `applyStyleSheet()`, `ThemedWindowAppearance`), and every view that
+        stores a `styleSheet` or reads `Preferences`/`ThemeStore` directly. Find
+        hardcoded colours, duplicated appearance resolution
+        (`NSApp.effectiveAppearance`, `followsSystemAppearance`), per-window
+        style construction and any view that sets colours only at init. Decide
+        the clean ownership layer, consolidate duplicated plumbing so colour
+        changes flow from the central theme/StyleSheet, and document the
+        contract. Expected outcome: no scattered theme colour definitions or
+        stale palette captures; a new colour or theme token is added in one
+        place and every surface updates on theme/system appearance changes.
+    notes: |
+      Acceptance criteria:
+      - An inventory of theme colour sources and consumers (files, hardcoded NSColor literals, direct ThemeStore/Preferences reads, per-view StyleSheet construction) is produced and the intended central ownership is documented.
+      - Hardcoded or duplicated theme colours are moved behind the central theme tokens/StyleSheet, with system semantic colours used only where intentionally required and no visual regressions.
+      - Views apply colours through the central style update path on theme/appearance changes rather than capturing them once at init; stale-colour paths like the sidebar bug have regression coverage.
+      - Architecture is clean and testable: adding or adjusting a palette token requires editing the central theme definition, and tests verify theme propagation.
+    status: todo
+    priority: medium
+    tags: [theme, architecture, cleanup, colours]
+    created:
+      date: "2026-12-16"
+      time: "11:01:10"
+      timezone: "+01:00"
+    related_files:
+      - Sources/MarkdownRender/Theme/ThemeStore.swift
+      - Sources/MarkdownRender/Theme/StyleSheet.swift
+      - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ThemedWindowAppearance.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+  - id: add-builtin-xdg-user-themes
+    title: Provide named built-in themes and XDG user themes with light/dark pairs
+    description:
+      short: |
+        Theme support is partial: bundled Paper Light, Solarized Light, Nord,
+        Warm Dark, High Contrast and System JSON themes plus user themes in
+        ~/Library/Application Support/Downright/Themes, with separate light/dark
+        choices and Follow system. Add missing editor-style built-ins such as
+        GitHub Light and Dark, discover user themes from an XDG config path
+        (~/.config/downright/themes or $XDG_CONFIG_HOME/downright/themes), and
+        let a theme provide both light and dark palettes for system switching.
+      long: |
+        Current implementation: `ThemeStore` loads bundled
+        `Sources/MarkdownRender/Themes/*.json` plus user JSON files from
+        `ThemeStore.userThemesDirectory` (Application Support/Themes,
+        hot-reloaded, with VS Code import); `Preferences` stores `themeName`,
+        `darkThemeName` and `followsSystemAppearance`; `AppDelegate` resolves
+        `themeName(for:)` on appearance changes. Gaps: built-in names lack a
+        GitHub-family pair, user themes are not discovered from the XDG config
+        path, and a theme file is a single-appearance palette rather than a
+        light+dark pair. Add polished built-in theme bundles (for example
+        GitHub Light/Dark, keeping Nord, Solarized, Paper, Warm Dark and High
+        Contrast), allow user themes under `$XDG_CONFIG_HOME/downright/themes`
+        (falling back to `~/.config/downright/themes`, with the existing
+        Application Support path still honoured/migrated), and extend the theme
+        format/selection so a theme can provide light and dark variants that
+        switch automatically with system appearance. Settings and menu theme
+        pickers should list them cleanly.
+    notes: |
+      Acceptance criteria:
+      - Built-in themes include named editor-style themes with both light and dark variants (at least GitHub Light and GitHub Dark; existing Paper Light, Warm Dark, Nord, Solarized Light, High Contrast and System remain valid).
+      - User theme JSON files placed in `$XDG_CONFIG_HOME/downright/themes` (default `~/.config/downright/themes`) are discovered, validated, hot-reloaded and selectable; existing Application Support/Themes users continue to work, with a clear precedence rule for duplicate names.
+      - A theme can declare both light and dark palettes/variants (or light/dark pairing is modelled cleanly), and when Follow system appearance is enabled macOS appearance switches select the matching variant without restart; turning it off keeps the chosen explicit variant.
+      - Theme validation and contrast checks apply to user themes, invalid files are skipped safely, and Settings/menu show readable display names and the active light/dark choice.
+      - Tests cover loading from both paths, duplicate precedence, light↔dark system switching, and contrast validation.
+    status: todo
+    priority: medium
+    tags: [theme, builtin-themes, xdg, settings, feature]
+    created:
+      date: "2026-12-16"
+      time: "11:01:30"
+      timezone: "+01:00"
+    related_files:
+      - Sources/MarkdownRender/Theme/ThemeStore.swift
+      - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/MarkdownRender/Theme/ThemeValidation.swift
+      - Sources/MarkdownRender/Theme/PreviewAppearance.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+  - id: glossary-windowing-terms
+    title: Write a code-grounded glossary for windowing terms (Session, Workspace, Document, ...)
+    description:
+      short: |
+        "Session" and "window" mean several things at once in this codebase —
+        before building named save/load sessions we need one shared vocabulary
+        that describes what is actually implemented, not what we assume.
+      long: |
+        Create `Docs/GLOSSARY.md` that defines the terms the windowing model
+        lives on. Start from the terms that matter for named sessions —
+        Session, Workspace, Window, Document, Window Tab Group, Document
+        State, Active Document, Session Snapshot/Restore, App instance —
+        and add any term discovered while reading the code (e.g. legacy
+        session shapes, offscreen documents).
+
+        Ground every term in the implementation first: read the owning code,
+        then write the definition in natural language. Support each term (or
+        term cluster) with diagrams — Mermaid, PlantUML and C4 may be mixed,
+        whichever fits the relationship — and cite the relevant source files
+        with line numbers so a reader can jump to the code. Link the glossary
+        from `Docs/ARCHITECTURE.md` so it is discoverable.
+
+        The terms split cleanly across independent readers, so this is a good
+        candidate for parallel background agents (one agent per term cluster,
+        each returning a draft entry with citations; one editor merges them
+        into a consistent voice).
+    notes: |
+      Acceptance criteria:
+      - `Docs/GLOSSARY.md` exists and defines at minimum: Session, Workspace, Window, Document, Window Tab Group, Document State, Active Document, Session Snapshot/Restore, App instance — plus any term found while researching (e.g. legacy session record, offscreen document).
+      - Each definition states what the term means in today's code (type/owner), not a generic industry definition, and names the Swift type/file it maps to.
+      - Each term cites source files with line numbers; diagrams (Mermaid, PlantUML, or C4 — mixed is fine) illustrate the workspace→document containment, window tab group, and session snapshot/restore relationships.
+      - Glossary is linked from `Docs/ARCHITECTURE.md`; definitions and code references were verified against the current checkout, and stale terms (e.g. the legacy one-document-per-window model) are labelled as such.
+    status: todo
+    priority: high
+    tags: [docs, glossary, session, research]
+    created:
+      date: "2026-12-16"
+      time: "11:21:22"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindow.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/AI/DocumentStateStore.swift
+      - Docs/ARCHITECTURE.md
+  - id: named-session-yaml-format
+    title: Specify the YAML file format and storage location for named sessions
+    description:
+      short: |
+        Named sessions need a documented on-disk format before Save/Load can
+        be built — a YAML document distinct from the autosaved session.json.
+      long: |
+        Specify the saved-session file as a spec doc under `Docs/` (or a
+        section in `Docs/ARCHITECTURE.md`): the YAML schema (version field,
+        session name, saved-at timestamp, workspaces in front-to-back order
+        with frame, full screen, active document index, per-document path and
+        mode, and window tab group membership), where files live (e.g. a
+        Sessions directory under Application Support, and whether arbitrary
+        paths are allowed via open/save panels), naming rules, and how
+        forward/backward compatibility works (unknown fields, format version,
+        relation to the `session.json` autosave which stays untouched).
+        Expected outcome: an implementer can build Save and Load from the spec
+        alone, and a hand-written YAML session file can be reviewed and
+        validated.
+    notes: |
+      Acceptance criteria:
+      - A spec document defines the YAML schema field-by-field with types, optionality and defaults, and includes a complete example file.
+      - Storage location, file naming, format versioning and unknown-field handling are specified, including how a saved session relates to (and never overwrites) the `session.json` autosave.
+      - The spec states what happens on load when document paths are missing (align with the session restore precedent: name missing files, count the rest) and when window frames/Spaces no longer exist.
+      - Terminology in the spec uses the glossary terms from `glossary-windowing-terms`.
+    status: todo
+    priority: medium
+    tags: [session, yaml, spec, docs]
+    created:
+      date: "2026-12-16"
+      time: "11:21:22"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Docs/ARCHITECTURE.md
+    references:
+      - target: glossary-windowing-terms
+        kind: todo
+        relation: depends-on
+        title: Glossary terms the spec is written in
+  - id: save-load-named-session
+    title: Save and reload the current windows as a named YAML session
+    description:
+      short: |
+        Editors' Save/Load Session equivalent: capture all open workspaces
+        (windows + their documents) into a named YAML file, and reopen that
+        file later to get the same windows and documents back.
+      long: |
+        Implement the format from `named-session-yaml-format`: a Save Session
+        command (File menu + command table, and a `down` CLI path consistent
+        with existing flags) that serializes every live workspace — frame,
+        full screen, tab group membership, active document, ordered document
+        list with path and mode — to a named YAML file, and a Load Session
+        command that reads one and rebuilds the workspaces. Missing files
+        follow the session restore precedent (name the first few, count the
+        rest; files that exist still open). Decide and implement whether Load
+        merges into the current session or replaces it, and whether it runs
+        inside a running app or at launch.
+    notes: |
+      Acceptance criteria:
+      - File menu (and command table) offer Save Session… / Load Session…; saving writes a spec-valid YAML file containing every open workspace with its documents, order, active document, frame/fullscreen and tab group.
+      - Loading a saved file recreates the workspaces and documents: order, active document and tab grouping preserved; a saved session round-trips (save → change → load restores the saved state).
+      - Missing document files are reported once (naming up to six, counting the rest) and existing files still open; a malformed or wrong-version YAML is rejected with a readable error, never a partial silent restore.
+      - `down` can save/load a named session; the YAML file is human-readable/diffable per the spec, tests cover serialization and restore, and the feature is documented (CHANGELOG unreleased entry + help text).
+    status: todo
+    priority: medium
+    tags: [session, yaml, feature, menu, cli]
+    created:
+      date: "2026-12-16"
+      time: "11:21:22"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Sources/DownrightApp/AI/DocumentStateStore.swift
+    references:
+      - target: named-session-yaml-format
+        kind: todo
+        relation: depends-on
+        title: YAML schema this implements
+      - target: glossary-windowing-terms
+        kind: todo
+        relation: relates-to
+        title: Shared vocabulary

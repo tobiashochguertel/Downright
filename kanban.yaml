@@ -4,8 +4,18 @@ board:
       todos:
         - release-inactive-document-surfaces
         - remove-test-seams
+        - render-inline-html-images
+        - fix-source-view-inline-code-artifacts
+        - audit-central-theme-colour-usage
+        - add-builtin-xdg-user-themes
+        - named-session-yaml-format
+        - save-load-named-session
     - name: next
-      todos: []
+      todos:
+        - fix-sidebar-selection-hang
+        - fix-sidebar-theme-switch-readability
+        - glossary-windowing-terms
+        - fix-inline-code-rendering
     - name: in-progress
       todos: []
       wip_limit: 3
