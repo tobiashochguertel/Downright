@@ -72,6 +72,12 @@ final class Preferences {
         /// fill alone is faint on a dark ground. Off leaves the tint only,
         /// which some readers find quieter between the words either side.
         var inlineCodeBorders: Bool = true
+        /// Draw the tinted background behind inline code words. On by default;
+        /// turning it off leaves the monospace code words without a pill.
+        var inlineCodeBackgroundEnabled: Bool = true
+        /// Optional `#rrggbb` override for the inline code background. `nil`
+        /// uses the active theme's palette colour.
+        var inlineCodeBackgroundColor: String?
         /// Source-wrapped prose reads as one paragraph while source bytes stay intact.
         var reflowHardWrappedParagraphs: Bool = true
         /// Single newlines inside a paragraph render as line breaks (the
@@ -174,6 +180,10 @@ final class Preferences {
             typographicSubstitution = get(.typographicSubstitution, false)
             showInvisibles = get(.showInvisibles, false)
             inlineCodeBorders = get(.inlineCodeBorders, true)
+            inlineCodeBackgroundEnabled = get(.inlineCodeBackgroundEnabled, true)
+            inlineCodeBackgroundColor = try? c.decode(
+                String.self, forKey: .inlineCodeBackgroundColor
+            )
             reflowHardWrappedParagraphs = get(.reflowHardWrappedParagraphs, true)
             preserveSoftLineBreaks = get(.preserveSoftLineBreaks, false)
             keepTablesRendered = get(.keepTablesRendered, false)

@@ -895,6 +895,9 @@ public final class DecorationEngine {
                     )
                 }
                 apply(attributes, to: span.contentRange, state: &state)
+                if !discardsTypography {
+                    applyInlineCodeAir(span, state: &state)
+                }
             case .link(let destination, _):
                 applyLink(destination, span: span, state: &state)
             case .autolink(let destination):
@@ -956,6 +959,36 @@ public final class DecorationEngine {
                 applyInlines(span.children, context: context, blockFont: blockFont,
                              bold: bold, italic: italic, state: &state)
             }
+        }
+    }
+
+    /// Reserves the configured air around an inline code span in layout, not
+    /// just in paint. Kerning the neighbouring source characters widens the
+    /// gap before and after the code without touching a single source
+    /// character; zero-width hidden markers cannot carry kerning (TextKit
+    /// ignores it on a zero-width joiner), so the spacing lands on the real
+    /// characters beside the span. The pill then fills exactly this reserved
+    /// air, so its background cannot creep over the neighbouring word.
+    private func applyInlineCodeAir(_ span: InlineSpan, state: inout DecorateState) {
+        let pad = styleSheet.inlineCodePadding
+        guard pad > 0, span.contentRange.length > 0 else { return }
+        if span.range.location > 0 {
+            apply(
+                [.kern: pad, .drInlineCodeLead: pad],
+                to: NSRange(location: span.range.location - 1, length: 1),
+                state: &state
+            )
+        }
+        // Kerning the last code glyph pushes the following marker and text
+        // right by the trailing air without putting any kern on the next word.
+        let last = NSRange(location: span.contentRange.upperBound - 1, length: 1)
+        apply([.kern: pad, .drInlineCodeTrail: pad], to: last, state: &state)
+        if span.range.location > 0 {
+            apply(
+                [.drInlineCodeLead: pad],
+                to: NSRange(location: span.contentRange.location, length: 1),
+                state: &state
+            )
         }
     }
 

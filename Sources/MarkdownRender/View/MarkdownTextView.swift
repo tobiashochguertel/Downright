@@ -232,6 +232,7 @@ public final class MarkdownTextView: NSTextView {
                 || oldValue.measureWidth != styleSheet.measureWidth
                 || oldValue.baselineGrid != styleSheet.baselineGrid
                 || oldValue.mathPointSize != styleSheet.mathPointSize
+                || oldValue.inlineCodePadding != styleSheet.inlineCodePadding
             if geometryChanged {
                 rebuildEverything()
             } else {

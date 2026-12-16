@@ -351,7 +351,10 @@ final class DocumentWindowController: NSWindowController {
         return StyleSheet(
             theme: configuredTheme,
             appearance: appearance,
-            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders
+            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders,
+            inlineCodeBackgroundEnabled: Preferences.shared.values.inlineCodeBackgroundEnabled,
+            inlineCodeBackgroundOverride: Preferences.shared.values.inlineCodeBackgroundColor
+                .flatMap { NSColor(hexString: $0) }
         )
     }
 

@@ -71,6 +71,8 @@ public enum RenderMetrics {
     /// Corner of an inline code pill.  Smaller than a fenced block's: the pill
     /// is one line tall, and at the block's radius it reads as a lozenge.
     public static let inlineCodeCornerRadius: CGFloat = 3
+    /// Vertical air above and below the inline code glyph box inside its pill.
+    public static let inlineCodePillPadY: CGFloat = 1.5
 
     /// Page background above and below a fenced block.
     ///

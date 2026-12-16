@@ -263,6 +263,7 @@ enum PreferenceRow {
     case stepper(String, help: String?, range: ClosedRange<Double>, step: Double, get: () -> Double, set: (Double) -> Void)
     case choice(String, help: String?, options: [String], get: () -> ChoiceSelection, set: (Int) -> Void)
     case text(String, help: String?, get: () -> String, set: (String) -> Void)
+    case color(String, help: String?, get: () -> String, set: (String) -> Void)
     case button(String, () -> Void)
     case section(String)
     case note(String)
@@ -293,7 +294,8 @@ enum PreferenceRow {
     var searchableText: String {
         switch self {
         case .toggle(let title, let help, _, _),
-             .text(let title, let help, _, _):
+             .text(let title, let help, _, _),
+             .color(let title, let help, _, _):
             return [title, help ?? ""].joined(separator: " ")
         case .stepper(let title, let help, _, _, _, _):
             return [title, help ?? ""].joined(separator: " ")
@@ -415,7 +417,7 @@ private final class FlippedStackView: NSStackView {
 /// The document's own typography, rendered at the size and weight the reader
 /// has chosen: a heading, a sentence with a link and inline code, and a line of
 /// source. Without it, choosing a font means finding a document to look at.
-private final class TypographyPreviewView: NSView {
+final class TypographyPreviewView: NSView {
     private let heading = NSTextField(labelWithString: "")
     private let prose = NSTextField(labelWithString: "")
     private let code = NSTextField(labelWithString: "")
@@ -461,6 +463,14 @@ private final class TypographyPreviewView: NSView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: 520, height: 150) }
 
+    /// Background painted behind the sample's inline-code words, for tests.
+    var inlineCodeSampleBackgroundForTesting: NSColor? {
+        let sample = prose.attributedStringValue
+        let range = (sample.string as NSString).range(of: "inline code")
+        guard range.location != NSNotFound else { return nil }
+        return sample.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? NSColor
+    }
+
     private func refresh() {
         let sheet = DocumentWindowController.baseStyleSheet(
             theme: ThemeStore.shared.current,
@@ -489,6 +499,9 @@ private final class TypographyPreviewView: NSView {
         ))
         var codeAttributes = sheet.inlineCodeFontAttributes(blockPointSize: sheet.bodyFont().pointSize)
         codeAttributes[.foregroundColor] = sheet.text
+        if sheet.inlineCodeBackgroundEnabled {
+            codeAttributes[.backgroundColor] = sheet.inlineCodeBackground
+        }
         sentence.append(NSAttributedString(string: "inline code", attributes: codeAttributes))
         prose.attributedStringValue = sentence
 
@@ -788,6 +801,21 @@ final class PreferencesPane: NSViewController, PreferenceSearchable {
             objc_setAssociatedObject(field, &PreferencesPane.handlerKey, handler, .OBJC_ASSOCIATION_RETAIN)
 
             let row = formRow(title: title, controls: [field])
+            return labelled(row, help: help)
+
+        case .color(let title, let help, let get, let set):
+            let well = NSColorWell()
+            well.color = NSColor(hexString: get()) ?? .controlBackgroundColor
+            well.isContinuous = true
+            well.setAccessibilityLabel(title)
+            if let help { well.setAccessibilityHelp(help) }
+            let handler = ActionHandler { set(well.color.themeColorHex) }
+            well.target = handler
+            well.action = #selector(ActionHandler.run)
+            objc_setAssociatedObject(well, &PreferencesPane.handlerKey, handler, .OBJC_ASSOCIATION_RETAIN)
+            well.widthAnchor.constraint(equalToConstant: 44).isActive = true
+
+            let row = formRow(title: title, controls: [well])
             return labelled(row, help: help)
 
         case .button(let title, let action):
@@ -1136,6 +1164,23 @@ enum PreferencesForms {
         alert.runModal()
     }
 
+    /// The colour shown by the inline-code colour well: the persisted
+    /// override when valid, otherwise the active theme palette's resolved
+    /// inline-code background.
+    @MainActor
+    static func inlineCodeBackgroundHex() -> String {
+        if let stored = Preferences.shared.values.inlineCodeBackgroundColor,
+           NSColor(hexString: stored) != nil {
+            return stored
+        }
+        let appearance = NSApp?.effectiveAppearance ?? NSAppearance.currentDrawing()
+        let sheet = DocumentWindowController.baseStyleSheet(
+            theme: ThemeStore.shared.current,
+            appearance: appearance
+        )
+        return sheet.inlineCodeBackground.themeColorHex
+    }
+
     @MainActor
     static func typography() -> [PreferenceRow] {
         [
@@ -1284,6 +1329,14 @@ enum PreferencesForms {
                      range: 0...12, step: 1,
                      get: { Double(Preferences.shared.values.typography.inlineCodePadding) },
                      set: { value in Preferences.shared.update { $0.typography.inlineCodePadding = CGFloat(value) } }),
+            .toggle(L10n.tr("Show inline code background"),
+                    help: L10n.tr("Draw the tinted background behind inline code words. Turn off to keep code words in their monospace face without a background."),
+                    get: { Preferences.shared.values.inlineCodeBackgroundEnabled },
+                    set: { value in Preferences.shared.update { $0.inlineCodeBackgroundEnabled = value } }),
+            .color(L10n.tr("Inline code background color"),
+                   help: L10n.tr("The colour behind inline code words. Defaults to the active theme's palette colour."),
+                   get: { PreferencesForms.inlineCodeBackgroundHex() },
+                   set: { value in Preferences.shared.update { $0.inlineCodeBackgroundColor = value } }),
             .toggle(L10n.tr("Ligatures"), help: nil,
                     get: { Preferences.shared.values.typography.monoLigatures },
                     set: { value in Preferences.shared.update { $0.typography.monoLigatures = value } }),

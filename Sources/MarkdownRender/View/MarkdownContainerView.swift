@@ -336,8 +336,7 @@ public final class MarkdownContainerView: NSView {
         // §11.2: the palette is derived from `NSColor` system colours, so a
         // light/dark or Increase Contrast change is a stylesheet rebuild, not
         // a theme reload.
-        textView.styleSheet = StyleSheet(theme: textView.styleSheet.theme,
-                                         appearance: effectiveAppearance)
+        textView.styleSheet = textView.styleSheet.rebuilding(appearance: effectiveAppearance)
         scrollView.backgroundColor = textView.styleSheet.background
         gutter.reload()
         needsLayout = true

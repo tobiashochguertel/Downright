@@ -68,6 +68,11 @@ public struct StyleSheet {
     /// and pushing the fill brighter turns it into a slab.  Some readers prefer
     /// the quieter fill, so the edge is a choice rather than a constant.
     public var inlineCodeBorders: Bool
+    /// Whether an inline code span gets a tinted background band.
+    public var inlineCodeBackgroundEnabled: Bool
+    /// A reader-chosen background override; `inlineCodeBackground` already
+    /// resolves this over the theme palette.
+    public var inlineCodeBackgroundOverride: NSColor?
     public var railTick: NSColor
     public var railTickCurrent: NSColor
     public var quoteRule: NSColor
@@ -122,12 +127,16 @@ public struct StyleSheet {
         theme: Theme,
         appearance: NSAppearance,
         reduceMotionOverride: Bool? = nil,
-        inlineCodeBorders: Bool = true
+        inlineCodeBorders: Bool = true,
+        inlineCodeBackgroundEnabled: Bool = true,
+        inlineCodeBackgroundOverride: NSColor? = nil
     ) {
         self.theme = theme
         self.revision = ThemeStore.shared.revision
         self.appearance = appearance
         self.inlineCodeBorders = inlineCodeBorders
+        self.inlineCodeBackgroundEnabled = inlineCodeBackgroundEnabled
+        self.inlineCodeBackgroundOverride = inlineCodeBackgroundOverride
 
         let workspace = NSWorkspace.shared
         // A non-nil override is used by deterministic previews and tests. It
@@ -221,7 +230,8 @@ public struct StyleSheet {
         link = resolver.resolve(palette.link)
         rule = resolver.resolve(palette.rule, towards: resolvedText, if: boost)
         codeBackground = resolver.resolve(palette.codeBackground)
-        inlineCodeBackground = resolver.resolve(palette.inlineCodeBackground)
+        inlineCodeBackground = inlineCodeBackgroundOverride
+            ?? resolver.resolve(palette.inlineCodeBackground)
         codeRule = resolver.resolve(palette.codeRule, towards: resolvedText, if: boost)
         railTick = resolver.resolve(palette.railTick, towards: resolvedText, if: boost)
         railTickCurrent = resolver.resolve(palette.railTickCurrent, towards: resolvedText, if: boost)
@@ -302,6 +312,18 @@ public struct StyleSheet {
     /// Air each side of an inline code pill, from the typography settings.
     public var inlineCodePadding: CGFloat {
         min(12, max(0, theme.typography.inlineCodePadding))
+    }
+
+    /// Rebuilds the sheet for a different system appearance while keeping the
+    /// reader's app-level inline-code choices.
+    public func rebuilding(appearance: NSAppearance) -> StyleSheet {
+        StyleSheet(
+            theme: theme,
+            appearance: appearance,
+            inlineCodeBorders: inlineCodeBorders,
+            inlineCodeBackgroundEnabled: inlineCodeBackgroundEnabled,
+            inlineCodeBackgroundOverride: inlineCodeBackgroundOverride
+        )
     }
 
     /// Font plus `.ligature`, because a ligature toggle is not purely a font

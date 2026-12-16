@@ -62,24 +62,71 @@ extension NSTextLayoutFragment {
             let bounds = line.typographicBounds
             string.enumerateAttribute(.drInlineCode, in: lineRange) { value, range, _ in
                 guard value != nil else { return }
-                let leading = line.locationForCharacter(at: range.location).x
+                // TextKit reports the first glyph after a kerned neighbour half
+                // a kern early; the lead metadata records the kerning we put
+                // on the preceding source character so the band starts at the
+                // real glyph edge. The trailing edge includes the trailing kern
+                // on the last code glyph, so subtract it to get the glyph end.
+                let leadCorrection = inlineCodeLeadCorrection(
+                    in: string, before: range.location, lineRange: lineRange
+                )
+                let trailPad = CGFloat(
+                    (string.attribute(
+                        .drInlineCodeTrail, at: range.upperBound - 1, effectiveRange: nil
+                    ) as? NSNumber)?.doubleValue ?? 0
+                )
+                let leading = line.locationForCharacter(at: range.location).x + leadCorrection
                 let trailing = line.trailingEdge(
                     after: range.upperBound, past: leading, in: lineRange, bounds: bounds
-                )
+                ) - trailPad / 2
                 guard trailing > leading else { return }
-                // The line's own box, which is what the pills on consecutive
-                // lines are measured against. Deriving the band from the font's
-                // ascent and descent instead put it off-centre against the text
-                // and pushed it out of the fragment's drawing surface.
+                // Draw the pill around the inline-code glyphs, not the full
+                // paragraph line box. The line box includes leading for the
+                // body face, which made every code word sit in a tall slab
+                // unrelated to its own glyph height. Measure the code font's
+                // ascent and descent from the line's baseline, add a small
+                // vertical pad, and clamp to the line box so adjacent lines
+                // never paint over one another. The x extents already include
+                // the layout air reserved by DecorationEngine's marker kern.
+                let font = string.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont
+                let localBaseline = line.locationForCharacter(at: range.location).y
+                let baseline = bounds.minY + localBaseline
+                let glyphTop = baseline - (font?.ascender ?? (bounds.maxY - baseline))
+                let glyphBottom = baseline - (font?.descender ?? (bounds.minY - baseline))
+                let verticalPad = RenderMetrics.inlineCodePillPadY
+                let minY = max(bounds.minY, glyphTop - verticalPad)
+                let maxY = min(bounds.maxY, glyphBottom + verticalPad)
                 bands.append(CGRect(
                     x: point.x + leading - padX,
-                    y: point.y + bounds.minY + textOffset,
+                    y: point.y + minY + textOffset,
                     width: trailing - leading + padX * 2,
-                    height: bounds.height
+                    height: max(1, maxY - minY)
                 ))
             }
         }
         return bands
+    }
+
+    /// Half of the kerning placed on the source character before an inline
+    /// code span, which TextKit omits from the first glyph's reported offset.
+    /// Walking back over the zero-width hidden marker joiners finds that
+    /// character in the same line; absent metadata means no correction.
+    private func inlineCodeLeadCorrection(
+        in string: NSAttributedString, before location: Int, lineRange: NSRange
+    ) -> CGFloat {
+        var index = location - 1
+        let ns = string.string as NSString
+        while index >= lineRange.location && index < ns.length {
+            if ns.character(at: index) == 0x2060 {
+                index -= 1
+                continue
+            }
+            guard let number = string.attribute(
+                .drInlineCodeLead, at: index, effectiveRange: nil
+            ) as? NSNumber else { return 0 }
+            return CGFloat(number.doubleValue) / 2
+        }
+        return 0
     }
 
     /// One box per invisible character this fragment lays out, in the same
@@ -163,7 +210,7 @@ extension NSTextLayoutFragment {
         // A selected paragraph is already marked by the selection fill. Drawing
         // the pill over it stacks a rounded box on the highlight, which is what
         // made a selected code word look like a box inside the text.
-        guard !suppress else { return }
+        guard styleSheet.inlineCodeBackgroundEnabled, !suppress else { return }
         let bands = inlineCodePillBands(
             at: point, textOffset: textOffset, padX: styleSheet.inlineCodePadding
         )
@@ -188,6 +235,7 @@ extension NSTextLayoutFragment {
         styleSheet: StyleSheet,
         in cg: CGContext
     ) {
+        guard styleSheet.inlineCodeBackgroundEnabled else { return }
         let path = CGPath(
             roundedRect: band.insetBy(dx: 0.5, dy: 0.5),
             cornerWidth: RenderMetrics.inlineCodeCornerRadius,

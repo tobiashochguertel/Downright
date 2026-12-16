@@ -504,12 +504,22 @@ todos:
       - The background/pill has correct vertical bounds and horizontal padding at all allowed sizes; spacing to neighboring plain/bold/italic/link text reads even on both sides.
       - Settings → Typography offers an opt-out toggle for the inline code background (default remains on) and a background colour control; changes apply immediately to open documents and persist across restart.
       - The inline-code sample in Settings reflects both settings; existing tests and theme contrast rules pass, with coverage for the layout and preferences.
-    status: todo
+    status: done
     priority: medium
     tags: [render, inline-code, typography, settings, bug]
     created:
       date: "2026-12-15"
       time: "16:06:34"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-16'
+          time: "23:45:00"
+          timezone: "+01:00"
+        text: 'Fixed inline code geometry and added background controls. The pill band now measures the code font ascent/descent from the line baseline with a 1.5pt inset, clamped to the line box, instead of filling the whole line height. DecorationEngine reserves the configured inlineCodePadding in layout via kerning on adjacent source characters (with lead/trail metadata correcting TextKit''s half-kern offset), so the background ends at the source space instead of creeping over neighbouring plain/bold/italic/link text; baseline and line height stay unchanged, including headings and wrapped lines. Added Preferences inlineCodeBackgroundEnabled (default true) and inlineCodeBackgroundColor override; Settings → Typography exposes a toggle and NSColorWell, StyleSheet resolves the override and preserves it across appearance rebuilds, and the typography preview shows/tints the code sample accordingly. Tests cover baseline/line height, layout padding/band bounds, pixel rendering on/off and override colour, preference round-trip, live document application, settings rows and preview sample.'
+    updated:
+      date: '2026-12-16'
+      time: "23:45:00"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/Support/Preferences.swift

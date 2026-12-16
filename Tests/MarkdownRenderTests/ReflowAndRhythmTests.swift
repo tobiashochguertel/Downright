@@ -689,11 +689,14 @@ private func composite(_ color: NSColor, over background: NSColor) -> NSColor {
             guard let band = bands.first else { return true }
             let line = try? #require(fragment.textLineFragments.first { $0.typographicBounds.intersects(band) })
             guard let line else { return true }
-            // Vertically the band *is* the line, and horizontally it bounds the
-            // run with a hair of air on each side — never the whole measure,
-            // and never a rectangle floating in a line of its own.
-            #expect(abs(band.minY - line.typographicBounds.minY) < 0.01)
-            #expect(abs(band.height - line.typographicBounds.height) < 0.01)
+            // Vertically the band hugs the code glyphs inside the line box
+            // (never the whole paragraph line, which read as a tall slab), and
+            // horizontally it bounds the run with a hair of air on each side —
+            // never the whole measure, and never floating in a line of its own.
+            #expect(band.minY >= line.typographicBounds.minY - 0.01)
+            #expect(band.maxY <= line.typographicBounds.maxY + 0.01)
+            #expect(band.height < line.typographicBounds.height, "the pill must not fill the line box")
+            #expect(band.height > 8, "the pill still covers the code glyphs")
             #expect(band.width > 8 && band.width < line.typographicBounds.width)
             #expect(band.minX >= -NSTextLayoutFragment.inlineCodePillPadX)
             checked = true

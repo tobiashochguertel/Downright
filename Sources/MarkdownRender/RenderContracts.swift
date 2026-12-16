@@ -205,6 +205,12 @@ extension NSAttributedString.Key {
     public static let drSpeechHighlight = NSAttributedString.Key("drSpeechHighlight")
     /// Inline-code content that receives a padded rounded background.
     public static let drInlineCode = NSAttributedString.Key("drInlineCode")
+    /// Leading/trailing air reserved around an inline code span by the
+    /// decoration pass. The pill reads these to align its painted band with
+    /// the layout and to correct TextKit's half-kern glyph-offset quirk on the
+    /// first glyph after a kerned neighbour.
+    public static let drInlineCodeLead = NSAttributedString.Key("drInlineCodeLead")
+    public static let drInlineCodeTrail = NSAttributedString.Key("drInlineCodeTrail")
     /// Source range temporarily shown as a flat, monospaced editing region.
     public static let drSourceFocus = NSAttributedString.Key("drSourceFocus")
     /// Marks spaces and tabs when the host asks the renderer to show them.
@@ -709,6 +715,20 @@ public struct Theme: Codable, Sendable, Equatable {
 // MARK: - Colour helpers
 
 extension NSColor {
+    /// The colour as `#rrggbb` (or `#rrggbbaa` when not opaque), for settings
+    /// rows and persisted colour overrides.
+    public var themeColorHex: String {
+        let color = usingColorSpace(.sRGB) ?? self
+        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        let base = String(
+            format: "#%02x%02x%02x",
+            byte(color.redComponent), byte(color.greenComponent), byte(color.blueComponent)
+        )
+        return color.alphaComponent < 0.999
+            ? base + String(format: "%02x", byte(color.alphaComponent))
+            : base
+    }
+
     public convenience init?(hexString: String) {
         var s = hexString.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("#") { s.removeFirst() }

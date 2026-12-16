@@ -52,7 +52,10 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
             theme: configured,
             appearance: appearance,
             reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil,
-            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders
+            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders,
+            inlineCodeBackgroundEnabled: Preferences.shared.values.inlineCodeBackgroundEnabled,
+            inlineCodeBackgroundOverride: Preferences.shared.values.inlineCodeBackgroundColor
+                .flatMap { NSColor(hexString: $0) }
         )
     }
 

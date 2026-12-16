@@ -165,6 +165,10 @@
 "Inline code spacing" = "行内代码间距";
 "Set code words in a different monospace family from code blocks. Preset uses the family above." = "为行内代码单独选择等宽字体。选择“预设”则沿用上方的等宽字体。";
 "Air on each side of a code word. The pill is measured from the glyphs, so this is the whole gap to the words beside it." = "代码词两侧的留白。底色块按字形测量，因此这就是与相邻单词之间的全部间距。";
+"Show inline code background" = "显示行内代码背景";
+"Draw the tinted background behind inline code words. Turn off to keep code words in their monospace face without a background." = "为行内代码词绘制底色背景。关闭后保留等宽代码词，但不绘制背景。";
+"Inline code background color" = "行内代码背景颜色";
+"The colour behind inline code words. Defaults to the active theme's palette colour." = "行内代码词后的颜色。默认使用当前主题的调色板颜色。";
 "Book" = "书籍";
 "Dense" = "紧凑";
 "Custom" = "自定义";

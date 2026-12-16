@@ -12,8 +12,24 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+### Added
+
+- **Inline code background controls.** Settings → Typography now has a
+  **Show inline code background** toggle (on by default) and an **Inline code
+  background colour** well (defaulting to the active theme's palette colour).
+  Changes apply to open documents immediately and are kept in your preferences.
+  Turning the background off leaves inline code in its monospace face with no
+  tinted band.
+
 ### Fixed
 
+- **Inline code sits cleanly inside its paragraph.** The tinted background
+  previously filled the whole line box, which read as a tall slab around each
+  code word and could creep over the words beside it. It now hugs the code
+  glyphs with a small vertical inset, follows the line's real baseline, and the
+  configured spacing is reserved in layout so the background stops at the
+  neighbouring word. Line height is unchanged in body text, bold/italic spans,
+  links, headings and wrapped lines.
 - **Selecting another open document in the tab sidebar** no longer freezes the
   window. A row click refreshed the tab list by destroying and rebuilding every
   row while AppKit was still tracking the click; sidebar rows and horizontal
