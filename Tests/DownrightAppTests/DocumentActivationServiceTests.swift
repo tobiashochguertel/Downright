@@ -102,11 +102,18 @@ struct DocumentActivationServiceTests {
             let sidebar = try #require(documents[0].verticalTabsSidebar)
             sidebar.layoutSubtreeIfNeeded()
             #expect(sidebar.rowCountForTesting == 2)
-            let point = try #require(sidebar.rowClickPointForTesting(ObjectIdentifier(documents[1])))
+            let second = ObjectIdentifier(documents[1])
+            let clickedRow = try #require(sidebar.rowViewForTesting(second))
+            let point = try #require(sidebar.rowClickPointForTesting(second))
 
             try WindowInput(window).click(at: point)
 
             #expect(workspace.active === documents[1])
+            #expect(
+                sidebar.rowViewForTesting(second) === clickedRow,
+                "activation must update the clicked row, not rebuild it during mouse-down"
+            )
+            #expect(clickedRow.superview != nil, "the clicked row stays in the hierarchy")
         }
     }
 }

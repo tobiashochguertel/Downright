@@ -67,6 +67,14 @@ final class VerticalTabsSidebarView: NSView {
         return row.convert(NSPoint(x: row.bounds.minX + 3, y: row.bounds.midY), to: nil)
     }
 
+    /// Test seam: the row view showing `id`, so a test can prove a click on an
+    /// inactive row keeps the clicked view in the hierarchy.
+    func rowViewForTesting(_ id: ObjectIdentifier) -> NSView? {
+        rows.first(where: { $0.id == id })
+    }
+
+    var rowOrderForTesting: [ObjectIdentifier] { rows.map(\.id) }
+
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
         super.init(frame: .zero)
@@ -122,21 +130,50 @@ final class VerticalTabsSidebarView: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// Reuses the row view for a document across changes to its title or
+    /// active state. Rebuilding every row during a mouse-down destroyed the
+    /// view AppKit was still tracking, so selecting an inactive row froze the
+    /// window before the click could finish.
     func update(items: [OpenDocumentsModel.Item]) {
         self.items = items
-        for row in rows { row.removeFromSuperview() }
-        rows = []
+        let existing = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var nextRows: [VerticalTabRowView] = []
+        nextRows.reserveCapacity(items.count)
         for item in items {
-            let row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
-            row.onSelect = { [weak self] id in self?.onSelect?(id) }
-            row.onDragEnded = { [weak self] windowPoint in
-                self?.finishDrag(of: row, at: windowPoint)
+            if let row = existing[item.id] {
+                row.update(item: item)
+                nextRows.append(row)
+            } else {
+                let row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
+                row.onSelect = { [weak self] id in self?.onSelect?(id) }
+                row.onDragEnded = { [weak self] windowPoint in
+                    self?.finishDrag(of: row, at: windowPoint)
+                }
+                row.onClose = { [weak self] id in self?.onClose?(id) }
+                nextRows.append(row)
             }
-            row.onClose = { [weak self] id in self?.onClose?(id) }
-            stack.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12).isActive = true
-            rows.append(row)
         }
+        let retained = Set(nextRows.map(\.id))
+        for row in rows where !retained.contains(row.id) {
+            row.widthConstraint?.isActive = false
+            row.removeFromSuperview()
+        }
+        for row in nextRows where row.widthConstraint == nil {
+            stack.addArrangedSubview(row)
+            let width = row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12)
+            width.isActive = true
+            row.widthConstraint = width
+        }
+        let currentOrder = stack.arrangedSubviews
+        if currentOrder.count != nextRows.count
+            || zip(currentOrder, nextRows).contains(where: { $0 !== $1 })
+        {
+            for row in nextRows { stack.removeArrangedSubview(row) }
+            for (index, row) in nextRows.enumerated() {
+                stack.insertArrangedSubview(row, at: index)
+            }
+        }
+        rows = nextRows
         needsLayout = true
     }
 
@@ -177,7 +214,8 @@ private final class VerticalTabRowView: NSView {
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
 
-    private let item: OpenDocumentsModel.Item
+    private(set) var item: OpenDocumentsModel.Item
+    var widthConstraint: NSLayoutConstraint?
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
@@ -274,6 +312,31 @@ private final class VerticalTabRowView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func update(item newItem: OpenDocumentsModel.Item) {
+        guard newItem != item else { return }
+        let previous = item
+        item = newItem
+        titleLabel.stringValue = newItem.title
+        if previous.isActive != newItem.isActive {
+            titleLabel.font = .systemFont(
+                ofSize: 12, weight: newItem.isActive ? .semibold : .regular
+            )
+        }
+        subtitleLabel.stringValue = newItem.subtitle
+        subtitleLabel.isHidden = newItem.subtitle.isEmpty
+        if previous.url != newItem.url {
+            iconView.image = newItem.url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+                ?? NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        }
+        setAccessibilityLabel(
+            newItem.subtitle.isEmpty
+                ? newItem.title
+                : "\(newItem.title), \(newItem.subtitle)"
+        )
+        toolTip = newItem.url?.path ?? newItem.title
+        if previous.isActive != newItem.isActive { applyStyle() }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

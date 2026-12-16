@@ -10,6 +10,15 @@ consumer (Xcode project, bundle scripts, the `down` CLI) is verified against it
 by `Scripts/sync-versions.sh`. `CFBundleVersion` increases monotonically with
 every release; Sparkle orders updates by it.
 
+## [Unreleased]
+
+### Fixed
+
+- **Selecting another open document in the tab sidebar** no longer freezes the
+  window. A row click refreshed the tab list by destroying and rebuilding every
+  row while AppKit was still tracking the click; sidebar rows and horizontal
+  chips are now updated in place, keeping the clicked view in the hierarchy.
+
 ## [2.10.0] - 2026-12-13
 
 ### Added

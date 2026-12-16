@@ -160,20 +160,51 @@ final class HorizontalTabsBarView: NSView {
         }
     }
 
+    /// Test seam: the chip view showing `id`, so a click can prove the view
+    /// stays in the hierarchy while activation changes its active state.
+    func chipViewForTesting(_ id: ObjectIdentifier) -> NSView? {
+        chips.first(where: { $0.id == id })
+    }
+
+    var chipOrderForTesting: [ObjectIdentifier] { chips.map(\.id) }
+
+    /// Reuses chips across title and active-state changes. A rebuild during
+    /// the mouse-down that caused the switch removed the chip AppKit was
+    /// tracking and could freeze the click.
     func update(items: [OpenDocumentsModel.Item]) {
         self.items = items
-        for chip in chips { chip.removeFromSuperview() }
-        chips = []
+        let existing = Dictionary(chips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var nextChips: [HorizontalTabChipView] = []
+        nextChips.reserveCapacity(items.count)
         for item in items {
-            let chip = HorizontalTabChipView(item: item, styleSheet: styleSheet)
-            chip.onSelect = { [weak self] id in self?.onSelect?(id) }
-            chip.onClose = { [weak self] id in self?.onClose?(id) }
-            chip.onDragEnded = { [weak self] windowPoint in
-                self?.finishDrag(of: chip, at: windowPoint)
+            if let chip = existing[item.id] {
+                chip.update(item: item)
+                nextChips.append(chip)
+            } else {
+                let chip = HorizontalTabChipView(item: item, styleSheet: styleSheet)
+                chip.onSelect = { [weak self] id in self?.onSelect?(id) }
+                chip.onClose = { [weak self] id in self?.onClose?(id) }
+                chip.onDragEnded = { [weak self] windowPoint in
+                    self?.finishDrag(of: chip, at: windowPoint)
+                }
+                stack.addArrangedSubview(chip)
+                nextChips.append(chip)
             }
-            stack.addArrangedSubview(chip)
-            chips.append(chip)
         }
+        let retained = Set(nextChips.map(\.id))
+        for chip in chips where !retained.contains(chip.id) {
+            chip.removeFromSuperview()
+        }
+        let currentOrder = stack.arrangedSubviews
+        if currentOrder.count != nextChips.count
+            || zip(currentOrder, nextChips).contains(where: { $0 !== $1 })
+        {
+            for chip in nextChips { stack.removeArrangedSubview(chip) }
+            for (index, chip) in nextChips.enumerated() {
+                stack.insertArrangedSubview(chip, at: index)
+            }
+        }
+        chips = nextChips
         needsLayout = true
     }
 
@@ -234,7 +265,7 @@ private final class HorizontalTabChipView: NSView {
     /// A chip was dropped on another position: (document id, target index).
     var onReorder: ((ObjectIdentifier, Int) -> Void)?
 
-    let item: OpenDocumentsModel.Item
+    private(set) var item: OpenDocumentsModel.Item
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let closeButton: NSButton
@@ -313,6 +344,29 @@ private final class HorizontalTabChipView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func update(item newItem: OpenDocumentsModel.Item) {
+        guard newItem != item else { return }
+        let previous = item
+        item = newItem
+        titleLabel.stringValue = newItem.title
+        if previous.isActive != newItem.isActive {
+            titleLabel.font = .systemFont(
+                ofSize: 12, weight: newItem.isActive ? .semibold : .regular
+            )
+        }
+        if previous.url != newItem.url {
+            iconView.image = newItem.url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+                ?? NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        }
+        setAccessibilityLabel(
+            newItem.subtitle.isEmpty
+                ? newItem.title
+                : "\(newItem.title), \(newItem.subtitle)"
+        )
+        toolTip = newItem.url?.path ?? newItem.title
+        if previous.isActive != newItem.isActive { applyStyle() }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

@@ -455,12 +455,22 @@ todos:
         back, including documents restored but never materialized, without losing
         source or reading state. Expected outcome: selecting any listed document
         activates it immediately with no hang.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, tabs, hang, bug]
     created:
       date: "2026-12-15"
       time: "16:03:08"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-16'
+          time: "23:05:24"
+          timezone: "+01:00"
+        text: 'Fixed: a click on an inactive row changed the active document, OpenDocumentsModel posted didChange, and update(items:) removed every row from the superview and rebuilt them while AppKit was still tracking the mouse-down. Vertical sidebar rows and horizontal chips are now reused by document id and updated in place (title, active weight, icon, tooltip, order), so the clicked view stays attached. Regression tests assert row/chip identity survives a real WindowInput click and a refresh that flips active state/reorders.'
+    updated:
+      date: '2026-12-16'
+      time: "23:05:24"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/DocumentActivationService.swift

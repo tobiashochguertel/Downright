@@ -68,11 +68,18 @@ struct HorizontalTabsBarTests {
             window.contentView?.layoutSubtreeIfNeeded()
             let bar = try #require(documents[0].horizontalTabsBar)
             bar.layoutSubtreeIfNeeded()
-            let point = try #require(bar.chipClickPointForTesting(ObjectIdentifier(documents[1])))
+            let second = ObjectIdentifier(documents[1])
+            let clickedChip = try #require(bar.chipViewForTesting(second))
+            let point = try #require(bar.chipClickPointForTesting(second))
 
             try WindowInput(window).click(at: point)
 
             #expect(workspace.active === documents[1])
+            #expect(
+                bar.chipViewForTesting(second) === clickedChip,
+                "activation must update the clicked chip, not rebuild it during mouse-down"
+            )
+            #expect(clickedChip.superview != nil, "the clicked chip stays in the hierarchy")
         }
     }
 }

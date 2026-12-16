@@ -131,4 +131,36 @@ struct VerticalTabsTests {
         sidebar.isCollapsed = true
         #expect(sidebar.preferredWidth == 46)
     }
+
+    @Test func refreshingRowsReusesViewsWhenActiveOrOrderChanges() {
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        let tokenOne = NSObject()
+        let tokenTwo = NSObject()
+        let idOne = ObjectIdentifier(tokenOne)
+        let idTwo = ObjectIdentifier(tokenTwo)
+        let first = OpenDocumentsModel.Item(
+            id: idOne, title: "One.md", subtitle: "docs", url: nil, isActive: true
+        )
+        let second = OpenDocumentsModel.Item(
+            id: idTwo, title: "Two.md", subtitle: "docs", url: nil, isActive: false
+        )
+        sidebar.update(items: [first, second])
+        let rowOne = sidebar.rowViewForTesting(idOne)
+        let rowTwo = sidebar.rowViewForTesting(idTwo)
+        #expect(rowOne != nil && rowTwo != nil)
+
+        sidebar.update(items: [
+            OpenDocumentsModel.Item(
+                id: idTwo, title: "Two.md", subtitle: "docs", url: nil, isActive: true
+            ),
+            OpenDocumentsModel.Item(
+                id: idOne, title: "One.md", subtitle: "docs", url: nil, isActive: false
+            ),
+        ])
+
+        #expect(sidebar.rowViewForTesting(idOne) === rowOne)
+        #expect(sidebar.rowViewForTesting(idTwo) === rowTwo)
+        #expect(sidebar.rowOrderForTesting == [idTwo, idOne])
+        #expect(sidebar.rowCountForTesting == 2)
+    }
 }
