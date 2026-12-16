@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MarkdownRender
 import NativeUITestSupport
 import Testing
 
@@ -81,5 +82,37 @@ struct HorizontalTabsBarTests {
             )
             #expect(clickedChip.superview != nil, "the clicked chip stays in the hierarchy")
         }
+    }
+
+    @Test func changingTheStyleSheetRecoloursExistingChipsWithoutRebuilding() throws {
+        let lightTheme = try #require(ThemeStore.shared.themes.first { $0.name == "Paper Light" })
+        let darkTheme = try #require(ThemeStore.shared.themes.first { $0.name == "Warm Dark" })
+        let light = StyleSheet(
+            theme: lightTheme, appearance: try #require(NSAppearance(named: .aqua))
+        )
+        let dark = StyleSheet(
+            theme: darkTheme, appearance: try #require(NSAppearance(named: .darkAqua))
+        )
+        let bar = HorizontalTabsBarView(styleSheet: light)
+        let token = NSObject()
+        let id = ObjectIdentifier(token)
+        bar.update(items: [
+            OpenDocumentsModel.Item(
+                id: id, title: "README.md", subtitle: "docs", url: nil, isActive: true
+            ),
+        ])
+        let chip = try #require(bar.chipViewForTesting(id))
+
+        bar.styleSheet = dark
+
+        #expect(bar.chipViewForTesting(id) === chip, "a theme change must not rebuild chips")
+        func fields(in view: NSView) -> [NSTextField] {
+            view.subviews.flatMap { child -> [NSTextField] in
+                if let field = child as? NSTextField { return [field] }
+                return fields(in: child)
+            }
+        }
+        let title = try #require(fields(in: chip).first { $0.stringValue == "README.md" })
+        #expect(title.textColor?.isEqual(dark.text) == true)
     }
 }

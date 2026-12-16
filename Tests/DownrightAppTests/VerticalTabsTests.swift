@@ -163,4 +163,48 @@ struct VerticalTabsTests {
         #expect(sidebar.rowOrderForTesting == [idTwo, idOne])
         #expect(sidebar.rowCountForTesting == 2)
     }
+
+    private func textFields(in view: NSView) -> [NSTextField] {
+        view.subviews.flatMap { child -> [NSTextField] in
+            if let field = child as? NSTextField { return [field] }
+            return textFields(in: child)
+        }
+    }
+
+    private func buttons(in view: NSView) -> [NSButton] {
+        view.subviews.flatMap { child -> [NSButton] in
+            if let button = child as? NSButton { return [button] }
+            return buttons(in: child)
+        }
+    }
+
+    @Test func changingTheStyleSheetRecoloursExistingRowsWithoutRebuilding() throws {
+        let lightTheme = try #require(ThemeStore.shared.themes.first { $0.name == "Paper Light" })
+        let darkTheme = try #require(ThemeStore.shared.themes.first { $0.name == "Warm Dark" })
+        let light = StyleSheet(
+            theme: lightTheme, appearance: try #require(NSAppearance(named: .aqua))
+        )
+        let dark = StyleSheet(
+            theme: darkTheme, appearance: try #require(NSAppearance(named: .darkAqua))
+        )
+        let sidebar = VerticalTabsSidebarView(styleSheet: light)
+        let token = NSObject()
+        let id = ObjectIdentifier(token)
+        sidebar.update(items: [
+            OpenDocumentsModel.Item(
+                id: id, title: "README.md", subtitle: "docs", url: nil, isActive: true
+            ),
+        ])
+        let row = try #require(sidebar.rowViewForTesting(id))
+
+        sidebar.styleSheet = dark
+
+        #expect(sidebar.rowViewForTesting(id) === row, "a theme change must not rebuild rows")
+        let title = try #require(textFields(in: row).first { $0.stringValue == "README.md" })
+        let subtitle = try #require(textFields(in: row).first { $0.stringValue == "docs" })
+        let close = try #require(buttons(in: row).first)
+        #expect(title.textColor?.isEqual(dark.text) == true)
+        #expect(subtitle.textColor?.isEqual(dark.textFaint) == true)
+        #expect(close.contentTintColor?.isEqual(dark.textSecondary) == true)
+    }
 }

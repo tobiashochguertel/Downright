@@ -421,6 +421,8 @@ private final class HorizontalTabChipView: NSView {
     }
 
     private func applyStyle() {
+        titleLabel.textColor = styleSheet.text
+        closeButton.contentTintColor = styleSheet.textSecondary
         if item.isActive {
             layer?.backgroundColor = styleSheet.accent.withAlphaComponent(0.16).cgColor
         } else if isHovered {

@@ -12,7 +12,6 @@ board:
         - save-load-named-session
     - name: next
       todos:
-        - fix-sidebar-theme-switch-readability
         - glossary-windowing-terms
         - fix-inline-code-rendering
     - name: in-progress
@@ -23,6 +22,7 @@ board:
       todos:
         - sidebar-narrow-window
         - fix-sidebar-selection-hang
+        - fix-sidebar-theme-switch-readability
         - add-new-window-command
         - tab-overflow-affordance
         - verify-native-window-tabs

@@ -577,18 +577,28 @@ todos:
         and status chrome) for colours captured once at construction. Expected
         outcome: sidebar titles, subtitles, active pill, hover and close control
         are readable immediately after any light↔dark or named-theme switch.
+    status: done
     notes: |
       Acceptance criteria:
       - After every light/ dark system appearance switch and named-theme switch, open-document sidebar titles and subtitles use the active theme's text/textFaint colours and remain legible against the row and sidebar backgrounds.
       - Active row highlight, hover background and close-button tint update with the theme, including when rows are already present and the window is not reloaded.
       - Both vertical sidebar placements and the collapsed rail are covered, and horizontal tab chips / other tab surfaces are checked for the same stale-colour capture.
       - Regression tests cover a theme/appearance change with pre-existing rows and assert the label colours follow the new style sheet.
-    status: todo
     priority: high
     tags: [sidebar, theme, appearance, readability, bug]
     created:
       date: "2026-12-16"
       time: "11:00:44"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-16'
+          time: "23:12:00"
+          timezone: "+01:00"
+        text: 'Fixed: VerticalTabRowView.applyStyle() now sets titleLabel.textColor, subtitleLabel.textColor and closeButton.contentTintColor from the current StyleSheet, and HorizontalTabChipView.applyStyle() does the same for chip titles and close controls. Row/chip identity is preserved on style changes. Tests change Paper Light/aqua to Warm Dark/darkAqua on existing rows/chips and assert label colours follow the new sheet without rebuilding views.'
+    updated:
+      date: '2026-12-16'
+      time: "23:12:00"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift

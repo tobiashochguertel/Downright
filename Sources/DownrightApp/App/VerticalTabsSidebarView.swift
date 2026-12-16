@@ -393,6 +393,9 @@ private final class VerticalTabRowView: NSView {
     }
 
     private func applyStyle() {
+        titleLabel.textColor = styleSheet.text
+        subtitleLabel.textColor = styleSheet.textFaint
+        closeButton.contentTintColor = styleSheet.textSecondary
         if item.isActive {
             layer?.backgroundColor = styleSheet.accent.withAlphaComponent(0.16).cgColor
         } else if isHovered {

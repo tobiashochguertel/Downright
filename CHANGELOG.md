@@ -18,6 +18,11 @@ every release; Sparkle orders updates by it.
   window. A row click refreshed the tab list by destroying and rebuilding every
   row while AppKit was still tracking the click; sidebar rows and horizontal
   chips are now updated in place, keeping the clicked view in the hierarchy.
+- **Sidebar document names stay readable after a dark↔light theme switch.** Row
+  titles, paths and close controls only received their colours when the row was
+  created, so a theme or appearance change left light-theme text on a dark
+  surface (and the reverse). Row and chip styling is now reapplied from the
+  active theme's style sheet whenever it changes.
 
 ## [2.10.0] - 2026-12-13
 
