@@ -113,8 +113,8 @@ clicked (`Sources/DownrightApp/App/DocumentWindow.swift:7-96`).
 document" (`Sources/DownrightApp/App/DocumentWindowController.swift:34-41`),
 but since the workspace refactor it is the per-document controller that
 supplies content to a workspace window. Its standalone `init()` path
-(`:391-428`) is used by tests/previews and creates its own window for those
-fixtures; the app's normal path is `init(workspace:)` (`:372-389`).
+(`:396-431`) is used by tests/previews and creates its own window for those
+fixtures; the app's normal path is `init(workspace:)` (`:375-392`).
 
 ## Document
 
@@ -127,12 +127,12 @@ window in the app.
 - Owner: `Sources/DownrightApp/App/DocumentWindowController.swift:41-57`
   (`DocumentWindowController`, `markdownDocument`, weak `workspace`,
   `hostedContentViewController`, `documentToolbar`, `pendingOpen`, `mode`).
-- Construction: `init(workspace:)` (`:372-381`) builds the document chrome;
-  `init(workspace:url:mode:)` (`:383-389`) stores a `pendingOpen` tuple instead
-  of building views, and `materializeIfNeeded()` (`:435-443`) builds and opens
+- Construction: `init(workspace:)` (`:375-384`) builds the document chrome;
+  `init(workspace:url:mode:)` (`:386-392`) stores a `pendingOpen` tuple instead
+  of building views, and `materializeIfNeeded()` (`:438-446`) builds and opens
   it on first activation.
-- Opening and closing: `open(_:mode:)` (`:510-592`) parses the file and
-  refreshes the tab model; `documentWillClose()` (`:3294-3321`) persists and
+- Opening and closing: `open(_:mode:)` (`:513-595`) parses the file and
+  refreshes the tab model; `documentWillClose()` (`:3297-3324`) persists and
   closes it. `DocumentWindowController+Workspace.swift` carries the unrelated
   folder-workspace sidebar extension.
 
@@ -164,7 +164,7 @@ refreshes `OpenDocumentsModel`.
 - Owner: `Sources/DownrightApp/App/DocumentWorkspace.swift:18-19` and
   `:96-129` (`activate` installs the hosted view controller's *view* and the
   `documentToolbar`; `isActiveDocument` in
-  `Sources/DownrightApp/App/DocumentWindowController.swift:445-446`).
+  `Sources/DownrightApp/App/DocumentWindowController.swift:448-449`).
 - Selection through the shared model: `OpenDocumentsModel.refresh()` marks
   `Item.isActive` from `controller.isActiveDocument`
   (`Sources/DownrightApp/App/OpenDocumentsModel.swift:34-49`); activation by
@@ -217,8 +217,8 @@ visibility, selection location/length, and split-view flag. `mode` and
   (`Sources/DownrightApp/AI/MarkdownDocument.swift:211-212`); persisted in
   `MarkdownDocument.persistState()` (`:821-836`) called from `close()` (`:800-818`).
   The controller also writes selection/split state on close
-  (`Sources/DownrightApp/App/DocumentWindowController.swift:3294-3321`) and
-  normalizes stale selection (`:594-608`).
+  (`Sources/DownrightApp/App/DocumentWindowController.swift:3297-3324`) and
+  normalizes stale selection (`:597-611`).
 - Anchor conversion between a document offset and a stored `ScrollAnchor` is in
   `ScrollAnchoring`: `anchor(for:in:)` and
   `offset(for:in:)` (`Sources/DownrightApp/AI/DocumentStateStore.swift:253-309`).
@@ -258,13 +258,13 @@ session, and a very large session is logged with `large=true` past
   (`restoreSession`, `restore(_:)`, tab-group rejoin). Launch restore call:
   `:284`.
 - Lazy materialization: `pendingOpen` and `materializeIfNeeded()` in
-  `Sources/DownrightApp/App/DocumentWindowController.swift:51-54,383-389,435-443`;
+  `Sources/DownrightApp/App/DocumentWindowController.swift:51-54,386-392,438-446`;
   `DocumentWorkspace.activate` materializes before installing the view
   (`Sources/DownrightApp/App/DocumentWorkspace.swift:96-105`).
 - Per-document state restoration: `DocumentState` load/save in
   `Sources/DownrightApp/AI/DocumentStateStore.swift:139-169`; the controller
   applies zoom, folds, selection, split view and reading offset when materialized
-  (`Sources/DownrightApp/App/DocumentWindowController.swift:539-591`).
+  (`Sources/DownrightApp/App/DocumentWindowController.swift:542-595`).
 
 ### Live object relationships
 
