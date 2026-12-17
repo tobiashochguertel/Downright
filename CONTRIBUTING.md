@@ -33,15 +33,21 @@ toolchain, and `xcodegen` for the complete app bundle.
 Use the repository gate rather than bare `swift test`:
 
 ```bash
-Scripts/check.sh
+mise run downright:check
 ```
+
+The task list wraps every local development entry point. The most common are
+`downright:build`, `downright:test`, `downright:check`, `downright:check-source`,
+`downright:check-bench`, `downright:fast-check`, `downright:check-app`,
+`downright:install-hooks`, `downright:deploy` and `downright:run`; run
+`mise tasks ls` for the full list.
 
 For the complete installed app and Quick Look extensions:
 
 ```bash
-Scripts/bundle-xcode-app.sh
-APP_SOURCE=.build-xcode/Build/Products/Release/Downright.app Scripts/install.sh
-Scripts/check-app.sh
+mise run downright:build
+mise run downright:deploy
+mise run downright:check-app
 ```
 
 Changes to rendering or storage should include a focused regression test and
@@ -65,7 +71,7 @@ Reduce a bug report to a small disposable document and the shortest failing
 action sequence. Assert the affected output, file bytes, or user-visible state.
 Run the test against the original implementation and confirm it fails for the
 reported reason, then rerun it after the fix. To run a Swift suite locally, use
-`Scripts/test.sh --filter SuiteName`.
+`mise run downright:test -- --filter SuiteName`.
 
 Use real implementations and observe their effects. Wait for a callback,
 notification, or completion. When AppKit only exposes state, use the test
