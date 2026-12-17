@@ -2095,6 +2095,7 @@ public final class MarkdownTextView: NSTextView {
 
         for range in applicationRanges {
             storage.addAttributes(attributes, range: range)
+            removeInlineCodeArtifacts(in: range, storage: storage)
         }
 
         for paragraphsRange in paragraphs {
@@ -2120,6 +2121,22 @@ public final class MarkdownTextView: NSTextView {
     private struct SourceParagraphSpacing: Hashable {
         let before: CGFloat
         let after: CGFloat
+    }
+
+    /// A scoped source lens is raw Markdown: remove the inline-code pill
+    /// marker, the kerning air it reserved in layout, and the metadata that
+    /// aligns the band, so code words read as plain source inside the focus.
+    private func removeInlineCodeArtifacts(in range: NSRange, storage: NSTextStorage) {
+        var kernRanges: [NSRange] = []
+        for key in [NSAttributedString.Key.drInlineCodeLead, .drInlineCodeTrail] {
+            storage.enumerateAttribute(key, in: range) { value, subrange, _ in
+                if value != nil { kernRanges.append(subrange) }
+            }
+        }
+        storage.removeAttribute(.drInlineCode, range: range)
+        storage.removeAttribute(.drInlineCodeLead, range: range)
+        storage.removeAttribute(.drInlineCodeTrail, range: range)
+        for subrange in kernRanges { storage.removeAttribute(.kern, range: subrange) }
     }
 
     private func sourcePresentationRange(for focus: SourceFocus, in whole: NSRange) -> NSRange? {

@@ -254,7 +254,7 @@ public class DownrightFragment: NSTextLayoutFragment {
         let padding = verticalPadding
         // Behind this fragment's own glyphs, and only its own: a fragment that
         // replaces its text has already returned.
-        if let styleSheet {
+        if let styleSheet, self.context?.mode != .source {
             drawInlineCodePills(
                 at: point, textOffset: padding.top, styleSheet: styleSheet,
                 suppress: isInsideSelection, in: context
@@ -364,7 +364,9 @@ public final class ProseFragment: NSTextLayoutFragment {
 
     public override func draw(at point: CGPoint, in context: CGContext) {
         if let styleSheet = self.context?.styleSheet {
-            drawInlineCodePills(at: point, styleSheet: styleSheet, suppress: isInsideSelection, in: context)
+            if self.context?.mode != .source {
+                drawInlineCodePills(at: point, styleSheet: styleSheet, suppress: isInsideSelection, in: context)
+            }
             super.draw(at: point, in: context)
             drawInvisibleMarks(at: point, styleSheet: styleSheet, in: context)
         } else {

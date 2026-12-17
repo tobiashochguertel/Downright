@@ -883,12 +883,14 @@ public final class DecorationEngine {
             case .inlineCode:
                 var attributes: [NSAttributedString.Key: Any] = [
                     .foregroundColor: styleSheet.text,
-                    .drInlineCode: true,
                 ]
                 // The calibrated mono face at the block's own scale, so
                 // `Code → Monospace family` (face, size adjust, ligatures)
                 // governs inline code exactly as it governs a code block.
+                // Source has no rendered inline-code objects: no pill marker
+                // or layout air, only the literal backticks and characters.
                 if !discardsTypography {
+                    attributes[.drInlineCode] = true
                     attributes.merge(
                         styleSheet.inlineCodeFontAttributes(blockPointSize: blockFont.pointSize),
                         uniquingKeysWith: { _, new in new }
@@ -923,10 +925,10 @@ public final class DecorationEngine {
                 var attributes: [NSAttributedString.Key: Any] = [
                     .drPathToken: token,
                     .drPathExists: true,
-                    .drInlineCode: true,
                     .foregroundColor: styleSheet.textSecondary,
                 ]
                 if !discardsTypography {
+                    attributes[.drInlineCode] = true
                     attributes.merge(
                         styleSheet.inlineCodeFontAttributes(blockPointSize: blockFont.pointSize),
                         uniquingKeysWith: { _, new in new }

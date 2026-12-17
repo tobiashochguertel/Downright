@@ -555,12 +555,22 @@ todos:
       - Source line height, baseline, selection, and caret geometry are unaffected by inline code/path spans and match surrounding source lines.
       - The suppression applies to the whole Source view and Source Focus (source-shaped policy), not just selected text; switching back to Document/Live restores the inline-code pills/background and honors the background toggle and colour settings.
       - Tests cover inline code and path tokens in Source mode (including wrapped lines and selection) asserting no pill bands are drawn and no `.drInlineCode` visual treatment leaks into source.
-    status: todo
+    status: done
     priority: medium
     tags: [source-view, inline-code, render, bug]
     created:
       date: "2026-12-15"
       time: "16:11:38"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "10:00:00"
+          timezone: "+01:00"
+        text: 'Fixed: DecorationEngine no longer sets .drInlineCode (or inline-code font/layout air) in source-shaped mode, and FragmentBase guards pill drawing in .source. Scoped Source Focus now clears .drInlineCode, .drInlineCodeLead/.drInlineCodeTrail and its reserved .kern in the focused range and restores them on clear. Tests cover raw backticks/no pill bands in Source mode, restoring pills on returning to Document mode, and scoped Source Focus affecting only its paragraph. Branch: fix/source-view-inline-code-artifacts.'
+    updated:
+      date: '2026-12-17'
+      time: "10:00:00"
       timezone: "+01:00"
     related_files:
       - Sources/MarkdownRender/Engine/DecorationEngine.swift
@@ -568,6 +578,7 @@ todos:
       - Sources/MarkdownRender/Fragments/FragmentBase.swift
       - Sources/MarkdownRender/View/MarkdownTextView.swift
       - Sources/MarkdownRender/RenderContracts.swift
+      - Tests/MarkdownRenderTests/SourceViewInlineCodeTests.swift
   - id: fix-sidebar-theme-switch-readability
     title: Keep sidebar document text readable after a dark/light theme switch
     description:
