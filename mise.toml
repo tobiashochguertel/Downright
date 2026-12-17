@@ -24,13 +24,56 @@ run = "Scripts/test.sh"
 description = "Run the full source gate: tests, versions, theme contrast"
 run = "Scripts/check.sh"
 
+[tasks."downright:check-source"]
+description = "Run the source gate without the informational debug benchmark"
+run = "Scripts/check.sh --source-only"
+
+[tasks."downright:check-bench"]
+description = "Run the release performance benchmark gate"
+run = "Scripts/check.sh --bench-only"
+
+[tasks."downright:fast-check"]
+description = "Run fast checks: versions, contrast, syntax, test honesty, localization, workflows"
+run = "Scripts/check-fast.sh"
+
+[tasks."downright:check-app"]
+description = "Build, verify and exercise an exact native app bundle"
+run = "Scripts/check-app.sh"
+
+[tasks."downright:install-hooks"]
+description = "Install the tracked pre-push hook without overwriting a custom hook"
+run = "Scripts/install-hooks.sh"
+
+[tasks."downright:verify-bundle"]
+description = "Verify a packaged Downright.app bundle (pass the bundle path)"
+run = "Scripts/verify-bundle.sh"
+
+[tasks."downright:check-pr-ci"]
+description = "Check hosted CI for a pull request (pass --pr NUMBER)"
+run = "python3 Scripts/check-pr-ci.py"
+
+[tasks."downright:verify-ci"]
+description = "Start and wait for hosted CI for a branch (OWNER/REPO BRANCH EXPECTED_SHA)"
+run = "Scripts/verify-downright.sh"
+
+[tasks."downright:audit-ci"]
+description = "Audit historical CI job timings through gh"
+run = "python3 Scripts/audit-ci.py"
+
+[tasks."downright:verify-public-update"]
+description = "Check the public release and Sparkle update surface"
+run = "Scripts/verify-public-update.sh"
+
 [tasks."downright:deploy"]
 description = "Build, quit every running Downright, and install into /Applications"
 depends = ["downright:build"]
 run = [
   # The installer refuses to swap a running app, and this task's contract is
-  # that the next launch is the build it just made.
+  # that the next launch is the build it just made. Ask the app to quit, wait,
+  # then force-quit if it is stuck (for example a busy-looping older build).
   "killall Downright 2>/dev/null || true",
+  "for _ in $(seq 1 50); do pgrep -x Downright >/dev/null || break; sleep 0.1; done",
+  "if pgrep -x Downright >/dev/null; then killall -9 Downright 2>/dev/null || true; fi",
   "for _ in $(seq 1 100); do pgrep -x Downright >/dev/null || break; sleep 0.1; done",
   'APP_SOURCE="$PWD/.build-xcode/Build/Products/Release/Downright.app" Scripts/install.sh',
 ]
