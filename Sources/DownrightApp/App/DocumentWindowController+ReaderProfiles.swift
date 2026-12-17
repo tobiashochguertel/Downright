@@ -44,18 +44,14 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         guard state.isApplied else {
             return Self.baseStyleSheet(theme: theme, appearance: appearance)
         }
-        var configured = theme
-        configured.typography = Preferences.shared.effectiveTypography
-        configured.typography.bodySize *= state.profile.typographyScale.value
-        configured.typography.measureCharacters = state.profile.measureCharacters
-        return StyleSheet(
-            theme: configured,
+        var typography = Preferences.shared.effectiveTypography
+        typography.bodySize *= state.profile.typographyScale.value
+        typography.measureCharacters = state.profile.measureCharacters
+        return AppTheme.styleSheet(
+            theme: theme,
             appearance: appearance,
-            reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil,
-            inlineCodeBorders: Preferences.shared.values.inlineCodeBorders,
-            inlineCodeBackgroundEnabled: Preferences.shared.values.inlineCodeBackgroundEnabled,
-            inlineCodeBackgroundOverride: Preferences.shared.values.inlineCodeBackgroundColor
-                .flatMap { NSColor(hexString: $0) }
+            typography: typography,
+            reduceMotionOverride: state.profile.motionPreference == .reduced ? true : nil
         )
     }
 

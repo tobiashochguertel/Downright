@@ -14,7 +14,7 @@ final class CompareWindowController: NSWindowController {
     private var rightContainer: MarkdownContainerView!
     private var scrollLocked = true
     private var isSyncingScroll = false
-    private var styleSheet = StyleSheet(theme: ThemeStore.shared.current, appearance: NSApp.effectiveAppearance)
+    private lazy var styleSheet = AppTheme.styleSheet(appearance: NSApp.effectiveAppearance)
 
     convenience init(left: URL, right: URL) {
         let leftText = (try? DocumentIO.read(contentsOf: left).text) ?? ""

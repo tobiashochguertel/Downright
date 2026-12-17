@@ -191,7 +191,7 @@ final class UpdateStatusPill: NSButton {
     }
 
     private static func makeSheet() -> StyleSheet {
-        StyleSheet(theme: ThemeStore.shared.current, appearance: NSApp.effectiveAppearance)
+        AppTheme.styleSheet()
     }
 
     override func viewDidChangeEffectiveAppearance() {

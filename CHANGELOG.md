@@ -12,6 +12,13 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+### Changed
+
+- **Theme colour resolution is central.** Every window and panel now resolves
+  its style sheet through `AppTheme`, so the chosen typography, inline-code
+  settings and appearance reach compare, setup, start, update, inspector and
+  notice surfaces consistently instead of each view rebuilding its own sheet.
+
 ### Added
 
 - **Inline code background controls.** Settings → Typography now has a

@@ -116,7 +116,7 @@ final class SetupWindowController: NSWindowController {
 
     init(steps: [Step]) {
         self.steps = steps
-        self.sheet = StyleSheet(theme: ThemeStore.shared.current, appearance: NSApp.effectiveAppearance)
+        self.sheet = AppTheme.styleSheet(appearance: NSApp.effectiveAppearance)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Layout.windowWidth, height: 400),
@@ -136,7 +136,7 @@ final class SetupWindowController: NSWindowController {
         // colour — including the sheet the labels below are built from.
         let theme = ThemeStore.shared.current
         window.applyThemeAppearance(for: theme)
-        sheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+        sheet = AppTheme.styleSheet(theme: theme, appearance: window.effectiveAppearance)
 
         window.delegate = self
         let content = buildContent()

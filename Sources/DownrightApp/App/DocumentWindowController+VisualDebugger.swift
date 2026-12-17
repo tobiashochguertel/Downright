@@ -33,7 +33,7 @@ extension DocumentWindowController: VisualDebuggerViewDelegate {
 
         let observation = ThemeStore.shared.observe { [weak self, weak panel] theme in
             guard let self, let panel, let window = self.window else { return }
-            panel.styleSheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+            panel.styleSheet = AppTheme.styleSheet(theme: theme, appearance: window.effectiveAppearance)
         }
         objc_setAssociatedObject(self, &visualDebuggerThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }

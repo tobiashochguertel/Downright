@@ -734,7 +734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func dismissStartWindow() {
         guard let controller = startWindow else { return }
         startWindow = nil
-        let animated = !StyleSheet.current.reduceMotion
+        let animated = !AppTheme.styleSheet().reduceMotion
         controller.dismiss(animated: animated)
     }
 

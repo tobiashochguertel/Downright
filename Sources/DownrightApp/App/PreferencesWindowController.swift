@@ -558,7 +558,7 @@ private final class ThemePreviewView: NSView {
         guard let theme = ThemeStore.shared.themes.first(where: { $0.name == name }) else { return }
         let appearance = NSAppearance(named: theme.appearance == .dark ? .darkAqua : .aqua)
             ?? NSApp.effectiveAppearance
-        let sheet = StyleSheet(theme: theme, appearance: appearance)
+        let sheet = AppTheme.styleSheet(theme: theme, appearance: appearance)
         layer?.backgroundColor = sheet.background.cgColor
         layer?.borderColor = sheet.rule.cgColor
         heading.font = sheet.headingFont(level: 2)
@@ -805,7 +805,7 @@ final class PreferencesPane: NSViewController, PreferenceSearchable {
 
         case .color(let title, let help, let get, let set):
             let well = NSColorWell()
-            well.color = NSColor(hexString: get()) ?? .controlBackgroundColor
+            well.color = NSColor(hexString: get()) ?? AppTheme.styleSheet().inlineCodeBackground
             well.isContinuous = true
             well.setAccessibilityLabel(title)
             if let help { well.setAccessibilityHelp(help) }

@@ -138,6 +138,30 @@ command's atom, and other text, such as CJK inside `\text{}`, uses Core Text
 font fallback. The vendored parser changes behind this are recorded in
 [Vendor/SwiftMath/PATCHES.md](../Vendor/SwiftMath/PATCHES.md).
 
+## Themes and colour ownership
+
+Palette definitions and token resolution belong to `MarkdownRender`: `Theme`,
+`ThemePalette`, `CodeTheme`, `ThemeStore` and `StyleSheet` own bundled and user
+themes, semantic colour roles, system-colour resolution and appearance
+switching. App surfaces do not re-derive those colours individually.
+
+`Sources/DownrightApp/App/AppTheme.swift` is the single app-level factory that
+composes a `StyleSheet` from the selected theme, a system appearance and the
+reader's app-wide preferences (effective typography, inline-code borders,
+inline-code background toggle and colour override, and reader-profile motion).
+`DocumentWindowController.baseStyleSheet`, reader profiles, documents,
+settings, compare/setup/start/update windows, notices and inspector panels all
+resolve their sheet through `AppTheme`. A preference or theme change must flow
+through `ThemeStore` observation or `applyStyleSheet()` and reapply colours to
+existing controls, never only at construction time.
+
+Fixed black/white/alpha values remain only for effects that are intentionally
+not palette tokens: focus-dimming scrims, the lightbox backdrop, glass rims and
+specular highlights, and the start-window icon shadow. New semantic UI colours
+belong in `StyleSheet` tokens backed by a `ThemePalette`/`CodeTheme` field, with
+contrast validation and theme round-trip coverage; do not add view-local colour
+constants.
+
 ## Document pipeline
 
 ```text
