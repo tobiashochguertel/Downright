@@ -546,7 +546,7 @@ final class ToolbarDocumentIdentityView: NSView {
         case .conflict, .saveFailed:
             return .systemRed
         case .changedOnDisk:
-            return StyleSheet.current.accent
+            return AppTheme.styleSheet().accent
         case .neutral, .edited, .saving, .saved:
             return .tertiaryLabelColor
         }

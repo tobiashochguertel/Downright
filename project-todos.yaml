@@ -645,21 +645,34 @@ todos:
       - Hardcoded or duplicated theme colours are moved behind the central theme tokens/StyleSheet, with system semantic colours used only where intentionally required and no visual regressions.
       - Views apply colours through the central style update path on theme/appearance changes rather than capturing them once at init; stale-colour paths like the sidebar bug have regression coverage.
       - Architecture is clean and testable: adding or adjusting a palette token requires editing the central theme definition, and tests verify theme propagation.
-    status: todo
+    status: done
     priority: medium
     tags: [theme, architecture, cleanup, colours]
     created:
       date: "2026-12-16"
       time: "11:01:10"
       timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "10:30:00"
+          timezone: "+01:00"
+        text: 'Audited theme colour ownership and centralized app sheet composition in AppTheme.styleSheet(theme:appearance:typography:reduceMotionOverride:). DocumentWindowController.baseStyleSheet and reader profiles now delegate to it, removing duplicated inline-code/palette preference resolution; compare, setup, start, update, update-pill, star prompt, document-lens, visual-debugger, trust-prompt, settings theme preview, workspace and toolbar call sites use the same resolver. Documented the ownership contract and intentional non-theme overlay colours in Docs/ARCHITECTURE.md. Tests cover preference/token composition, baseStyleSheet parity, typography/motion overrides and distinct theme token resolution. Branch: refactor/central-theme-colour-usage.'
+    updated:
+      date: '2026-12-17'
+      time: "10:30:00"
+      timezone: "+01:00"
     related_files:
       - Sources/MarkdownRender/Theme/ThemeStore.swift
       - Sources/MarkdownRender/Theme/StyleSheet.swift
       - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/DownrightApp/App/AppTheme.swift
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Sources/DownrightApp/App/ThemedWindowAppearance.swift
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/App/AppDelegate.swift
+      - Docs/ARCHITECTURE.md
+      - Tests/DownrightAppTests/AppThemeTests.swift
   - id: add-builtin-xdg-user-themes
     title: Provide named built-in themes and XDG user themes with light/dark pairs
     description:

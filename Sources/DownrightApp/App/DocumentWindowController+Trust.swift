@@ -139,7 +139,7 @@ extension DocumentWindowController: TrustPromptViewDelegate {
 
         let observation = ThemeStore.shared.observe { [weak self, weak prompt] theme in
             guard let self, let prompt, let window = self.window else { return }
-            prompt.styleSheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+            prompt.styleSheet = AppTheme.styleSheet(theme: theme, appearance: window.effectiveAppearance)
         }
         objc_setAssociatedObject(self, &trustThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }

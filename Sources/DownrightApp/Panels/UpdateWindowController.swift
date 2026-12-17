@@ -126,7 +126,7 @@ final class UpdatePanelView: NSView {
     /// Pass the view's own appearance once it is in a window: the panel pins
     /// itself to the theme, so `NSApp`'s answer is only right before that lands.
     private static func makeSheet(appearance: NSAppearance? = nil) -> StyleSheet {
-        StyleSheet(theme: ThemeStore.shared.current, appearance: appearance ?? NSApp.effectiveAppearance)
+        AppTheme.styleSheet(appearance: appearance)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -1119,7 +1119,7 @@ final class UpdatePanelButton: NSButton {
     init(title: String, kind: Kind, sheet: StyleSheet? = nil, action: @escaping () -> Void) {
         self.kind = kind
         self.buttonTitle = title
-        self.sheet = sheet ?? StyleSheet(theme: ThemeStore.shared.current, appearance: NSApp.effectiveAppearance)
+        self.sheet = sheet ?? AppTheme.styleSheet(appearance: NSApp.effectiveAppearance)
         let actionTarget = ActionTarget(action)
         self.actionTarget = actionTarget
         super.init(frame: .zero)

@@ -41,7 +41,7 @@ extension DocumentWindowController: DocumentLensViewDelegate {
             documentLensPanel = created
             let observation = ThemeStore.shared.observe { [weak self, weak created] theme in
                 guard let self, let created, let window = self.window else { return }
-                created.styleSheet = StyleSheet(theme: theme, appearance: window.effectiveAppearance)
+                created.styleSheet = AppTheme.styleSheet(theme: theme, appearance: window.effectiveAppearance)
             }
             objc_setAssociatedObject(self, &documentLensThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             panel = created

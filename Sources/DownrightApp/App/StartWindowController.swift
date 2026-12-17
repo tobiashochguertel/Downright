@@ -129,8 +129,9 @@ private enum StartTheme {
     /// Pass the view's own appearance once it is in a window: the start window
     /// pins itself to the theme, so `NSApp`'s answer is only right before that
     /// lands.
+    @MainActor
     static func makeSheet(appearance: NSAppearance? = nil) -> StyleSheet {
-        StyleSheet(theme: ThemeStore.shared.current, appearance: appearance ?? NSApp.effectiveAppearance)
+        AppTheme.styleSheet(appearance: appearance)
     }
 }
 

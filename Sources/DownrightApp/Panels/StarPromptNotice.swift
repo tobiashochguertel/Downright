@@ -145,7 +145,7 @@ final class StarPromptNotice: NSObject {
         guard let parent else { return }
         // Native button chrome must use the same appearance as the themed body.
         panel.appearance = parent.effectiveAppearance
-        let sheet = StyleSheet(theme: ThemeStore.shared.current, appearance: parent.effectiveAppearance)
+        let sheet = AppTheme.styleSheet(appearance: parent.effectiveAppearance)
         body.layer?.backgroundColor = sheet.background.cgColor
         body.layer?.borderColor = sheet.textFaint.withAlphaComponent(0.35).cgColor
         title.textColor = sheet.text

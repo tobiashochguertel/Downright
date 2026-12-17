@@ -60,7 +60,7 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 520, height: 400)
         super.init(window: window)
         window.applyThemeAppearance(for: ThemeStore.shared.current)
-        window.backgroundColor = StyleSheet.current.background
+        window.backgroundColor = AppTheme.styleSheet().background
         window.delegate = self
         window.setContentSize(NSSize(width: 1020, height: 728))
         AppLog.write(
