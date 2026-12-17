@@ -14,6 +14,11 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **The local installer asks where the `down` CLI goes.** `Scripts/install.sh`
+  offers a current-user link in `~/.local/bin` (preselected default) or a
+  system-wide link in `/usr/local/bin` for everyone on the host; non-interactive
+  runs default to the current user. `CLI_SCOPE=user|global` and `BIN_DEST`
+  select the scope in scripts.
 - **Theme colour resolution is central.** Every window and panel now resolves
   its style sheet through `AppTheme`, so the chosen typography, inline-code
   settings and appearance reach compare, setup, start, update, inspector and

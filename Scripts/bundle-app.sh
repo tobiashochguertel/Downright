@@ -241,4 +241,4 @@ echo "Built $APP"
 echo
 echo "Next:"
 echo "  open '$APP'                     launch it"
-echo "  Scripts/install.sh              copy to /Applications and link \`down\` into /usr/local/bin"
+echo "  Scripts/install.sh              copy to /Applications and link \`down\` for you or everyone"

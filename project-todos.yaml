@@ -954,3 +954,67 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
       - Tests/DownrightAppTests/CrashSafePersistenceTests.swift
       - Docs/ARCHITECTURE.md
+  - id: cli-install-scope-prompt
+    title: Ask whether the CLI installs for the current user or everyone
+    description:
+      short: |
+        Scripts/install.sh linked the down CLI straight into /usr/local/bin,
+        which fails without write access and can leave system-wide links the
+        user did not ask for.
+      long: |
+        Make the local installer ask whether to install the down CLI only for
+        the current user (~/.local/bin) or for everyone on the host
+        (/usr/local/bin). Preselect the current-user choice, default to it for
+        non-interactive runs, and allow BIN_DEST, CLI_SCOPE=user|global, and
+        GLOBAL_BIN_DEST overrides for automation. Global installs should explain
+        the administrator requirement and use sudo only when needed.
+    status: done
+    priority: medium
+    tags: [cli, install, system, feature]
+    created:
+      date: "2026-12-17"
+      time: "23:19:39"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "23:19:39"
+          timezone: "+01:00"
+        text: 'Implemented on branch feat/cli-install-scope-prompt: Scripts/install.sh now prompts on a terminal with the current-user ~/.local/bin option preselected (Enter/1), offers global /usr/local/bin as option 2 with sudo only when needed, and defaults non-interactive runs to the current user. Added CLI_SCOPE and GLOBAL_BIN_DEST automation overrides while keeping BIN_DEST precedence; README and bundle-app guidance updated, and script tests cover non-interactive default, explicit scopes and the interactive default prompt.'
+    updated:
+      date: '2026-12-17'
+      time: "23:19:39"
+      timezone: "+01:00"
+    related_files:
+      - Scripts/install.sh
+      - Scripts/bundle-app.sh
+      - Tests/ScriptTests/test_install.py
+      - README.md
+  - id: cleanup-global-cli-links
+    title: Clean up globally installed Downright CLI links (do tomorrow, 2026-12-18)
+    description:
+      short: |
+        Tomorrow, remove any system-wide Downright CLI symlinks left by earlier
+        installs so the CLI is only installed for the current user.
+      long: |
+        Review and clean up global CLI links from earlier /usr/local/bin or
+        Homebrew-prefix installs of Downright. Inspect /usr/local/bin/down,
+        /usr/local/bin/md and /opt/homebrew/bin/down, remove only symlinks that
+        point into Downright.app or its embedded CLI when the global install is
+        no longer wanted, and keep the current-user ~/.local/bin/down link.
+        Verify that `command -v down` resolves to the intended app.
+    status: todo
+    priority: low
+    tags: [cleanup, cli, system]
+    created:
+      date: "2026-12-17"
+      time: "23:19:39"
+      timezone: "+01:00"
+    notes: |
+      Scheduled for 2026-12-18 (tomorrow after creation). Acceptance:
+      - Global CLI link locations are inspected and any Downright-owned stale links are removed only with explicit user approval.
+      - The current-user ~/.local/bin/down link still resolves to /Applications/Downright.app/Contents/MacOS/down.
+      - Record which links were removed and verify `command -v down`.
+    related_files:
+      - Scripts/install.sh
+      - Sources/DownrightApp/Support/SystemIntegration.swift

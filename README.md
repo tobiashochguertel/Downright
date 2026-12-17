@@ -317,9 +317,13 @@ APP_SOURCE=.build-xcode/Build/Products/Release/Downright.app Scripts/install.sh
 down README.md
 ```
 
-`install.sh` links the `down` CLI into `/usr/local/bin`, which needs write
-access on a default macOS setup. To link somewhere writable instead, set
-`BIN_DEST` (and put that directory on your `PATH`):
+`install.sh` asks where to link the `down` CLI: **only for the current user**
+(`~/.local/bin`) or **for everyone on this host** (`/usr/local/bin`). The
+current-user choice is preselected, and non-interactive runs (such as
+`mise run downright:deploy`) use it automatically. A global link may need
+administrator permission. For scripted installs, set `CLI_SCOPE=user` or
+`CLI_SCOPE=global`, or override the destination directly with `BIN_DEST` (and
+put that directory on your `PATH`):
 
 ```bash
 BIN_DEST="$HOME/.local/bin" APP_SOURCE=.build-xcode/Build/Products/Release/Downright.app Scripts/install.sh

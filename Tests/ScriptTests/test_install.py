@@ -1,8 +1,11 @@
 import os
 from pathlib import Path
+import pty
+import select
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -40,19 +43,28 @@ class InstallTests(unittest.TestCase):
         path.write_text("#!/bin/bash\n" + body)
         path.chmod(0o755)
 
-    def install(self, **overrides):
+    def environment(self, **overrides):
         environment = dict(os.environ)
         environment.pop("STAGED_APP", None)
+        for key in ("BIN_DEST", "CLI_SCOPE", "GLOBAL_BIN_DEST"):
+            environment.pop(key, None)
         environment.update(
             APP_SOURCE=str(self.source),
             APP_DEST=str(self.destination),
-            BIN_DEST=str(self.bin_destination),
             PATH=f"{self.fake_bin}:/usr/bin:/bin:/usr/sbin:/sbin",
-            **overrides,
         )
+        for key, value in overrides.items():
+            if value is None:
+                environment.pop(key, None)
+            else:
+                environment[key] = str(value)
+        return environment
+
+    def install(self, **overrides):
+        overrides.setdefault("BIN_DEST", str(self.bin_destination))
         return subprocess.run(
-            ["/bin/bash", str(self.script)], env=environment,
-            capture_output=True, text=True, timeout=10,
+            ["/bin/bash", str(self.script)], env=self.environment(**overrides),
+            capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
         )
 
     def assert_no_staging_directories(self):
@@ -68,6 +80,83 @@ class InstallTests(unittest.TestCase):
         )
         self.assertEqual(os.readlink(self.bin_destination / "md"), str(self.destination / "Contents/MacOS/down"))
         self.assert_no_staging_directories()
+
+    def test_defaults_to_the_current_user_cli_when_not_interactive(self):
+        home = self.root / "home"
+        home.mkdir()
+        result = self.install(BIN_DEST=None, HOME=home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("No terminal: linking the CLI for the current user only", result.stdout)
+        user_bin = home / ".local" / "bin"
+        self.assertEqual(
+            os.readlink(user_bin / "down"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
+        self.assertEqual(
+            os.readlink(user_bin / "md"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
+
+    def test_explicit_scopes_select_user_or_global_destination(self):
+        home = self.root / "home"
+        home.mkdir()
+        global_bin = self.root / "global-bin"
+        user_result = self.install(BIN_DEST=None, CLI_SCOPE="user", HOME=home)
+        self.assertEqual(user_result.returncode, 0, user_result.stdout + user_result.stderr)
+        self.assertEqual(
+            os.readlink(home / ".local" / "bin" / "down"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
+        global_result = self.install(
+            BIN_DEST=None, CLI_SCOPE="global",
+            GLOBAL_BIN_DEST=str(global_bin), HOME=home,
+        )
+        self.assertEqual(global_result.returncode, 0, global_result.stdout + global_result.stderr)
+        self.assertIn("for everyone on this host", global_result.stdout)
+        self.assertEqual(
+            os.readlink(global_bin / "down"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
+        self.assertEqual(
+            os.readlink(global_bin / "md"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
+
+    def test_interactive_prompt_preselects_current_user(self):
+        home = self.root / "home"
+        home.mkdir()
+        master, slave = pty.openpty()
+        process = subprocess.Popen(
+            ["/bin/bash", str(self.script)],
+            env=self.environment(BIN_DEST=None, HOME=home),
+            stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        os.close(slave)
+        output = b""
+        try:
+            deadline = time.time() + 10
+            while b"Choose [1]: " not in output and time.time() < deadline:
+                ready, _, _ = select.select([process.stdout], [], [], 0.1)
+                if ready:
+                    chunk = os.read(process.stdout.fileno(), 4096)
+                    if not chunk:
+                        break
+                    output += chunk
+            self.assertIn(b"Choose [1]: ", output, output.decode(errors="replace"))
+            os.write(master, b"\n")
+            rest, _ = process.communicate(timeout=10)
+            output += rest
+        finally:
+            os.close(master)
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+        self.assertEqual(process.returncode, 0, output.decode(errors="replace"))
+        self.assertIn(b"Only for the current user", output)
+        self.assertEqual(
+            os.readlink(home / ".local" / "bin" / "down"),
+            str(self.destination / "Contents/MacOS/down"),
+        )
 
     def test_preserves_an_existing_md_command(self):
         self.write_executable(self.fake_bin / "md", "exit 0\n")
