@@ -731,15 +731,27 @@ todos:
       - A theme can declare both light and dark palettes/variants (or light/dark pairing is modelled cleanly), and when Follow system appearance is enabled macOS appearance switches select the matching variant without restart; turning it off keeps the chosen explicit variant.
       - Theme validation and contrast checks apply to user themes, invalid files are skipped safely, and Settings/menu show readable display names and the active light/dark choice.
       - Tests cover loading from both paths, duplicate precedence, light↔dark system switching, and contrast validation.
-    status: todo
+    status: done
     priority: medium
     tags: [theme, builtin-themes, xdg, settings, feature]
     created:
       date: "2026-12-16"
       time: "11:01:30"
       timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "10:45:00"
+          timezone: "+01:00"
+        text: 'Added bundled GitHub Light and GitHub Dark theme JSONs alongside the existing built-ins. ThemeStore now loads user theme directories in precedence order from $XDG_CONFIG_HOME/downright/themes (default ~/.config/downright/themes) then legacy Application Support/Themes, watches all directories for hot reload, merges duplicate theme names with XDG winning, skips malformed files, and imports to the primary XDG folder; isolated test launches still use only DOWNRIGHT_SUPPORT_DIRECTORY/Themes. Updated README, Settings note/localization, reveal-folder menu and tests for both directories, XDG precedence, reload, contrast validation, bundled GitHub themes and Follow system appearance pairing. Branch: feat/builtin-xdg-user-themes.'
+    updated:
+      date: '2026-12-17'
+      time: "10:45:00"
+      timezone: "+01:00"
     related_files:
       - Sources/MarkdownRender/Theme/ThemeStore.swift
+      - Sources/MarkdownRender/Themes/github-light.json
+      - Sources/MarkdownRender/Themes/github-dark.json
       - Sources/MarkdownRender/RenderContracts.swift
       - Sources/MarkdownRender/Theme/ThemeValidation.swift
       - Sources/MarkdownRender/Theme/PreviewAppearance.swift
@@ -747,6 +759,8 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Sources/DownrightApp/App/AppDelegate.swift
+      - Tests/MarkdownRenderTests/ThemeTests.swift
+      - Tests/DownrightAppTests/GitHubThemeTests.swift
   - id: glossary-windowing-terms
     title: Write a code-grounded glossary for windowing terms (Session, Workspace, Document, ...)
     description:

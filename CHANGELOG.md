@@ -21,6 +21,15 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **GitHub Light and GitHub Dark bundled themes**, alongside Paper Light,
+  Solarized Light, Nord, Warm Dark, High Contrast and System. A theme's light
+  and dark choices pair through **Follow system appearance** and switch with
+  macOS without a restart.
+- **User themes from `~/.config/downright/themes`** (or
+  `$XDG_CONFIG_HOME/downright/themes`), hot-reloaded alongside the legacy
+  `~/Library/Application Support/Downright/Themes` folder. When the same theme
+  name exists in both, the XDG copy wins; malformed theme files are skipped
+  and user themes are checked with the same contrast validation.
 - **Inline code background controls.** Settings → Typography now has a
   **Show inline code background** toggle (on by default) and an **Inline code
   background colour** well (defaulting to the active theme's palette colour).

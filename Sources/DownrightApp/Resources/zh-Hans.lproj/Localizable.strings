@@ -1008,7 +1008,7 @@
 "Theme" = "主题";
 "Theme preview" = "主题预览";
 "Themes" = "主题";
-"Themes live in the Downright folder in Application Support. Import Theme and Reload Themes are on the View menu." = "自定义主题存放于 Application Support 中的 Downright 文件夹。“导入主题”和“重新加载主题”位于“显示”菜单。";
+"Themes live in ~/.config/downright/themes (or XDG_CONFIG_HOME/downright/themes), with Application Support still supported. Import Theme and Reload Themes are on the View menu." = "自定义主题存放于 ~/.config/downright/themes（或 XDG_CONFIG_HOME/downright/themes），仍兼容 Application Support 中的旧文件夹。“导入主题”和“重新加载主题”位于“显示”菜单。";
 "These weren't reopened because they're no longer where they were:\n\n%@%@" = "以下文件因原路径已不存在而未重新打开：\n\n%@%@";
 "This Mac does not provide Apple on-device AI." = "此 Mac 不支持 Apple 设备端智能。";
 "This block needs Source Focus." = "此区块需要在专注源码模式下编辑。";

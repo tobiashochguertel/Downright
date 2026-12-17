@@ -1026,8 +1026,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func revealThemesFolder(_ sender: Any?) {
-        AppPaths.ensure(AppPaths.themesDirectory)
-        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: AppPaths.themesDirectory.path)
+        let directory = ThemeStore.userThemeDirectories.first ?? AppPaths.themesDirectory
+        AppPaths.ensure(directory)
+        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: directory.path)
     }
 
     @objc func openProjectPage(_ sender: Any?) {

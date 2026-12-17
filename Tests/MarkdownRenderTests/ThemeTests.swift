@@ -17,7 +17,8 @@ final class ThemeTests {
     }
 
     private static let bundledNames = [
-        "High Contrast", "Nord", "Paper Light", "Solarized Light", "System", "Warm Dark",
+        "GitHub Dark", "GitHub Light", "High Contrast", "Nord", "Paper Light",
+        "Solarized Light", "System", "Warm Dark",
     ]
 
     private let aqua = NSAppearance(named: .aqua)!
@@ -50,8 +51,8 @@ final class ThemeTests {
 
     // MARK: - Bundled themes
 
-    @Test("All six bundled themes decode")
-    func allSixBundledThemesDecode() {
+    @Test("All eight bundled themes decode")
+    func allEightBundledThemesDecode() {
         #expect(bundled().map(\.name).sorted() == ThemeTests.bundledNames)
     }
 
@@ -412,6 +413,83 @@ final class ThemeTests {
         #expect(ThemeColor("system:notAColour").validated() == nil)
         #expect(ThemeColor("system:controlAccentColor").validated() != nil)
         #expect(ThemeColor("#11223344").validated() != nil)
+    }
+
+    // MARK: - User theme folders (XDG + legacy Application Support)
+
+    private func writeTheme(_ theme: Theme, to url: URL) throws {
+        let data = try JSONEncoder().encode(theme)
+        try data.write(to: url, options: .atomic)
+    }
+
+    @Test("XDG and legacy user themes load, with XDG taking precedence")
+    func xdgAndLegacyUserThemesLoadWithPrecedence() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("downright-theme-dirs-\(UUID().uuidString)", isDirectory: true)
+        let xdg = root.appendingPathComponent("xdg/downright/themes", isDirectory: true)
+        let legacy = root.appendingPathComponent("legacy/Themes", isDirectory: true)
+        try FileManager.default.createDirectory(at: xdg, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let base = try #require(ThemeStore().themes.first { $0.name == "Paper Light" })
+        var fromXDG = base
+        fromXDG.name = "Shared Theme"
+        fromXDG.palette.background = ThemeColor("#ffffff")
+        try writeTheme(fromXDG, to: xdg.appendingPathComponent("shared.json"))
+
+        var fromLegacy = base
+        fromLegacy.name = "Shared Theme"
+        fromLegacy.palette.background = ThemeColor("#eeeeee")
+        try writeTheme(fromLegacy, to: legacy.appendingPathComponent("shared.json"))
+
+        var legacyOnly = base
+        legacyOnly.name = "Legacy Only"
+        try writeTheme(legacyOnly, to: legacy.appendingPathComponent("legacy-only.json"))
+
+        try "{ not valid theme json".write(
+            to: xdg.appendingPathComponent("broken.json"), atomically: true, encoding: .utf8
+        )
+
+        let suite = "downright.tests.themes.xdg.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ThemeStore(defaults: defaults, userThemeDirectories: [xdg, legacy])
+        let names = Set(store.themes.map(\.name))
+        #expect(names.contains("Shared Theme"))
+        #expect(names.contains("Legacy Only"))
+        #expect(!names.contains("broken"))
+        let shared = try #require(store.themes.first { $0.name == "Shared Theme" })
+        #expect(shared.palette.background.raw == "#ffffff", "the XDG folder wins a duplicate name")
+        let legacyLoaded = try #require(store.themes.first { $0.name == "Legacy Only" })
+        #expect(legacyLoaded.palette.background.raw == base.palette.background.raw)
+    }
+
+    @Test("User themes can be hot-reloaded and report contrast failures")
+    func userThemesReloadAndValidateContrast() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("downright-theme-reload-\(UUID().uuidString)", isDirectory: true)
+        let xdg = root.appendingPathComponent("themes", isDirectory: true)
+        try FileManager.default.createDirectory(at: xdg, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = "downright.tests.themes.reload.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ThemeStore(defaults: defaults, userThemeDirectories: [xdg])
+        #expect(!store.themes.contains { $0.name == "Reloaded Theme" })
+
+        let base = try #require(ThemeStore().themes.first { $0.name == "Paper Light" })
+        var custom = base
+        custom.name = "Reloaded Theme"
+        custom.palette.text = ThemeColor("#111111")
+        custom.palette.background = ThemeColor("#000000")
+        try writeTheme(custom, to: xdg.appendingPathComponent("reloaded.json"))
+        let before = store.revision
+        store.reloadUserThemes()
+        #expect(store.revision > before)
+        let loaded = try #require(store.themes.first { $0.name == "Reloaded Theme" })
+        #expect(!loaded.semanticContrastFailures().isEmpty, "user themes are validated by the same contrast rules")
     }
 
     // MARK: - VS Code import (§11.2)

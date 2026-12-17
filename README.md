@@ -264,12 +264,15 @@ palettes are chosen separately under **Settings → Appearance** or
 **View → Theme**. Turning off **Follow macOS Appearance** deliberately keeps
 the selected light palette active.
 
-Six themes ship with the app. VS Code and Shiki themes can be imported, and
-custom JSON themes hot-reload from:
+Eight themes ship with the app (including GitHub Light and GitHub Dark). VS
+Code and Shiki themes can be imported, and custom JSON themes hot-reload from:
 
 ```text
-~/Library/Application Support/Downright/Themes/
+~/.config/downright/themes/          # or $XDG_CONFIG_HOME/downright/themes
+~/Library/Application Support/Downright/Themes/  # legacy, still read
 ```
+
+The XDG folder wins when the same theme name exists in both locations.
 
 ## Privacy
 
