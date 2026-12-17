@@ -1,9 +1,12 @@
 import AppKit
 import Foundation
 
-/// Themes: the six bundled ones, plus anything the user drops in
-/// `~/Library/Application Support/Downright/Themes`, hot-reloading while it is
-/// being edited (§11.2).
+/// Themes: the bundled built-ins, plus user themes discovered in the XDG
+/// config directory (`$XDG_CONFIG_HOME/downright/themes`, defaulting to
+/// `~/.config/downright/themes`) and the legacy
+/// `~/Library/Application Support/Downright/Themes` folder. Both user folders
+/// hot-reload while being edited (§11.2), with the XDG folder taking precedence
+/// when the same theme name exists in both.
 ///
 /// Mutation is main-thread confined — the directory watcher hops to main before
 /// touching state, and observers are always called there.  The decoration
@@ -29,7 +32,8 @@ public final class ThemeStore {
     private var userThemes: [Theme] = []
     private var selectedName: String
     private var observers: [ObjectIdentifier: (Theme) -> Void] = [:]
-    private var watcher: DirectoryWatcher?
+    private var watchers: [DirectoryWatcher] = []
+    private let injectedUserThemeDirectories: [URL]?
 
     private static let selectionDefaultsKey = "downright.theme.selected"
 
@@ -38,8 +42,12 @@ public final class ThemeStore {
     /// `defaults` exists so a test (or an alternate host) can isolate theme
     /// selection from the user's real preferences; the default keeps the
     /// long-standing standard-defaults behaviour.
-    public init(defaults: UserDefaults = .standard) {
+    public init(
+        defaults: UserDefaults = .standard,
+        userThemeDirectories: [URL]? = nil
+    ) {
         self.defaults = defaults
+        self.injectedUserThemeDirectories = userThemeDirectories
         selectedName = defaults.string(forKey: ThemeStore.selectionDefaultsKey) ?? "Paper Light"
         bundledThemes = ThemeStore.loadBundledThemes()
         rebuild()
@@ -57,14 +65,28 @@ public final class ThemeStore {
 
     // MARK: - Loading
 
-    /// User themes live in ~/Library/Application Support/Downright/Themes.
+    /// Reloads user themes from the XDG config folder and the legacy
+    /// Application Support theme folder, preserving precedence and watchers.
     public func reloadUserThemes() {
-        guard let directory = ThemeStore.userThemesDirectory else { return }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        userThemes = ThemeStore.loadThemes(in: directory)
-        startWatching(directory)
+        let directories = activeUserThemeDirectories
+        guard !directories.isEmpty else { return }
+        for directory in directories {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        userThemes = ThemeStore.loadThemes(from: directories)
+        if watchers.isEmpty {
+            watchers = directories.map { directory in
+                DirectoryWatcher(url: directory) { [weak self] in
+                    self?.reloadUserThemes()
+                }
+            }
+        }
         rebuild()
         bumpAndNotify()
+    }
+
+    private var activeUserThemeDirectories: [URL] {
+        injectedUserThemeDirectories ?? ThemeStore.userThemeDirectories
     }
 
     private func rebuild() {
@@ -121,6 +143,19 @@ public final class ThemeStore {
         return decode(contents.filter { $0.pathExtension.lowercased() == "json" })
     }
 
+    /// Merges user themes from precedence-high to precedence-low directories:
+    /// a later directory supplies defaults and an earlier directory overrides
+    /// the same theme name.
+    private static func loadThemes(from directories: [URL]) -> [Theme] {
+        var byName: [String: Theme] = [:]
+        for directory in directories.reversed() {
+            for theme in loadThemes(in: directory) {
+                byName[theme.name] = theme
+            }
+        }
+        return byName.values.sorted { $0.name < $1.name }
+    }
+
     /// A theme is a palette, not a data set. Bound every read so a runaway
     /// file in the hot-reloaded user folder cannot turn each reload event —
     /// one per editor save burst in that directory — into an unbounded
@@ -150,30 +185,50 @@ public final class ThemeStore {
 
     /// Honors `DOWNRIGHT_SUPPORT_DIRECTORY` exactly like the app's `AppPaths`,
     /// so isolated launches and the test gate never read or write the user's
-    /// real themes (a running Downright hot-reloads that folder).
+    /// real themes (a running Downright hot-reloads those folders).
     public static var userThemesDirectory: URL? {
-        if let override = ProcessInfo.processInfo.environment["DOWNRIGHT_SUPPORT_DIRECTORY"],
-           !override.isEmpty
-        {
-            return URL(fileURLWithPath: override, isDirectory: true).standardizedFileURL
-                .appendingPathComponent("Themes", isDirectory: true)
+        userThemeDirectories.first
+    }
+
+    /// User theme folders in precedence order, highest first:
+    /// `$XDG_CONFIG_HOME/downright/themes` (or `~/.config/downright/themes`),
+    /// then `~/Library/Application Support/Downright/Themes` for existing
+    /// readers. Test/isolated launches with `DOWNRIGHT_SUPPORT_DIRECTORY` use
+    /// only `<support>/Themes`, so the real home is never touched.
+    public static var userThemeDirectories: [URL] {
+        let environment = ProcessInfo.processInfo.environment
+        if let override = environment["DOWNRIGHT_SUPPORT_DIRECTORY"], !override.isEmpty {
+            return [
+                URL(fileURLWithPath: override, isDirectory: true).standardizedFileURL
+                    .appendingPathComponent("Themes", isDirectory: true),
+            ]
         }
-        return FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("Downright/Themes", isDirectory: true)
+        var directories: [URL] = []
+        if let xdg = xdgThemesDirectory {
+            directories.append(xdg)
+        }
+        let legacyBase = FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        if let legacy = legacyBase?.appendingPathComponent("Downright/Themes", isDirectory: true),
+           !directories.contains(where: { $0.standardizedFileURL == legacy.standardizedFileURL }) {
+            directories.append(legacy)
+        }
+        return directories
+    }
+
+    /// `$XDG_CONFIG_HOME/downright/themes` when set, else
+    /// `~/.config/downright/themes`.
+    public static var xdgThemesDirectory: URL? {
+        let environment = ProcessInfo.processInfo.environment
+        if let configured = environment["XDG_CONFIG_HOME"], !configured.isEmpty {
+            return URL(fileURLWithPath: configured, isDirectory: true).standardizedFileURL
+                .appendingPathComponent("downright/themes", isDirectory: true)
+        }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return home.appendingPathComponent(".config/downright/themes", isDirectory: true)
     }
 
     // MARK: - Hot reload (§11.2)
-
-    private func startWatching(_ directory: URL) {
-        guard watcher == nil else { return }
-        watcher = DirectoryWatcher(url: directory) { [weak self] in
-            guard let self, let directory = ThemeStore.userThemesDirectory else { return }
-            self.userThemes = ThemeStore.loadThemes(in: directory)
-            self.rebuild()
-            self.bumpAndNotify()
-        }
-    }
 
     /// Hot-reload: fires whenever the selected theme's file changes on disk (§11.2).
     public func observe(_ handler: @escaping (Theme) -> Void) -> ThemeObservation {
@@ -200,7 +255,7 @@ public final class ThemeStore {
     public func importVSCodeTheme(at url: URL) throws -> Theme {
         guard let data = try? Data(contentsOf: url) else { throw ThemeStoreError.unreadable(url) }
         let theme = try VSCodeThemeImporter.theme(from: data, fallbackName: url.deletingPathExtension().lastPathComponent)
-        guard let directory = ThemeStore.userThemesDirectory else {
+        guard let directory = activeUserThemeDirectories.first else {
             throw ThemeStoreError.userThemesUnavailable
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

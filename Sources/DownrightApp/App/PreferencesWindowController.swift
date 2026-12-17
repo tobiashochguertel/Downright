@@ -1399,7 +1399,7 @@ enum PreferencesForms {
                     get: { Preferences.shared.values.followsSystemAppearance },
                     set: { value in Preferences.shared.update { $0.followsSystemAppearance = value } }),
             .themePreview,
-            .note(L10n.tr("Themes live in the Downright folder in Application Support. Import Theme and Reload Themes are on the View menu.")),
+            .note(L10n.tr("Themes live in ~/.config/downright/themes (or XDG_CONFIG_HOME/downright/themes), with Application Support still supported. Import Theme and Reload Themes are on the View menu.")),
         ]
     }
 
