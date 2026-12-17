@@ -30,6 +30,9 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     var onEmpty: (() -> Void)?
     /// The window closed; the app drops the workspace from its registry.
     var onClose: (() -> Void)?
+    /// Frame, screen or full-screen state changed. The session snapshot is
+    /// written from this without waiting for quit.
+    var onGeometryChanged: (() -> Void)?
 
     /// Set while `windowWillClose` tears the workspace down, so a document
     /// closing cannot be mistaken for a user closing the workspace.
@@ -307,12 +310,20 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) { active?.windowDidBecomeKey(notification) }
     func windowDidResignKey(_ notification: Notification) { active?.windowDidResignKey(notification) }
-    func windowDidResize(_ notification: Notification) { active?.windowDidResize(notification) }
+    func windowDidMove(_ notification: Notification) { onGeometryChanged?() }
+    func windowDidResize(_ notification: Notification) {
+        active?.windowDidResize(notification)
+        onGeometryChanged?()
+    }
+    func windowDidEndLiveResize(_ notification: Notification) { onGeometryChanged?() }
+    func windowDidChangeScreen(_ notification: Notification) { onGeometryChanged?() }
     func windowDidEnterFullScreen(_ notification: Notification) {
         active?.windowDidEnterFullScreen(notification)
+        onGeometryChanged?()
     }
     func windowDidExitFullScreen(_ notification: Notification) {
         active?.windowDidExitFullScreen(notification)
+        onGeometryChanged?()
     }
     func windowDidDeminiaturize(_ notification: Notification) {
         active?.windowDidDeminiaturize(notification)

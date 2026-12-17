@@ -233,6 +233,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
         let selection = view.sourceSelectedRange
         markdownDocument.state.selectionLocation = selection.location
         markdownDocument.state.selectionLength = selection.length
+        notePresentationStateChanged()
         updateFocusDimmingViews()
         window?.toolbar?.validateVisibleItems()
         refreshVisualDebuggerIfVisible()
@@ -242,6 +243,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
 
     func markdownTextViewDidScroll(_ view: MarkdownTextView) {
         synchronizePanes(from: view)
+        notePresentationStateChanged()
         updateBreadcrumbAndGutter()
         noteVisibleChangeMarks()
         let visible = view.enclosingScrollView?.documentVisibleRect ?? view.visibleRect

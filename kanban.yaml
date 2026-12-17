@@ -34,5 +34,6 @@ board:
         - render-inline-html-images
         - audit-central-theme-colour-usage
         - add-builtin-xdg-user-themes
+        - crash-safe-persistence
       started: true
       finished: true

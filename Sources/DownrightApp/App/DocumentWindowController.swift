@@ -60,6 +60,29 @@ final class DocumentWindowController: NSWindowController {
     /// Successful in-place navigation only; restoring a failed hop is not usage.
     var onDocumentOpen: (() -> Void)?
     var focusOpenDocument: ((URL) -> DocumentWindowController?)?
+    /// Called once when an opened document adopts an unsaved recovery journal.
+    var onRecoveredChanges: ((URL) -> Void)?
+    private var reportedRecoveredChanges = false
+
+    /// Tells the owner that a dirty buffer journal was restored over disk.
+    /// Safe to call before and after the callback is wired: a missing callback
+    /// leaves the report pending for AppDelegate's later `wire`.
+    func reportRecoveredChangesIfNeeded() {
+        guard markdownDocument.recoveredUnsavedChanges,
+              !reportedRecoveredChanges,
+              let url = markdownDocument.url,
+              let onRecoveredChanges
+        else { return }
+        reportedRecoveredChanges = true
+        onRecoveredChanges(url)
+    }
+
+    /// Persists reading state after a scroll, selection, zoom, fold or split
+    /// change without waiting for a close handler (which SIGKILL bypasses).
+    func notePresentationStateChanged() {
+        guard !isOpeningDocument else { return }
+        markdownDocument.stateDidChange()
+    }
 
     // Text surface.  Internal rather than private because the command and
     // support extensions live in sibling files, and `private` is file-scoped.
@@ -514,12 +537,14 @@ final class DocumentWindowController: NSWindowController {
         }
         isOpeningDocument = true
         defer { isOpeningDocument = false }
+        reportedRecoveredChanges = false
         resetTransientChrome()
         // The suppression belongs to the buffer the user declined to keep; a
         // different document opened in this window starts with a clean slate.
         implicitSaveSuppressed = false
         setSplitView(false)
         try markdownDocument.open(url)
+        reportRecoveredChangesIfNeeded()
         clearStaleFullDocumentSelectionIfNeeded()
         let requestedMode = mode.normalizedForEditing
         self.mode = requestedMode
@@ -1165,7 +1190,10 @@ final class DocumentWindowController: NSWindowController {
         markdownDocument.onFileRenamed = { [weak self] newURL in
             self?.adoptRenamedFile(newURL)
         }
-        markdownDocument.changes.onChange = { [weak self] in self?.refreshChangeDecorations() }
+        markdownDocument.changes.onChange = { [weak self] in
+            self?.refreshChangeDecorations()
+            self?.notePresentationStateChanged()
+        }
     }
 
     private func observeTheme() {
@@ -1494,6 +1522,7 @@ final class DocumentWindowController: NSWindowController {
         }
         markdownDocument.state.zoomLevel = source.zoomLevel
         markdownDocument.state.foldedHeadings = source.foldedHeadingSlugs
+        notePresentationStateChanged()
     }
 
     func setSharedZoom(_ level: ZoomLevel) {
@@ -1502,6 +1531,7 @@ final class DocumentWindowController: NSWindowController {
         synchronizePanes(from: source)
         markdownDocument.state.zoomLevel = level
         breadcrumbView.zoomLevel = level
+        notePresentationStateChanged()
         announceTransientStatus(zoomAnnouncement(level))
     }
 
@@ -1520,6 +1550,7 @@ final class DocumentWindowController: NSWindowController {
         source.foldedHeadingSlugs = folded
         synchronizePanes(from: source)
         markdownDocument.state.foldedHeadings = folded
+        notePresentationStateChanged()
     }
 
     // MARK: - Derived UI
@@ -1635,8 +1666,13 @@ final class DocumentWindowController: NSWindowController {
         refreshDensityBands(metrics: metrics)
         lastBreadcrumbHeadingIndex = .min
         refreshBreadcrumb()
+        let persistedZoom = markdownDocument.state.zoomLevel
+        let persistedFolds = markdownDocument.state.foldedHeadings
         markdownDocument.state.zoomLevel = source.zoomLevel
         markdownDocument.state.foldedHeadings = source.foldedHeadingSlugs
+        if persistedZoom != source.zoomLevel || persistedFolds != source.foldedHeadingSlugs {
+            notePresentationStateChanged()
+        }
         updateFocusDimmingViews()
     }
 
@@ -3141,6 +3177,7 @@ final class DocumentWindowController: NSWindowController {
             // while both panes still had their split widths.
             primaryContainer.textView.restoreReadingPosition(anchor)
             markdownDocument.state.splitViewEnabled = false
+            notePresentationStateChanged()
             window?.makeFirstResponder(primaryContainer.textView)
             return
         }
@@ -3191,6 +3228,7 @@ final class DocumentWindowController: NSWindowController {
         second.textView.scroll(toOffset: sourceViewportOffset, position: .top, animated: false)
         splitViewContainer = split
         markdownDocument.state.splitViewEnabled = true
+        notePresentationStateChanged()
         if isFocusModeEnabled { installFocusDimmingView(in: second) }
         synchronizePanes(from: source)
     }

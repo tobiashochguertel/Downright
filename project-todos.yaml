@@ -907,3 +907,50 @@ todos:
         kind: todo
         relation: relates-to
         title: Shared vocabulary
+  - id: crash-safe-persistence
+    title: Keep session, reading state and unsaved edits across a forced quit
+    description:
+      short: |
+        A kill -9 or crash currently loses recent edits and reading state because
+        they are only persisted by termination or close handlers, which SIGKILL
+        cannot run.
+      long: |
+        Persist session snapshots, per-document reading state and dirty document
+        buffers continuously and atomically while the app runs so a forced quit
+        restores the windows, place and unsaved text without overwriting the
+        source file. Opening a document with a dirty recovery journal restores
+        it as an unsaved buffer and explains what happened; saving, discarding or
+        cleanly closing retires the journal.
+    notes: |
+      Acceptance criteria:
+      - Window moves, resizes, screen changes and full-screen changes update session.json on a short debounce without quitting.
+      - Selection, anchor, folds and split state persist on a short timer; zoom remains transient as documented.
+      - Dirty document text is journaled atomically in Application Support without modifying the source file, restored as a dirty buffer on reopen, and cleared on save, discard, clean rewrite or close.
+      - Corrupt journals are ignored, duplicate text matching disk is discarded, recovery is reported once, and crash-safe persistence is documented and covered by tests.
+    status: done
+    priority: high
+    tags: [session, persistence, recovery, crash-safety, feature]
+    created:
+      date: "2026-12-17"
+      time: "20:08:32"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "20:08:32"
+          timezone: "+01:00"
+        text: 'Implemented on branch feat/crash-safe-persistence: DocumentWorkspace reports geometry changes to a debounced atomic session save; MarkdownDocument.stateDidChange debounces atomic states saves for selection/anchor/folds/split; RecoveryStore journals dirty buffers atomically under Application Support/Downright/recovery at a bounded 0.5s cadence, restores them as dirty text on open, warns via AppDelegate, and clears them on save/discard/clean close. Tests cover live state/frame persistence, journal lifecycle, restore without touching disk, stale/corrupt handling, controller reporting and app warning; ARCHITECTURE and CHANGELOG updated.'
+    updated:
+      date: '2026-12-17'
+      time: "20:08:32"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/AI/MarkdownDocument.swift
+      - Sources/DownrightApp/AI/DocumentStateStore.swift
+      - Sources/DownrightApp/AI/RecoveryStore.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Tests/DownrightAppTests/CrashSafePersistenceTests.swift
+      - Docs/ARCHITECTURE.md

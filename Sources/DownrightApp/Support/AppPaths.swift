@@ -26,6 +26,13 @@ enum AppPaths {
         supportDirectory.appendingPathComponent("state", isDirectory: true)
     }
 
+    /// Crash-safe unsaved-buffer journals. Each dirty document writes its
+    /// current text here so SIGKILL cannot lose edits that never reached the
+    /// source file; records clear when the document is saved or discarded.
+    static var recoveryDirectory: URL {
+        supportDirectory.appendingPathComponent("recovery", isDirectory: true)
+    }
+
     static var themesDirectory: URL {
         supportDirectory.appendingPathComponent("Themes", isDirectory: true)
     }
@@ -61,13 +68,14 @@ enum AppPaths {
     /// the directory cannot be created the warning has to name the feature that
     /// stops working, not the path that failed.
     enum Purpose: CaseIterable {
-        case support, history, state, themes
+        case support, history, state, recovery, themes
 
         var directory: URL {
             switch self {
             case .support: return supportDirectory
             case .history: return historyDirectory
             case .state: return stateDirectory
+            case .recovery: return recoveryDirectory
             case .themes: return themesDirectory
             }
         }
@@ -78,6 +86,7 @@ enum AppPaths {
             case .support: return "your settings, keyboard shortcuts, or the last session"
             case .history: return "version history, so change review has nothing to compare against"
             case .state: return "reading positions, folds, or the recent files list"
+            case .recovery: return "unsaved changes if Downright closes unexpectedly"
             case .themes: return "imported themes"
             }
         }
