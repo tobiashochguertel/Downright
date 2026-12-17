@@ -7,11 +7,7 @@ board:
         - named-session-yaml-format
         - save-load-named-session
     - name: next
-      todos:
-        - fix-source-view-inline-code-artifacts
-        - render-inline-html-images
-        - audit-central-theme-colour-usage
-        - add-builtin-xdg-user-themes
+      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
@@ -34,5 +30,9 @@ board:
         - empty-workspace-recents
         - tab-drag-reorder
         - window-menu-workspace-names
+        - fix-source-view-inline-code-artifacts
+        - render-inline-html-images
+        - audit-central-theme-colour-usage
+        - add-builtin-xdg-user-themes
       started: true
       finished: true

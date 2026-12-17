@@ -39,6 +39,12 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Inline HTML images inside Markdown headings render in place.** A heading
+  such as `# <img src="docs/specs/logo.svg" width="40" align="top" alt="logo" /> shop-inventory`
+  now shows the logo inline before the heading text instead of exposing the
+  `<img …>` tag as literal source. `width`, `height`, `align` (`top`, `middle`,
+  `bottom`, `baseline`) and `alt` are honoured; missing or unsafe images fall
+  back to alt text or literal source, and file bytes never change.
 - **Source view shows raw inline code.** Inline code spans and recognised path
   tokens no longer paint tinted pills or reserve pill spacing in Source view or
   a scoped Source Focus; the backticks and code words read as plain monospace
