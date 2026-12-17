@@ -69,14 +69,18 @@ description = "Build, quit every running Downright, and install into /Applicatio
 depends = ["downright:build"]
 run = [
   # The installer refuses to swap a running app, and this task's contract is
-  # that the next launch is the build it just made. Ask the app to quit, wait,
-  # then force-quit if it is stuck (for example a busy-looping older build).
+  # that the next launch is the build it just made. SIGTERM runs the app's
+  # termination handler, which saves the session and closes its documents;
+  # never escalate to SIGKILL here, because SIGKILL skips that save.
   "killall Downright 2>/dev/null || true",
-  "for _ in $(seq 1 50); do pgrep -x Downright >/dev/null || break; sleep 0.1; done",
-  "if pgrep -x Downright >/dev/null; then killall -9 Downright 2>/dev/null || true; fi",
   "for _ in $(seq 1 100); do pgrep -x Downright >/dev/null || break; sleep 0.1; done",
+  "if pgrep -x Downright >/dev/null; then echo 'error: Downright did not quit; quit it with ⌘Q (or mise run downright:force-quit if it is stuck) and rerun the deploy' >&2; exit 1; fi",
   'APP_SOURCE="$PWD/.build-xcode/Build/Products/Release/Downright.app" Scripts/install.sh',
 ]
+
+[tasks."downright:force-quit"]
+description = "Force-quit Downright with SIGKILL; bypasses session save, so unsaved edits may be lost"
+run = "killall -9 Downright 2>/dev/null || true"
 
 [tasks."downright:run"]
 description = "Deploy, then open the freshly installed Downright"
