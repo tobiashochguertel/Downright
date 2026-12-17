@@ -6,6 +6,7 @@ board:
         - remove-test-seams
         - named-session-yaml-format
         - save-load-named-session
+        - cleanup-global-cli-links
     - name: next
       todos: []
     - name: in-progress
@@ -35,5 +36,6 @@ board:
         - audit-central-theme-colour-usage
         - add-builtin-xdg-user-themes
         - crash-safe-persistence
+        - cli-install-scope-prompt
       started: true
       finished: true
