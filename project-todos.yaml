@@ -425,18 +425,30 @@ todos:
         positions stay unchanged, the original tag reappears at the caret as in
         safe HTML blocks, and unknown or unsafe markup remains literal. Expected
         outcome: the sample heading shows the logo inline before `shop-inventory`.
-    status: todo
+    status: done
     priority: medium
     tags: [render, html, images, markdown]
     created:
       date: "2026-12-15"
       time: "16:02:09"
       timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-17'
+          time: "10:15:00"
+          timezone: "+01:00"
+        text: 'Fixed: Parser.headingBlock now attaches the conservative SafeHTML annotations to ATX and setext headings, so an inline <img> becomes an image annotation instead of literal inlineHTML text. InlineImageDisplay parses the raw align attribute and applies top/middle/bottom/baseline bounds to the attachment (width/height already came from raw tag attrs); missing images render alt text and remote images stay inert without consent. Live headings keep heading typography and show the attachment via the display map while source bytes stay identical. Tests cover heading/setext parsing, inline image items/dimensions/alignment, decoration fragment and heading font, display-map replacement, and alt fallback. Branch: fix/render-inline-html-images.'
+    updated:
+      date: '2026-12-17'
+      time: "10:15:00"
+      timezone: "+01:00"
     related_files:
       - Sources/MarkdownCore/Parser.swift
       - Sources/MarkdownCore/SafeHTML.swift
       - Sources/MarkdownRender/Engine/DecorationEngine.swift
       - Sources/MarkdownRender/Fragments/InlineImageDisplay.swift
+      - Tests/MarkdownRenderTests/InlineHTMLImageTests.swift
+      - Tests/MarkdownCoreTests/SafeHTMLTests.swift
   - id: fix-sidebar-selection-hang
     title: Fix the hang when selecting a different listed document in the sidebar
     description:
