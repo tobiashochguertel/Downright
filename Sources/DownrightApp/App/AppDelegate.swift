@@ -554,6 +554,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             OpenDocumentsModel.shared.refresh()
             self?.scheduleSessionSave()
         }
+        workspace.onGeometryChanged = { [weak self] in
+            self?.scheduleSessionSave()
+        }
         workspace.onEmpty = { [weak workspace] in
             // The last document left: the window has nothing to show.
             workspace?.window?.close()
@@ -580,6 +583,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let url = controller?.markdownDocument.url else { return }
             self?.starPrompt.recordOpen(origin: WelcomeDocument.isTour(url) ? .tour : .user)
         }
+        controller.onRecoveredChanges = { [weak self] url in
+            self?.warn(
+                L10n.tr("Recovered unsaved changes"),
+                L10n.tr("%@ had unsaved edits when Downright closed. They have been restored to the editor without changing the file on disk. Review them and save to keep them.", url.lastPathComponent)
+            )
+        }
+        // A controller opened directly by `open` runs its open before `wire`.
+        controller.reportRecoveredChangesIfNeeded()
     }
 
     private func presentOpenFailure(_ error: Error, url: URL) {
@@ -820,7 +831,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.saveSession()
         }
         sessionSaveWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     @discardableResult

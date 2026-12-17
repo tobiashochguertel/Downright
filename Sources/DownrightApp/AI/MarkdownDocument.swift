@@ -283,6 +283,16 @@ final class MarkdownDocument: NSObject {
     private let parseCoordinator: MarkdownParseCoordinator
     private let snapshotStore: SnapshotStore
     private let documentStateStore: DocumentStateStore
+    private let recoveryStore: RecoveryStore
+    /// The recovery journal is written on a timer while the buffer is dirty,
+    /// not at termination: SIGKILL cannot run an exit hook.
+    private var recoveryWorkItem: DispatchWorkItem?
+    /// Presentation state (anchor, selection, folds, zoom, split) is flushed on
+    /// a short timer so a crash needs no close callback to persist the reader's
+    /// place. `savedStateWorkItem` below is the unrelated post-save neutral cue.
+    private var stateSaveWorkItem: DispatchWorkItem?
+    /// True after `open` adopts a dirty recovery journal over the disk text.
+    private(set) var recoveredUnsavedChanges = false
     private var parseTask: Task<Void, Never>?
     private var parseControlTask: Task<Void, Never>?
     private(set) var revision = MarkdownParseRevision.zero
@@ -307,11 +317,13 @@ final class MarkdownDocument: NSObject {
     init(
         parseWorker: MarkdownParseWorker,
         snapshotStore: SnapshotStore = .shared,
-        documentStateStore: DocumentStateStore = .shared
+        documentStateStore: DocumentStateStore = .shared,
+        recoveryStore: RecoveryStore = .shared
     ) {
         self.parseCoordinator = MarkdownParseCoordinator(worker: parseWorker)
         self.snapshotStore = snapshotStore
         self.documentStateStore = documentStateStore
+        self.recoveryStore = recoveryStore
         self.state = DocumentState(path: "")
         super.init()
         parseCoordinator.onBusyChange = { [weak self] busy in
@@ -348,6 +360,8 @@ final class MarkdownDocument: NSObject {
         }
         parseTask?.cancel()
         savedStateWorkItem?.cancel()
+        recoveryWorkItem?.cancel()
+        stateSaveWorkItem?.cancel()
         let coordinator = parseCoordinator
         Task { await coordinator.shutdown() }
     }
@@ -360,6 +374,9 @@ final class MarkdownDocument: NSObject {
     // MARK: - Opening and saving
 
     func open(_ fileURL: URL) throws {
+        cancelPendingStateSave()
+        cancelPendingRecoveryWrite()
+        recoveredUnsavedChanges = false
         // Canonicalise once, up front.  A `.atomic` write renames a new file
         // over the destination, which would *replace a symlink with a regular
         // file* while the link's target kept its stale content.  Resolving here
@@ -371,7 +388,23 @@ final class MarkdownDocument: NSObject {
         // link-follow and the read must leave the document exactly as the
         // caller's `close()` left it, not half-torn-down.
         let snapshot = try DocumentIO.readSnapshot(contentsOf: canonical)
-        let (text, fidelity) = (snapshot.text, snapshot.fidelity)
+        let diskText = snapshot.text
+        let fidelity = snapshot.fidelity
+        let recovery = recoveryStore.load(for: canonical)
+        let recoveredText: String?
+        if let recovery {
+            if recovery.text.utf16.elementsEqual(diskText.utf16) {
+                // The journal matches the file (for example a save finished
+                // just before a crash): nothing to recover.
+                recoveryStore.remove(for: canonical)
+                recoveredText = nil
+            } else {
+                recoveredText = recovery.text
+            }
+        } else {
+            recoveredText = nil
+        }
+        let text = recoveredText ?? diskText
 
         isClosed = false
         enqueueParseControl { await $0.resume() }
@@ -391,9 +424,9 @@ final class MarkdownDocument: NSObject {
         storage.endEditing()
         suppressReparse = false
 
-        diskHash = DocumentIO.contentHash(text)
+        diskHash = DocumentIO.contentHash(diskText)
         diskByteHash = DocumentIO.contentHash(snapshot.data)
-        lastCommittedText = text
+        lastCommittedText = diskText
         pendingConflict = nil
         isDirty = false
         lastCompletedParseRevision = nil
@@ -407,12 +440,20 @@ final class MarkdownDocument: NSObject {
         parsed = document
         lastCompletedParseRevision = revision
 
-        snapshotStore.record(text, for: canonical, kind: .baseline)
+        snapshotStore.record(diskText, for: canonical, kind: .baseline)
         documentStateStore.noteOpened(canonical, document: document)
 
         restoreReviewState(currentText: text)
 
         startWatching(canonical)
+        if recoveredText != nil {
+            recoveredUnsavedChanges = true
+            AppLog.write(.info, "recovery", "restored unsaved edits path=\(canonical.path)")
+            setDirty(true)
+            publishPresentationState(PresentationState(
+                phase: .edited, provenance: "Recovered", detail: nil
+            ))
+        }
     }
 
     // MARK: - Review baseline (§8.1, §8.2)
@@ -485,6 +526,7 @@ final class MarkdownDocument: NSObject {
         unreadChanges = .none
         state.reviewBaselineHash = reviewBaselineHash
         state.marks = []
+        stateDidChange()
     }
 
     /// The explicit "I have read these" action.  Equivalent to `changes.clear()`
@@ -800,6 +842,9 @@ final class MarkdownDocument: NSObject {
     func close() {
         isClosed = true
         savedStateWorkItem?.cancel()
+        cancelPendingRecoveryWrite()
+        cancelPendingStateSave()
+        if let url { recoveryStore.remove(for: url) }
         cancelParseWork()
         cancelPendingExternalWrite()
         // Persist *before* discarding: closing a window is not a review, and the
@@ -818,7 +863,25 @@ final class MarkdownDocument: NSObject {
         watcher = nil
     }
 
+    /// Notes that reading/presentation state (anchor, selection, zoom, folds,
+    /// split) changed and schedules an atomic persisted-state write.
+    func stateDidChange() {
+        guard url != nil, !isClosed, stateSaveWorkItem == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.stateSaveWorkItem = nil
+            self?.persistState()
+        }
+        stateSaveWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func cancelPendingStateSave() {
+        stateSaveWorkItem?.cancel()
+        stateSaveWorkItem = nil
+    }
+
     private func persistState() {
+        cancelPendingStateSave()
         guard let url else { return }
         var state = self.state
         // `lastSeenHash` is disk bookkeeping and moves with every absorbed
@@ -833,6 +896,31 @@ final class MarkdownDocument: NSObject {
         state.lastOpened = Date()
         self.state = state
         documentStateStore.save(state, for: url)
+    }
+
+    /// Schedules the first dirty-buffer journal write after a short delay.
+    /// While one write is pending, further edits reuse it rather than
+    /// postponing it, so continuous typing still journals at a bounded cadence.
+    private func scheduleRecoveryWrite() {
+        guard isDirty, url != nil, !isClosed, recoveryWorkItem == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.recoveryWorkItem = nil
+            self.writeRecoveryNow()
+        }
+        recoveryWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    private func cancelPendingRecoveryWrite() {
+        recoveryWorkItem?.cancel()
+        recoveryWorkItem = nil
+    }
+
+    /// Writes the dirty buffer immediately; used by the timer and tests.
+    func writeRecoveryNow() {
+        guard isDirty, !isClosed, let url else { return }
+        recoveryStore.save(storage.string, for: url)
     }
 
     /// Restores the reader's place from persisted state (§8.2).
@@ -977,6 +1065,12 @@ final class MarkdownDocument: NSObject {
     private func setDirty(_ value: Bool) {
         guard isDirty != value else { return }
         isDirty = value
+        if value {
+            scheduleRecoveryWrite()
+        } else {
+            cancelPendingRecoveryWrite()
+            if let url { recoveryStore.remove(for: url) }
+        }
         onDirtyChanged?(value)
         if value, presentationState.phase != .conflict {
             publishPresentationState(PresentationState(
@@ -995,6 +1089,7 @@ final class MarkdownDocument: NSObject {
         let matchesSaved = storage.length == lastCommittedLength
             && storage.string.utf16.elementsEqual(lastCommittedText.utf16)
         setDirty(!matchesSaved)
+        if isDirty { scheduleRecoveryWrite() }
         if matchesSaved, pendingConflict == nil, presentationState.phase == .edited {
             publishPresentationState(.neutral)
         }
@@ -1291,12 +1386,17 @@ final class MarkdownDocument: NSObject {
     /// document's identity with it so reading position, history, and the
     /// window's own idea of what it is showing all keep pointing at one file.
     private func adoptRenamedFile(_ newURL: URL) {
-        guard url != nil else { return }
+        guard let previousURL = url else { return }
         let canonical = newURL.resolvingSymlinksInPath()
-        guard canonical != url else { return }
+        guard canonical != previousURL else { return }
+        if isDirty, let record = recoveryStore.load(for: previousURL) {
+            recoveryStore.save(record.text, for: canonical, updatedAt: record.updatedAt)
+            recoveryStore.remove(for: previousURL)
+        }
         url = canonical
         state.path = canonical.path
         documentStateStore.save(state, for: canonical)
+        if isDirty { scheduleRecoveryWrite() }
         // Seed the new key's history with what we are holding, so the timeline
         // does not start empty at the new name.
         snapshotStore.record(storage.string, for: canonical, kind: .baseline)

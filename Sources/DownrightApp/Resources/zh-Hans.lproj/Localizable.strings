@@ -1206,3 +1206,6 @@
 "Vertical, right" = "垂直（右侧）";
 "Show Next Document" = "显示下一个文档";
 "Show Previous Document" = "显示上一个文档";
+
+"Recovered unsaved changes" = "已恢复未保存的更改";
+"%@ had unsaved edits when Downright closed. They have been restored to the editor without changing the file on disk. Review them and save to keep them." = "%@ 在 Downright 关闭时有未保存的编辑。这些编辑已恢复到编辑器中，且未改动磁盘上的文件。请检查并保存以保留这些更改。";

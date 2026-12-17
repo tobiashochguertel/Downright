@@ -37,6 +37,33 @@ native transform animations in that host so they cannot strand dispatch workers;
 running applications keep the native animation policy. Activated-app acceptance
 remains a separate gate from source tests.
 
+## Crash-safe persistence
+
+`SIGKILL` cannot run an exit hook, so durable state is written before
+termination rather than from `applicationWillTerminate` or the `SIGTERM`
+handler alone. Three existing stores cover the distinct pieces:
+
+- **Session snapshot:** `DocumentWorkspace` reports frame, resize, screen and
+  full-screen changes through `onGeometryChanged`; `AppDelegate.scheduleSessionSave`
+  debounces them (0.25 s) into an atomic `session.json` write. Workspace and
+  document-list changes keep the same path. The snapshot records window frames,
+  document order, the active document and native tab-group membership.
+- **Per-document reading state:** scroll, selection, folds and split changes call
+  `MarkdownDocument.stateDidChange()`, which flushes an atomic
+  `DocumentStateStore` write after 0.35 s. Structural zoom stays transient on
+  reopen by design; selection, anchor, folds and split state survive a forced
+  exit. Saves and explicit closes still flush immediately.
+- **Unsaved buffer journal:** while a document is dirty, `RecoveryStore` writes
+  its current text atomically to `Application Support/Downright/recovery/` at a
+  bounded 0.5 s cadence. The journal never writes the source path. Opening a
+  document with a journal adopts the recovered text as a dirty buffer (with a
+  warning and without touching disk); saving, discarding, returning to the saved
+  text, or closing the document retires the record. A journal matching the disk
+  text is discarded on open, and a corrupt journal is ignored.
+
+Together these bound what a SIGKILL can lose to changes made since the last
+short timer tick, with no dependence on process cleanup.
+
 ## GitHub star suggestion
 
 `StarPromptCoordinator` owns one offer across the Mac host's document windows.

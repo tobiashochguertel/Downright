@@ -21,6 +21,14 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Crash-safe session, reading state and unsaved-buffer recovery.** Downright
+  now writes the session snapshot when a window moves, resizes, changes screen
+  or enters/leaves full screen, not only when it quits. Selection, scroll anchor,
+  folds and split state save on a short timer while you read, so a forced quit
+  keeps your place. Dirty documents journal their raw text in Application
+  Support without touching the source file; reopening a file after a crash
+  restores the unsaved text as a dirty buffer and clears the journal on save,
+  discard or close.
 - **GitHub Light and GitHub Dark bundled themes**, alongside Paper Light,
   Solarized Light, Nord, Warm Dark, High Contrast and System. A theme's light
   and dark choices pair through **Follow system appearance** and switch with
