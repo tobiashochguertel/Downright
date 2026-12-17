@@ -23,6 +23,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Source view shows raw inline code.** Inline code spans and recognised path
+  tokens no longer paint tinted pills or reserve pill spacing in Source view or
+  a scoped Source Focus; the backticks and code words read as plain monospace
+  source. Returning to Document view restores the rendered pill.
 - **Inline code sits cleanly inside its paragraph.** The tinted background
   previously filled the whole line box, which read as a tall slab around each
   code word and could creep over the words beside it. It now hugs the code
