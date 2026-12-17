@@ -4,14 +4,14 @@ board:
       todos:
         - release-inactive-document-surfaces
         - remove-test-seams
-        - render-inline-html-images
-        - fix-source-view-inline-code-artifacts
-        - audit-central-theme-colour-usage
-        - add-builtin-xdg-user-themes
         - named-session-yaml-format
         - save-load-named-session
     - name: next
-      todos: []
+      todos:
+        - fix-source-view-inline-code-artifacts
+        - render-inline-html-images
+        - audit-central-theme-colour-usage
+        - add-builtin-xdg-user-themes
     - name: in-progress
       todos: []
       wip_limit: 3
