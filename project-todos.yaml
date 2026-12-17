@@ -467,7 +467,7 @@ todos:
           date: '2026-12-16'
           time: "23:05:24"
           timezone: "+01:00"
-        text: 'Fixed: a click on an inactive row changed the active document, OpenDocumentsModel posted didChange, and update(items:) removed every row from the superview and rebuilt them while AppKit was still tracking the mouse-down. Vertical sidebar rows and horizontal chips are now reused by document id and updated in place (title, active weight, icon, tooltip, order), so the clicked view stays attached. Regression tests assert row/chip identity survives a real WindowInput click and a refresh that flips active state/reorders.'
+        text: 'Fixed: a click on an inactive row changed the active document, OpenDocumentsModel posted didChange, and update(items:) removed every row from the superview and rebuilt them while AppKit was still tracking the mouse-down. Vertical sidebar rows and horizontal chips are now reused by document id and updated in place (title, active weight, icon, tooltip, order), so the clicked view stays attached. Regression tests assert row/chip identity survives a real WindowInput click and a refresh that flips active state/reorders. Branch: fix/sidebar-selection-hang (points at dcdf35b on origin).'
     updated:
       date: '2026-12-16'
       time: "23:05:24"
@@ -516,7 +516,7 @@ todos:
           date: '2026-12-16'
           time: "23:45:00"
           timezone: "+01:00"
-        text: 'Fixed inline code geometry and added background controls. The pill band now measures the code font ascent/descent from the line baseline with a 1.5pt inset, clamped to the line box, instead of filling the whole line height. DecorationEngine reserves the configured inlineCodePadding in layout via kerning on adjacent source characters (with lead/trail metadata correcting TextKit''s half-kern offset), so the background ends at the source space instead of creeping over neighbouring plain/bold/italic/link text; baseline and line height stay unchanged, including headings and wrapped lines. Added Preferences inlineCodeBackgroundEnabled (default true) and inlineCodeBackgroundColor override; Settings → Typography exposes a toggle and NSColorWell, StyleSheet resolves the override and preserves it across appearance rebuilds, and the typography preview shows/tints the code sample accordingly. Tests cover baseline/line height, layout padding/band bounds, pixel rendering on/off and override colour, preference round-trip, live document application, settings rows and preview sample.'
+        text: 'Fixed inline code geometry and added background controls. The pill band now measures the code font ascent/descent from the line baseline with a 1.5pt inset, clamped to the line box, instead of filling the whole line height. DecorationEngine reserves the configured inlineCodePadding in layout via kerning on adjacent source characters (with lead/trail metadata correcting TextKit''s half-kern offset), so the background ends at the source space instead of creeping over neighbouring plain/bold/italic/link text; baseline and line height stay unchanged, including headings and wrapped lines. Added Preferences inlineCodeBackgroundEnabled (default true) and inlineCodeBackgroundColor override; Settings → Typography exposes a toggle and NSColorWell, StyleSheet resolves the override and preserves it across appearance rebuilds, and the typography preview shows/tints the code sample accordingly. Tests cover baseline/line height, layout padding/band bounds, pixel rendering on/off and override colour, preference round-trip, live document application, settings rows and preview sample. Branch: fix/inline-code-rendering (points at 9a7ec1b on origin).'
     updated:
       date: '2026-12-16'
       time: "23:45:00"
@@ -605,7 +605,7 @@ todos:
           date: '2026-12-16'
           time: "23:12:00"
           timezone: "+01:00"
-        text: 'Fixed: VerticalTabRowView.applyStyle() now sets titleLabel.textColor, subtitleLabel.textColor and closeButton.contentTintColor from the current StyleSheet, and HorizontalTabChipView.applyStyle() does the same for chip titles and close controls. Row/chip identity is preserved on style changes. Tests change Paper Light/aqua to Warm Dark/darkAqua on existing rows/chips and assert label colours follow the new sheet without rebuilding views.'
+        text: 'Fixed: VerticalTabRowView.applyStyle() now sets titleLabel.textColor, subtitleLabel.textColor and closeButton.contentTintColor from the current StyleSheet, and HorizontalTabChipView.applyStyle() does the same for chip titles and close controls. Row/chip identity is preserved on style changes. Tests change Paper Light/aqua to Warm Dark/darkAqua on existing rows/chips and assert label colours follow the new sheet without rebuilding views. Branch: fix/sidebar-theme-switch-readability (points at 81c40a8 on origin).'
     updated:
       date: '2026-12-16'
       time: "23:12:00"
@@ -755,7 +755,7 @@ todos:
           date: '2026-12-16'
           time: "23:22:05"
           timezone: "+01:00"
-        text: 'Added Docs/GLOSSARY.md, linked from Docs/ARCHITECTURE.md. Defines app instance, session (and its overloads), workspace, window, document, active document, window tab group, document state, session snapshot/restore, plus discovered terms (offscreen document, front workspace, document tab surfaces, legacy session window, named session). Every entry cites current source file:line references (checked against the checkout) and three Mermaid diagrams show containment, native window tabs over workspaces, and the session save/lazy-restore sequence.'
+        text: 'Added Docs/GLOSSARY.md, linked from Docs/ARCHITECTURE.md. Defines app instance, session (and its overloads), workspace, window, document, active document, window tab group, document state, session snapshot/restore, plus discovered terms (offscreen document, front workspace, document tab surfaces, legacy session window, named session). Every entry cites current source file:line references (checked against the checkout) and three Mermaid diagrams show containment, native window tabs over workspaces, and the session save/lazy-restore sequence. Branch: docs/glossary-windowing-terms (points at 2fa58ae on origin).'
     updated:
       date: '2026-12-16'
       time: "23:22:05"

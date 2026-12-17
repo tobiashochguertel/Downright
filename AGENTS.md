@@ -35,6 +35,52 @@ This file contains Downright-specific context, invariants, and evidence gates. F
 - The GitHub star suggestion uses only capped local counters and never queries GitHub identity or star status, sends engagement analytics, steals focus, or reflows the document. Eligibility, retirement, and presentation belong in `Docs/ARCHITECTURE.md`.
 - Reuse semantic theme tokens and the shared `Motion` infrastructure. Keep transitions interruptible and idle animation drivers parked; follow `DESIGN.md` rather than adding parallel styling or animation systems.
 
+## Repository split: fork, upstream, branches and issues
+
+This checkout is the `tobiashochguertel/Downright` fork. `origin` is the fork
+remote and its `main` is the integration branch for fork work (the workspace
+and window model, typography/settings experiments, and fork release and
+security changes). `upstream` is `ezzy1630/Downright`, the canonical project.
+Never push fork history to `upstream`, and never open an upstream PR without
+the owner's explicit decision. Upstream-facing work must be isolated from
+fork-only commits so it can be cherry-picked or rebased onto `upstream/main`;
+a branch built on fork `main` is not automatically an upstream PR branch.
+
+### Branches
+
+- One todo or task gets its own branch, created from the appropriate base
+  before editing. Do not work directly on `main` and do not mix unrelated
+  todos in one branch.
+- Use `<kind>/<slug>`: `fix/...` for bug fixes, `feat/...` for features,
+  `docs/...` for documentation, `refactor/...` for refactors, and `chore/...`
+  for release or tooling work. Use the todo id as the slug, replacing a
+  leading `fix-` or `feat-` with the matching prefix (for example
+  `fix-sidebar-selection-hang` becomes `fix/sidebar-selection-hang`).
+- Fork work branches from fork `main` and pushes to `origin`. Upstream-candidate
+  branches start from `upstream/main` and contain only upstream-relevant commits
+  (tests, CHANGELOG and localization entries included). Pushes or merges to
+  `main` still require the owner's explicit authorization.
+- Every todo's commit belongs on its branch. If work already landed directly on
+  `main`, do not rewrite or revert `main`; create a branch pointer at that
+  commit so the change still has its own branch and record the branch name in
+  the todo's completion comment.
+- Historical remote-only branches from earlier upstream refactor and cleanup
+  passes (the `refactor/simplify-*` family, `no-comments-sweep`,
+  `fix/table-br-newline`, and `metrics`) are spent pointers. Do not reuse,
+  delete, or base new work on them without approval.
+
+### GitHub issues and pull requests
+
+- File an upstream issue or PR in `ezzy1630/Downright` when the defect or
+  feature is present in canonical upstream code. File fork issues in
+  `tobiashochguertel/Downright` when the behavior exists only on this fork's
+  `main` or on fork-specific surfaces. If a fork-only issue later needs
+  upstream work, open or link a separate upstream issue or PR with an isolated
+  branch once the owner decides to upstream it.
+- Open upstream PRs from a pushed `origin` branch; never push directly to
+  `upstream`. Fork issues and PRs do not replace upstream issues for upstream
+  defects.
+
 ## Validation by Surface
 
 - CI must retain source-test progress and collect diagnostics only from the gate’s descendant processes. Diagnostic collection must preserve test exit status and existing budgets.
