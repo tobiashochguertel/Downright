@@ -213,7 +213,8 @@ struct BlockBuilder {
                 content: .heading(level: heading.level), range: range, contentRange: content,
                 trailingMarkerRange: underline,
                 inlines: inlines.spans(for: heading, bounds: content),
-                depth: depth, quoteDepth: quoteDepth
+                depth: depth, quoteDepth: quoteDepth,
+                safeHTML: safeHTML(in: range)
             )
         }
 
@@ -238,7 +239,8 @@ struct BlockBuilder {
             content: .heading(level: heading.level), range: range, contentRange: content,
             markerRange: marker.length > 0 ? marker : nil, trailingMarkerRange: trailing,
             inlines: inlines.spans(for: heading, bounds: content),
-            depth: depth, quoteDepth: quoteDepth
+            depth: depth, quoteDepth: quoteDepth,
+            safeHTML: safeHTML(in: range)
         )
     }
 

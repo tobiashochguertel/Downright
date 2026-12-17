@@ -157,6 +157,28 @@ struct SafeHTMLTests {
         }
     }
 
+    @Test func inlineHTMLImageInsideMarkdownHeadingIsAnnotated() throws {
+        let source = #"# <img src="docs/specs/logo.svg" width="40" align="top" alt="logo" /> shop-inventory"# + "\n"
+        let parsed = MarkdownParser.parse(source)
+        let heading = try #require(parsed.root.children.first)
+        let html = try #require(heading.safeHTML)
+        #expect(html.isSafe)
+        let tag = (source as NSString).range(of: #"<img src="docs/specs/logo.svg" width="40" align="top" alt="logo" />"#)
+        #expect(html.annotations.contains {
+            $0.kind == .image(source: "docs/specs/logo.svg", alt: "logo") && $0.range == tag
+        })
+        #expect(parsed.text == source)
+    }
+
+    @Test func setextHeadingInlineHTMLImageIsAnnotated() throws {
+        let source = #"<img src="docs/logo.png" alt="Logo" />"# + "\n---\n"
+        let parsed = MarkdownParser.parse(source)
+        let heading = try #require(parsed.root.children.first)
+        #expect(heading.safeHTML?.annotations.contains {
+            $0.kind == .image(source: "docs/logo.png", alt: "Logo")
+        } == true)
+    }
+
     @Test func presentationalAttributesAreDroppedNotRejected() throws {
         let source = #"<p align="center" class="hero"><a href="https://downright.cc/" target="_blank" rel="noopener"><img src="Resources/AppIcon.png" width="128" height=128 style="border:0" alt="icon"></a></p>"#
         let parsed = MarkdownParser.parse(source)

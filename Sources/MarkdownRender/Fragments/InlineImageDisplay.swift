@@ -46,6 +46,11 @@ final class InlineImageContext {
 /// stands in for it.
 enum InlineImageDisplay {
 
+    /// The vertical alignment an HTML `<img align=…>` author requested.
+    enum VerticalAlignment: String, Equatable {
+        case top, middle, bottom, baseline
+    }
+
     struct Item: Equatable {
         /// The whole image syntax: `![alt](src)` or the `<img …>` tag.
         let range: NSRange
@@ -56,6 +61,8 @@ enum InlineImageDisplay {
         /// `<img width height>`, in points; `nil` uses the picture's own size.
         var width: CGFloat? = nil
         var height: CGFloat? = nil
+        /// `<img align="top" …>`; `nil` keeps the existing on-baseline placement.
+        var verticalAlignment: VerticalAlignment? = nil
     }
 
     /// `joinsHTMLParagraphs` matches `PresentationMaps`: inside a joined HTML
@@ -87,8 +94,14 @@ enum InlineImageDisplay {
                     }
                     let link = links.last { NSIntersectionRange($0.0, annotation.range) == annotation.range }?.1
                     let tag = text.substring(with: annotation.range)
-                    result.append(Item(range: annotation.range, source: source, alt: alt, link: link,
-                                       width: dimension("width", in: tag), height: dimension("height", in: tag)))
+                    result.append(Item(
+                        range: annotation.range, source: source, alt: alt, link: link,
+                        width: dimension("width", in: tag),
+                        height: dimension("height", in: tag),
+                        verticalAlignment: attribute("align", in: tag)
+                            .map { $0.lowercased() }
+                            .flatMap(VerticalAlignment.init(rawValue:))
+                    ))
                 }
                 return
             }
@@ -118,15 +131,25 @@ enum InlineImageDisplay {
         options: [.caseInsensitive])
 
     static func dimension(_ name: String, in tag: String) -> CGFloat? {
+        guard var raw = attribute(name, in: tag)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        else { return nil }
+        if raw.hasSuffix("px") { raw.removeLast(2) }
+        guard let value = Double(raw), value.isFinite, value > 0 else { return nil }
+        return CGFloat(value)
+    }
+
+    /// Reads one raw HTML attribute from the tag source. The sanitizer drops
+    /// presentational attributes like `width`, `height` and `align`, but the
+    /// presentation layer still needs them for the layout.
+    static func attribute(_ name: String, in tag: String) -> String? {
         guard let pattern = attributePattern else { return nil }
         let text = tag as NSString
         for match in pattern.matches(in: tag, range: NSRange(location: 0, length: text.length)) {
             guard text.substring(with: match.range(at: 1)).lowercased() == name else { continue }
             guard let range = (2...4).map({ match.range(at: $0) }).first(where: { $0.location != NSNotFound }) else { return nil }
-            var raw = text.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if raw.hasSuffix("px") { raw.removeLast(2) }
-            guard let value = Double(raw), value.isFinite, value > 0 else { return nil }
-            return CGFloat(value)
+            return text.substring(with: range)
         }
         return nil
     }
@@ -176,10 +199,23 @@ enum InlineImageDisplay {
         let font = styleSheet.bodyFont()
         // Pictures that fit the line (badges, icons) centre on the text;
         // taller ones sit on the descender, and the paragraph's lines grow to
-        // hold them (`MarkdownContentStorage.fittingInlineImages`).
-        let y = size.height <= styleSheet.lineHeight
-            ? (font.capHeight - size.height) / 2
-            : font.descender
+        // hold them (`MarkdownContentStorage.fittingInlineImages`). An author's
+        // HTML `align` overrides that default baseline placement.
+        let y: CGFloat
+        switch item.verticalAlignment {
+        case .top:
+            y = font.ascender - size.height
+        case .middle:
+            y = font.xHeight / 2 - size.height / 2
+        case .bottom:
+            y = font.descender
+        case .baseline:
+            y = 0
+        case nil:
+            y = size.height <= styleSheet.lineHeight
+                ? (font.capHeight - size.height) / 2
+                : font.descender
+        }
         attachment.bounds = CGRect(x: 0, y: y, width: size.width, height: size.height)
         let string = NSMutableAttributedString(attachment: attachment)
         attributes[.drInlineImageHeight] = size.height
