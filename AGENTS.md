@@ -51,6 +51,10 @@ a branch built on fork `main` is not automatically an upstream PR branch.
 - One todo or task gets its own branch, created from the appropriate base
   before editing. Do not work directly on `main` and do not mix unrelated
   todos in one branch.
+- Planning-only tracker changes — adding or editing todos in
+  `project-todos.yaml`, queueing or moving cards in `kanban.yaml` — are the
+  exception: commit and push them directly on fork `main`. Do not create a
+  branch for todo planning alone.
 - Use `<kind>/<slug>`: `fix/...` for bug fixes, `feat/...` for features,
   `docs/...` for documentation, `refactor/...` for refactors, and `chore/...`
   for release or tooling work. Use the todo id as the slug, replacing a
@@ -59,11 +63,12 @@ a branch built on fork `main` is not automatically an upstream PR branch.
 - Fork work branches from fork `main` and pushes to `origin`. Upstream-candidate
   branches start from `upstream/main` and contain only upstream-relevant commits
   (tests, CHANGELOG and localization entries included). Pushes or merges to
-  `main` still require the owner's explicit authorization.
-- Every todo's commit belongs on its branch. If work already landed directly on
-  `main`, do not rewrite or revert `main`; create a branch pointer at that
-  commit so the change still has its own branch and record the branch name in
-  the todo's completion comment.
+  `main` still require the owner's explicit authorization; planning-only tracker
+  commits are the standing exception authorized by the owner.
+- Every implementation todo's commit belongs on its branch. If work already
+  landed directly on `main`, do not rewrite or revert `main`; create a branch
+  pointer at that commit so the change still has its own branch and record the
+  branch name in the todo's completion comment.
 - Historical remote-only branches from earlier upstream refactor and cleanup
   passes (the `refactor/simplify-*` family, `no-comments-sweep`,
   `fix/table-br-newline`, and `metrics`) are spent pointers. Do not reuse,
