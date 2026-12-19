@@ -1018,3 +1018,37 @@ todos:
     related_files:
       - Scripts/install.sh
       - Sources/DownrightApp/Support/SystemIntegration.swift
+  - id: resizable-vertical-sidebar-width
+    title: Make the vertical tabs sidebar width adjustable
+    description:
+      short: |
+        In the vertical tabs placements the sidebar is always the same width, so
+        long document filenames are truncated and hard to read. The reader cannot
+        widen it to see complete names.
+      long: |
+        Let the reader resize the vertical tabs sidebar by dragging its inner
+        boundary (left placement) or outer boundary (right placement), with
+        sensible minimum and maximum widths and a visible resize cursor. Persist
+        the chosen width across restarts and preserve the existing collapsed icon
+        rail, narrow-window auto-collapse hysteresis, and horizontal tab strip.
+        Widening the sidebar should reveal full document names and let the
+        document pane resize or reflow through the existing layout contracts.
+    status: todo
+    priority: medium
+    tags: [sidebar, vertical-tabs, layout, feature]
+    created:
+      date: "2026-12-19"
+      time: "14:59:35"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Vertical sidebar width can be changed with a pointer drag on the sidebar boundary, with a clear resize cursor and sensible min/max bounds.
+      - The chosen width persists across relaunches and works for both left and right vertical placements; collapsed rail and narrow-window auto-collapse/expand still behave correctly.
+      - Long document filenames can be read when the sidebar is widened, and the document surface remains usable without breaking the layout or session restore.
+      - Tests cover dragging, persistence, bounds, collapse/narrow-window interaction, and the change is documented in CHANGELOG/README where applicable.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+      - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift

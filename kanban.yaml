@@ -3,6 +3,7 @@ board:
     - name: backlog
       todos:
         - cleanup-global-cli-links
+        - resizable-vertical-sidebar-width
     - name: next
       todos:
         - release-inactive-document-surfaces
