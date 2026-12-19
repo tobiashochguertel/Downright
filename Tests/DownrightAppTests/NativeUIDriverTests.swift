@@ -6,9 +6,31 @@ import Testing
 @testable import DownrightApp
 @testable import MarkdownRender
 
+/// Test-owned fixture registry. AppDelegate no longer keeps a production list
+/// for offscreen documents; tests provide their own through `documentProvider`.
+@MainActor
+private final class TestDocumentProvider: OpenDocumentProviding {
+    private(set) var openDocuments: [DocumentWindowController] = []
+
+    func add(_ document: DocumentWindowController, to app: AppDelegate) {
+        openDocuments.append(document)
+        app.wire(document)
+    }
+}
+
 @Suite(.serialized)
 @MainActor
 struct NativeUIDriverTests {
+    @Test func offscreenFixturesComeFromTheTestOwnedProvider() throws {
+        let app = AppDelegate()
+        let provider = TestDocumentProvider()
+        app.documentProvider = provider
+        let fixture = DocumentWindowController()
+        defer { fixture.close() }
+        provider.add(fixture, to: app)
+        #expect(app.documentControllers.contains { $0 === fixture })
+    }
+
     @Test func headingDoubleClickAndRenderedEmphasisDrag() async throws {
         try await UIDriver.withDocument("# Title\n\nBefore **bold words** after.\n") { ui in
             try ui.doubleClick(onText: "Title")
@@ -107,8 +129,10 @@ struct NativeUIDriverTests {
         let sibling = "# B\n"
         try await UIDriver.withDocument(original, files: ["B.md": Data(sibling.utf8)]) { ui in
             let app = AppDelegate()
+            let provider = TestDocumentProvider()
+            app.documentProvider = provider
             let other = DocumentWindowController()
-            app.adopt(ui.controller)
+            provider.add(ui.controller, to: app)
             defer {
                 other.window?.orderOut(nil)
                 other.documentWillClose()
@@ -133,7 +157,7 @@ struct NativeUIDriverTests {
                         try other.open(destination, mode: .live)
                         other.window?.alphaValue = 0
                         other.window?.ignoresMouseEvents = true
-                        app.adopt(other)
+                        provider.add(other, to: app)
                         openedDuringPrompt = true
                     } catch {
                         Issue.record("Could not open the sibling during the save prompt: \(error)")

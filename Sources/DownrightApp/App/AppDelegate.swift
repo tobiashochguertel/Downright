@@ -72,13 +72,21 @@ enum WelcomeDocument {
     }
 }
 
+/// A test-owned seam for app-level document lookup. Production leaves
+/// `documentProvider` nil and only looks at live workspaces; tests that keep
+/// offscreen fixtures supply their own registry instead of AppDelegate owning
+/// a collection the app never writes to.
+@MainActor
+protocol OpenDocumentProviding: AnyObject {
+    var openDocuments: [DocumentWindowController] { get }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaces: [DocumentWorkspace] = []
 
-    /// Documents that live outside a workspace: offscreen fixtures belong to a
-    /// test, not to a window. The app only ever adds to `workspaces`.
-    private var offscreenDocuments: [DocumentWindowController] = []
+    /// Non-nil only in tests that own offscreen document fixtures.
+    var documentProvider: (any OpenDocumentProviding)?
 
     /// A session this large is worth saying out loud in the log: the restore is
     /// lazy, so only the active document is built, but the reader does open a
@@ -105,16 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The workspaces the app holds, for teardown in the session tests.
     var workspacesForTesting: [DocumentWorkspace] { workspaces }
 
-    /// Open documents across every workspace, in workspace order.
+    /// Open documents across every workspace, in workspace order, followed by
+    /// fixtures from a test-provided provider when one is installed.
     var documentControllers: [DocumentWindowController] {
-        workspaces.flatMap(\.documents) + offscreenDocuments
-    }
-
-    /// Registers an offscreen document so app-level lookups (`openInPlace`,
-    /// link following) can find it. Tests use this; the app does not.
-    func adopt(_ document: DocumentWindowController) {
-        offscreenDocuments.append(document)
-        wire(document)
+        workspaces.flatMap(\.documents) + (documentProvider?.openDocuments ?? [])
     }
 
     /// The workspace a new document, a menu command or `down` should use: the
@@ -575,7 +577,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func wire(_ controller: DocumentWindowController) {
+    /// Installs app callbacks on a document controller. Internal so tests
+    /// registering offscreen fixtures through their own provider can apply the
+    /// same wiring the app applies to workspace documents.
+    func wire(_ controller: DocumentWindowController) {
         controller.focusOpenDocument = { [weak self] url in
             self?.focusOpenDocument(at: url)
         }
