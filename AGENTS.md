@@ -55,6 +55,10 @@ a branch built on fork `main` is not automatically an upstream PR branch.
   `project-todos.yaml`, queueing or moving cards in `kanban.yaml` — are the
   exception: commit and push them directly on fork `main`. Do not create a
   branch for todo planning alone.
+- Emptying the `next` column is a delivery checkpoint. Once every todo in
+  `next` is implemented and checked, merge its implementation branches into fork
+  `main`, run the source gate, push `main`, and deploy with
+  `mise run downright:deploy` before planning the next four cards.
 - Use `<kind>/<slug>`: `fix/...` for bug fixes, `feat/...` for features,
   `docs/...` for documentation, `refactor/...` for refactors, and `chore/...`
   for release or tooling work. Use the todo id as the slug, replacing a
