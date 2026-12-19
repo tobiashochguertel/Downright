@@ -221,12 +221,22 @@ todos:
         state so it rebuilds on the next activation. Expected outcome: memory
         follows what is being read, not what ever was read, and switching back
         is still fast.
-    status: todo
+    status: done
     priority: low
     tags: [workspace, memory, performance]
     created:
       date: "2026-12-12"
       time: "14:17:00"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-19'
+          time: "16:07:29"
+          timezone: "+01:00"
+        text: 'Implemented on branch feat/release-inactive-document-surfaces (fc86f17, 746e271, pushed): inactive documents release their view hierarchies after a 300s workspace timeout (configurable), preserving MarkdownDocument model, watcher and reading state; activation rebuilds through materializeIfNeeded; pending reading restores are cancelled on release; released documents can still be closed. Tests in InactiveSurfaceReleaseTests (3). Full source gate: 991 tests in 125 suites passed.'
+    updated:
+      date: '2026-12-19'
+      time: "16:07:29"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/DocumentWindowController.swift
@@ -309,12 +319,22 @@ todos:
         seam (a protocol or an explicit test registry owned by the tests), then
         remove the production list. Expected outcome: no production collection
         exists only for tests, and the offscreen UI driver keeps working.
-    status: todo
+    status: done
     priority: low
     tags: [testing, cleanup]
     created:
       date: "2026-12-12"
       time: "14:17:00"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-19'
+          time: "16:07:29"
+          timezone: "+01:00"
+        text: 'Implemented on branch refactor/remove-test-seams (535b41e, pushed): removed AppDelegate.offscreenDocuments and adopt(_ document:); added OpenDocumentProviding protocol and a test-owned documentProvider seam; wired controllers through app.wire(_:). NativeUIDriverTests uses TestDocumentProvider and includes a provider test. Full source gate: 989 tests in 124 suites passed.'
+    updated:
+      date: '2026-12-19'
+      time: "16:07:29"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/AppDelegate.swift
@@ -844,12 +864,22 @@ todos:
       - Storage location, file naming, format versioning and unknown-field handling are specified, including how a saved session relates to (and never overwrites) the `session.json` autosave.
       - The spec states what happens on load when document paths are missing (align with the session restore precedent: name missing files, count the rest) and when window frames/Spaces no longer exist.
       - Terminology in the spec uses the glossary terms from `glossary-windowing-terms`.
-    status: todo
+    status: done
     priority: medium
     tags: [session, yaml, spec, docs]
     created:
       date: "2026-12-16"
       time: "11:21:22"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-19'
+          time: "16:07:29"
+          timezone: "+01:00"
+        text: 'Wrote Docs/NAMED-SESSIONS.md on branch docs/named-session-yaml-format (cc00994, pushed) and aligned it with the implementation on feat/save-load-named-session (ec630c2). Defines version-1 YAML schema, Sessions storage, unknown-field and error rules, Save/Load live-session replacement behaviour, missing-file/frame handling, CLI contract and acceptance checks.'
+    updated:
+      date: '2026-12-19'
+      time: "16:07:29"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/SessionSnapshot.swift
@@ -884,12 +914,22 @@ todos:
       - Loading a saved file recreates the workspaces and documents: order, active document and tab grouping preserved; a saved session round-trips (save → change → load restores the saved state).
       - Missing document files are reported once (naming up to six, counting the rest) and existing files still open; a malformed or wrong-version YAML is rejected with a readable error, never a partial silent restore.
       - `down` can save/load a named session; the YAML file is human-readable/diffable per the spec, tests cover serialization and restore, and the feature is documented (CHANGELOG unreleased entry + help text).
-    status: todo
+    status: done
     priority: medium
     tags: [session, yaml, feature, menu, cli]
     created:
       date: "2026-12-16"
       time: "11:21:22"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-19'
+          time: "16:07:29"
+          timezone: "+01:00"
+        text: 'Implemented on branch feat/save-load-named-session (ec630c2, de1c398, pushed): shared NamedSession YAML codec in drdownright; AppPaths.sessionsDirectory; File menu/Command table Save Session… and Load Session…; AppDelegate saveNamedSession/loadNamedSession replacing the live workspaces after dirty confirmation, missing-file warning, frame reachability, full-screen state, active index and tab groups; down session save|load via owner-only handoff; tests in NamedSessionFormatTests (5) and NamedSessionTests (4). Full source gate: 992 tests in 125 suites passed.'
+    updated:
+      date: '2026-12-19'
+      time: "16:07:29"
       timezone: "+01:00"
     related_files:
       - Sources/DownrightApp/App/SessionSnapshot.swift

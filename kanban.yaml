@@ -11,11 +11,7 @@ board:
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
     - name: next
-      todos:
-        - release-inactive-document-surfaces
-        - remove-test-seams
-        - named-session-yaml-format
-        - save-load-named-session
+      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
@@ -45,5 +41,9 @@ board:
         - crash-safe-persistence
         - cli-install-scope-prompt
         - adr-vertical-sidebar-project-groups
+        - release-inactive-document-surfaces
+        - remove-test-seams
+        - named-session-yaml-format
+        - save-load-named-session
       started: true
       finished: true
