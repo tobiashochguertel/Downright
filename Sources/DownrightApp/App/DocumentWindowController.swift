@@ -449,14 +449,164 @@ final class DocumentWindowController: NSWindowController {
     /// The document's file, whether it has been opened yet or not.
     var documentURL: URL? { markdownDocument.url ?? pendingOpen?.url }
 
-    /// Builds and opens a restored document the first time it is shown.
+    /// Builds a restored or released document's interface the first time it
+    /// is shown again. Pending documents open from disk; released documents
+    /// rebuild from the document model and persisted reading state.
     func materializeIfNeeded() throws {
-        guard let pending = pendingOpen else { return }
-        pendingOpen = nil
+        if let pending = pendingOpen {
+            pendingOpen = nil
+            buildInterface()
+            wireDocument()
+            observeTheme()
+            try open(pending.url, mode: pending.mode)
+            return
+        }
+        if primaryContainer == nil, markdownDocument.url != nil {
+            rebuildInterfaceAfterRelease()
+        }
+    }
+
+    /// True while this document owns a view hierarchy and TextKit surface.
+    var hasLoadedInterface: Bool { primaryContainer != nil }
+
+    /// Releases the view hierarchy of an inactive document. The document
+    /// model, file watcher and persisted reading state stay alive; activation
+    /// rebuilds the interface through `materializeIfNeeded()`.
+    func releaseInterfaceForInactivity() {
+        guard workspace?.active !== self, hasLoadedInterface else { return }
+        guard markdownDocument.url != nil else { return }
+        let selection = primaryContainer.textView.sourceSelectedRange
+        markdownDocument.state.selectionLocation = selection.location
+        markdownDocument.state.selectionLength = selection.length
+        markdownDocument.state.splitViewEnabled = splitViewContainer != nil
+        markdownDocument.state.zoomLevel = primaryContainer.textView.zoomLevel
+        markdownDocument.state.foldedHeadings = primaryContainer.textView.foldedHeadingSlugs
+        markdownDocument.stateDidChange()
+
+        removeFloatingSurface()
+        for window in auxiliaryWindows { window.close() }
+        auxiliaryWindows.removeAll(keepingCapacity: true)
+        tidySheetWindow?.close()
+        tidySheetWindow = nil
+        tableEditorWindow?.close()
+        tableEditorWindow = nil
+        changeSummaryDismissWorkItem?.cancel()
+        derivedUIRefreshWorkItem?.cancel()
+        findRefreshWorkItem?.cancel()
+        findQueryWorkItem?.cancel()
+        derivedUIRefreshWorkItem = nil
+        findRefreshWorkItem = nil
+        findQueryWorkItem = nil
+        themeObservation?.cancel()
+        themeObservation = nil
+        if let floatingResizeToken {
+            NotificationCenter.default.removeObserver(floatingResizeToken)
+            self.floatingResizeToken = nil
+        }
+        NotificationCenter.default.removeObserver(self)
+
+        // Disconnect model callbacks into the released view hierarchy. The
+        // model keeps its storage, parse worker and watcher; rebuildInterface
+        // installs fresh callbacks.
+        markdownDocument.onWillApplyEdits = nil
+        markdownDocument.onReparse = nil
+        markdownDocument.onParseActivity = nil
+        markdownDocument.onExternalEvent = nil
+        markdownDocument.onSourceEdit = nil
+        markdownDocument.onDirtyChanged = nil
+        markdownDocument.onPresentationStateChanged = nil
+        markdownDocument.onWillApplyUndoRedo = nil
+        markdownDocument.onSaveFailure = nil
+        markdownDocument.currentTopOffsetProvider = nil
+        markdownDocument.prepareForExternalReplacement = nil
+        markdownDocument.onExternalWriteActivity = nil
+        markdownDocument.onFileRenamed = nil
+        markdownDocument.changes.onChange = nil
+
+        rootView?.removeFromSuperview()
+        primaryContainer?.removeFromSuperview()
+        splitContainer?.removeFromSuperview()
+        if workspace == nil { window?.contentViewController = nil; window?.toolbar = nil }
+        hostedContentViewController = nil
+        documentToolbar = nil
+        windowSplitController = nil
+        floatingOverlayHost = nil
+        rootView = nil
+        primaryContainer = nil
+        splitContainer = nil
+        splitViewContainer = nil
+        documentArea = nil
+        verticalTabsSidebar = nil
+        horizontalTabsBar = nil
+        contentRow = nil
+        barStack = nil
+        statusBarView = nil
+        sidebarWidthConstraint = nil
+        horizontalTabsBarHeight = nil
+        toolbarGlassBand = nil
+        toolbarPresentationControl = nil
+        toolbarDocumentIdentityView = nil
+        toolbarVerticalTabsButton = nil
+        toolbarFindButton = nil
+        toolbarOverflowButton = nil
+        updateStatusPill = nil
+        taskPanel = nil
+        findBar = nil
+        conflictBar = nil
+        changeSummaryBar = nil
+        changeSummaryTopConstraint = nil
+        searchResults = nil
+        searchInspector = nil
+        historyInspector = nil
+        inspectorHost = nil
+        frontMatterEditor = nil
+        assetDoctorPanel = nil
+        exitingFindBar = nil
+        exitingSearchInspector = nil
+        focusDimmingViews.removeAll(keepingCapacity: true)
+        pendingConflict = nil
+        floatingSurface = nil
+        floatingPanelWindow = nil
+        floatingActivationObserver = nil
+        floatingFocusRestoreView = nil
+        floatingDismissViewportRepairs.removeAll(keepingCapacity: true)
+        window?.isDocumentEdited = markdownDocument.isDirty
+    }
+
+    private func rebuildInterfaceAfterRelease() {
         buildInterface()
         wireDocument()
         observeTheme()
-        try open(pending.url, mode: pending.mode)
+        let parsed = markdownDocument.parsed
+        let view = primaryContainer.textView
+        view.zoomLevel = markdownDocument.state.zoomLevel
+        view.foldedHeadingSlugs = markdownDocument.state.foldedHeadings
+        applyMode(mode)
+        applyRenderConfiguration()
+        view.update(document: parsed, dirty: .wholesale)
+        let sourceLength = markdownDocument.storage.length
+        let location = min(max(0, markdownDocument.state.selectionLocation), sourceLength)
+        let length = min(max(0, markdownDocument.state.selectionLength), sourceLength - location)
+        view.setSourceSelectedRanges([NSRange(location: location, length: length)])
+        setSplitView(markdownDocument.state.splitViewEnabled)
+        applyVerticalTabsPreference()
+        scheduleDerivedUIRefresh(immediate: true)
+        applyFocusMode(Preferences.shared.values.focusMode, animated: false)
+        applyStatusBarPreference()
+        window?.isDocumentEdited = markdownDocument.isDirty
+        toolbarDocumentIdentityView?.documentState = markdownDocument.presentationState
+        if let conflict = markdownDocument.pendingConflict {
+            handleExternalEvent(.conflict(conflict))
+        }
+        initialRestoreGeneration &+= 1
+        let generation = initialRestoreGeneration
+        initialRestoreViewportY = primaryContainer.scrollView.contentView.bounds.origin.y
+        pendingInitialRestoreOffset = 0
+        deferredInitialRestoreOffset = markdownDocument.restoredOffset()
+        DispatchQueue.main.async { [weak self] in
+            guard self?.initialRestoreGeneration == generation else { return }
+            self?.restoreInitialReadingPositionIfReady()
+        }
     }
 
     /// Whether this document is the one the shared window is showing.
@@ -3332,6 +3482,14 @@ final class DocumentWindowController: NSWindowController {
         if pendingOpen != nil {
             NotificationCenter.default.removeObserver(self)
             themeObservation?.cancel()
+            return true
+        }
+        if primaryContainer == nil {
+            // The interface was released while this document was inactive:
+            // the model still owns the file, watcher and persisted state.
+            themeObservation?.cancel()
+            markdownDocument.close()
+            NotificationCenter.default.removeObserver(self)
             return true
         }
         discardChangesOnClose = false
