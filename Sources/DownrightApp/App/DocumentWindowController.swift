@@ -483,6 +483,10 @@ final class DocumentWindowController: NSWindowController {
         markdownDocument.state.foldedHeadings = primaryContainer.textView.foldedHeadingSlugs
         markdownDocument.stateDidChange()
 
+        initialRestoreGeneration &+= 1
+        pendingInitialRestoreOffset = nil
+        deferredInitialRestoreOffset = nil
+        initialRestoreViewportY = nil
         removeFloatingSurface()
         for window in auxiliaryWindows { window.close() }
         auxiliaryWindows.removeAll(keepingCapacity: true)
@@ -856,6 +860,7 @@ final class DocumentWindowController: NSWindowController {
         DispatchQueue.main.async { [weak self] in
             guard let self,
                   self.initialRestoreGeneration == restoreGeneration,
+                  self.primaryContainer != nil,
                   abs(clip.bounds.origin.y - expectedAfterFirstRestore) <= 0.5
             else { return }
             self.primaryContainer.textView.scroll(toOffset: restored, position: .top, animated: false)
@@ -871,6 +876,7 @@ final class DocumentWindowController: NSWindowController {
         DispatchQueue.main.async { [weak self] in
             guard let self,
                   self.initialRestoreGeneration == restoreGeneration,
+                  self.primaryContainer != nil,
                   self.window?.isVisible == true,
                   abs(clip.bounds.origin.y - expectedBeforeDeferredRestore) <= 0.5
             else { return }
