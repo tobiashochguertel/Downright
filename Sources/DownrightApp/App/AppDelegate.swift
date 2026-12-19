@@ -1057,6 +1057,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             workspace.showWindow(nil)
             workspace.window?.makeKeyAndOrderFront(nil)
+            if let window = workspace.window { WindowTrace.shown(window) }
             if entry.fullScreen == true, let window = workspace.window {
                 DispatchQueue.main.async { window.toggleFullScreen(nil) }
             }
