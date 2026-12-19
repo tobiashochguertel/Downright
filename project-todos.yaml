@@ -1052,3 +1052,235 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
+  - id: adr-vertical-sidebar-project-groups
+    title: Write ADR for opt-in project grouping in the vertical sidebar
+    description:
+      short: |
+        Document the design for grouping vertical-sidebar documents by Git
+        project before implementation, including current and target sidebar
+        structure with Mermaid, PlantUML and C4 diagrams.
+      long: |
+        Write an ADR under Docs/adr/ covering the current flat VerticalTabsSidebarView
+        structure, the opt-in nested project-group tree, Git project detection,
+        Non-project fallback, Refresh action, width prerequisite, non-goals, open
+        questions and implementation breakdown.
+    status: done
+    priority: high
+    tags: [sidebar, vertical-tabs, project-grouping, adr, docs]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    comments:
+      - date:
+          date: '2026-12-19'
+          time: "15:20:44"
+          timezone: "+01:00"
+        text: 'Added Docs/adr/0001-project-grouped-vertical-sidebar.md on branch docs/adr-vertical-sidebar-projects (58a98de, pushed, pending owner review). Includes Mermaid current/target sidebar flows and C4 context/container/component diagrams, PlantUML component and sequence diagrams, project detection rules, non-goals and open questions.'
+    updated:
+      date: '2026-12-19'
+      time: "15:20:44"
+      timezone: "+01:00"
+    related_files:
+      - Docs/adr/0001-project-grouped-vertical-sidebar.md
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+  - id: project-grouping-preference
+    title: Add opt-in preference for project-grouped vertical sidebar
+    description:
+      short: |
+        Project grouping in the vertical sidebar must be opt-in and default off,
+        independent of horizontal document tabs.
+      long: |
+        Add a persisted preference (default false) that enables project grouping
+        for vertical tabs placements only. Expose the setting in Settings with
+        localized copy, keep horizontal tabs flat regardless, and test decoding,
+        toggling and sidebar refresh.
+    status: todo
+    priority: medium
+    tags: [sidebar, vertical-tabs, project-grouping, settings, feature]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Preference defaults off, survives JSON round-trip and appears in appropriate Settings section with zh-Hans strings.
+      - Only the vertical sidebar tree changes; horizontal tab bar and workspace document order stay flat.
+    related_files:
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+    references:
+      - target: adr-vertical-sidebar-project-groups
+        kind: todo
+        relation: depends-on
+        title: Design decision for opt-in grouping
+  - id: vertical-sidebar-git-project-detector
+    title: Detect the nearest Git project root for an open document
+    description:
+      short: |
+        Given a document's absolute path, find the nearest ancestor directory
+        containing a .git directory or file and return a stable project identity.
+      long: |
+        Implement a pure local resolver used by the vertical sidebar grouping:
+        canonicalize the document path, walk parent directories upward, accept
+        .git as directory or file (worktrees/submodules), return project root,
+        display name (lastPathComponent), nil for missing paths/temporary files.
+        No network or git subprocess execution.
+    status: todo
+    priority: high
+    tags: [sidebar, vertical-tabs, project-grouping, path-resolution]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Resolver handles nested project roots (nearest ancestor wins), worktree .git files, symlinked paths and missing/temporary paths.
+      - Tests cover detection, display name, identity equality, and paths with no project.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Workspace/WorkspaceIndex.swift
+    references:
+      - target: adr-vertical-sidebar-project-groups
+        kind: todo
+        relation: depends-on
+        title: ADR detection rules
+  - id: vertical-sidebar-project-tree-model
+    title: Build project-grouped tree model for the vertical sidebar
+    description:
+      short: |
+        Group flat open-document items into project sections plus a Non-project
+        section while keeping stable document order and identities.
+      long: |
+        Transform OpenDocumentsModel items into a vertical sidebar display model:
+        project sections keyed by canonical Git root, document rows preserving
+        open order, Non-project bucket for unresolved paths, stable sorting and
+        collapse state. Provide flat mode when the opt-in preference is off.
+    status: todo
+    priority: high
+    tags: [sidebar, vertical-tabs, project-grouping, model]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Model builds predictable sections (alphabetical project names, Non-project last), preserves active/selected document identities and supports refresh/reconciliation.
+      - Tests cover multiple projects, same-basename projects distinct by root path, Non-project, single-document project and flat mode.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+    references:
+      - target: vertical-sidebar-git-project-detector
+        kind: todo
+        relation: depends-on
+        title: Project root resolver
+      - target: project-grouping-preference
+        kind: todo
+        relation: depends-on
+        title: Opt-in flag
+  - id: vertical-sidebar-project-groups-ui
+    title: Render collapsible project sections in the vertical sidebar
+    description:
+      short: |
+        Replace the flat vertical sidebar stack with nested project headers and
+        indented document children when grouping is enabled.
+      long: |
+        Add section header views with collapse/expand controls, indentation,
+        accessibility and active/hover styling for child rows. Keep flat mode
+        unchanged, preserve row identity for click/selection and coordinate with
+        the resizable sidebar width work. Horizontal tab bar stays untouched.
+    status: todo
+    priority: high
+    tags: [sidebar, vertical-tabs, project-grouping, ui]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Project headers collapse/expand and persist during the session; child rows keep select/close/hover and active styling.
+      - Accessibility labels identify project and document rows; flat mode and narrow/collapsed rail still work.
+      - Tests cover rendering nested sections, collapsing, selecting child, and unchanged flat mode.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+    references:
+      - target: vertical-sidebar-project-tree-model
+        kind: todo
+        relation: depends-on
+        title: Tree model
+      - target: resizable-vertical-sidebar-width
+        kind: todo
+        relation: depends-on
+        title: Width control prerequisite
+  - id: vertical-sidebar-refresh-project-groups
+    title: Add Refresh action to re-evaluate sidebar project groups
+    description:
+      short: |
+        Add a sidebar action button that re-scans open documents for Git roots
+        and re-sorts the nested list, moving previously Non-project docs into
+        newly detected projects.
+      long: |
+        Add a visible Refresh button (top or bottom action strip, per ADR review)
+        to the vertical sidebar, with tooltip/accessibility/localized label. It
+        re-runs project resolution and reconciles the tree in place, preserving
+        selection and active document. The button can be shown when grouping is
+        enabled (or always if reviewed).
+    status: todo
+    priority: medium
+    tags: [sidebar, vertical-tabs, project-grouping, action]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Pressing Refresh detects a newly created .git ancestor and moves its document from Non-project into the project section.
+      - Button is keyboard/accessibility reachable with localized tooltip and does not disturb active/selected document; tests cover reclassification.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+    references:
+      - target: vertical-sidebar-project-tree-model
+        kind: todo
+        relation: depends-on
+        title: Tree model refresh
+  - id: project-grouped-sidebar-verification
+    title: Verify, document and polish project-grouped vertical sidebar
+    description:
+      short: |
+        Cover the opt-in project grouping journey end to end and document the
+        feature while keeping horizontal tabs unchanged.
+      long: |
+        Add integration tests for the complete sidebar grouping journey with
+        refresh, update CHANGELOG/README/help text, verify accessibility and
+        narrow-window behavior, and ensure the feature remains opt-in and local.
+    status: todo
+    priority: medium
+    tags: [sidebar, vertical-tabs, project-grouping, tests, docs]
+    created:
+      date: "2026-12-19"
+      time: "15:20:44"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - End-to-end coverage for enabling grouping, multiple projects, Non-project, refresh reclassification and disabling back to flat.
+      - CHANGELOG entry, README help, localization and full source gate pass; horizontal tab behavior verified unchanged.
+    related_files:
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+      - README.md
+      - CHANGELOG.md
+    references:
+      - target: vertical-sidebar-project-groups-ui
+        kind: todo
+        relation: depends-on
+        title: UI implementation
+      - target: vertical-sidebar-refresh-project-groups
+        kind: todo
+        relation: depends-on
+        title: Refresh action

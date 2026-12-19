@@ -4,6 +4,12 @@ board:
       todos:
         - cleanup-global-cli-links
         - resizable-vertical-sidebar-width
+        - project-grouping-preference
+        - vertical-sidebar-git-project-detector
+        - vertical-sidebar-project-tree-model
+        - vertical-sidebar-project-groups-ui
+        - vertical-sidebar-refresh-project-groups
+        - project-grouped-sidebar-verification
     - name: next
       todos:
         - release-inactive-document-surfaces
@@ -38,5 +44,6 @@ board:
         - add-builtin-xdg-user-themes
         - crash-safe-persistence
         - cli-install-scope-prompt
+        - adr-vertical-sidebar-project-groups
       started: true
       finished: true
