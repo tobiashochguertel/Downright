@@ -23,6 +23,10 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     /// document just left still closes, as it always has.
     private(set) var hasEverHeldDocument = false
     private var emptyView: WorkspaceEmptyView?
+    /// How long an inactive document keeps its view hierarchy after another
+    /// document becomes active. Overridable in tests.
+    var inactiveReleaseDelay: TimeInterval = 300
+    private var inactiveReleaseWorkItem: DispatchWorkItem?
 
     /// The document list changed (added, removed, activated).
     var onDocumentsChanged: (() -> Void)?
@@ -129,6 +133,30 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         previous?.didResignActiveDocument()
         OpenDocumentsModel.shared.refresh()
         onDocumentsChanged?()
+        scheduleInactiveInterfaceRelease()
+    }
+
+    /// Releases view hierarchies of documents that have been idle since the
+    /// active document took the shared window. Their models keep running so
+    /// switching back reconstructs the interface from persisted state.
+    private func scheduleInactiveInterfaceRelease() {
+        inactiveReleaseWorkItem?.cancel()
+        guard documents.count > 1 else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.inactiveReleaseWorkItem = nil
+            self.releaseInactiveInterfaces()
+        }
+        inactiveReleaseWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + inactiveReleaseDelay, execute: work)
+    }
+
+    /// Test seam and timer body: release every non-active document interface.
+    func releaseInactiveInterfaces() {
+        guard let active else { return }
+        for document in documents where document !== active {
+            document.releaseInterfaceForInactivity()
+        }
     }
 
     /// Shows the empty surface. Called for a workspace created by New Window
@@ -306,6 +334,8 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        inactiveReleaseWorkItem?.cancel()
+        inactiveReleaseWorkItem = nil
         isClosing = true
         let closing = documents
         documents.removeAll()

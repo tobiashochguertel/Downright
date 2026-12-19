@@ -14,6 +14,12 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Inactive documents release their view hierarchies.** After a document has
+  been inactive for five minutes (or when another document becomes active),
+  its TextKit and chrome surfaces are released while the document model,
+  watcher and reading state stay alive; activating it again rebuilds the view
+  from that state. This keeps memory tied to what is being read rather than
+  everything opened during the session.
 - **The local installer asks where the `down` CLI goes.** `Scripts/install.sh`
   offers a current-user link in `~/.local/bin` (preselected default) or a
   system-wide link in `/usr/local/bin` for everyone on the host; non-interactive
