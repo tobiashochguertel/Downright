@@ -13,9 +13,9 @@ Terminology follows [GLOSSARY.md](GLOSSARY.md): **Session**, **Workspace**,
 ## Storage location and naming
 
 - Default directory: `~/Library/Application Support/Downright/Sessions/`
-  (`AppPaths.sessionsDirectory`). The directory is created lazily on first save
-  and is listed in `AppPaths.Purpose` so a preparation failure names the
-  feature.
+  (`AppPaths.sessionsDirectory`). The directory is prepared with the app's
+  support folders (and created lazily before a CLI save), and is listed in
+  `AppPaths.Purpose` so a preparation failure names the feature.
 - File extension: `.yaml` (lowercase). Encoding is UTF-8 without BOM, LF line
   endings.
 - File name: a human-readable name chosen by the reader plus `.yaml`; default

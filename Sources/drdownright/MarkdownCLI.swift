@@ -42,6 +42,7 @@ public enum MarkdownCLI {
         case notify(NotifyOptions)
         case watch(WatchOptions, paths: [String])
         case hook(HookOptions)
+        case session(SessionOptions)
         case help
         case version
     }
@@ -95,6 +96,24 @@ public enum MarkdownCLI {
         public init() {}
     }
 
+    /// `down session save|load` — named YAML session commands.
+    public struct SessionOptions: Equatable, Sendable {
+        public enum Mode: String, Equatable, Sendable {
+            case save
+            case load
+        }
+
+        public var mode: Mode
+        public var file: String?
+        public var name: String?
+
+        public init(mode: Mode, file: String? = nil, name: String? = nil) {
+            self.mode = mode
+            self.file = file
+            self.name = name
+        }
+    }
+
     public enum ExportFormat: String, CaseIterable, Sendable {
         case html
 
@@ -136,6 +155,7 @@ public enum MarkdownCLI {
         case "notify": return try parseNotify(Array(arguments.dropFirst()))
         case "watch": return try parseWatch(Array(arguments.dropFirst()))
         case "hook": return try parseHook(Array(arguments.dropFirst()))
+        case "session": return try parseSession(Array(arguments.dropFirst()))
         default: return try parseOpen(arguments)
         }
     }
@@ -154,6 +174,8 @@ public enum MarkdownCLI {
           down notify [--focus] [--dry-run]
           down watch [--focus] [--debounce ms] [file or folder ...]
           down hook [--print | --install | --uninstall] [--scope user|project]
+          down session save [--name NAME] [-o PATH]
+          down session load PATH
           … | down [command] -
 
         COMMANDS
@@ -168,6 +190,8 @@ public enum MarkdownCLI {
                      fallback for agents that have no hook system.
                      Folder paths include descendants. File paths watch one file.
           hook       Print or install the agent configuration that runs `notify`
+          session    Save the current Downright windows as a named YAML session,
+                     or load a named YAML session into the running app.
 
         CHECK TARGETS
           downright, commonmark, github, obsidian, pandoc, multimarkdown,
@@ -389,6 +413,60 @@ public enum MarkdownCLI {
             index += 1
         }
         return .hook(options)
+    }
+
+    private static func parseSession(_ arguments: [String]) throws -> Action {
+        guard let first = arguments.first else {
+            throw ParseError.unexpectedArgument("session expects save or load")
+        }
+        switch first {
+        case "save":
+            var name: String?
+            var output: String?
+            var index = 1
+            while index < arguments.count {
+                let argument = arguments[index]
+                switch argument {
+                case "--name":
+                    index += 1
+                    guard index < arguments.count else { throw ParseError.missingValue(argument) }
+                    name = arguments[index]
+                case "-o", "--output":
+                    index += 1
+                    guard index < arguments.count else { throw ParseError.missingValue(argument) }
+                    output = arguments[index]
+                case "-h", "--help": return .help
+                case "-v", "--version": return .version
+                default:
+                    if argument.hasPrefix("-") { throw ParseError.unknownOption(argument) }
+                    guard output == nil else { throw ParseError.unexpectedArgument(argument) }
+                    output = argument
+                }
+                index += 1
+            }
+            return .session(SessionOptions(mode: .save, file: output, name: name))
+        case "load":
+            var file: String?
+            var index = 1
+            while index < arguments.count {
+                let argument = arguments[index]
+                switch argument {
+                case "-h", "--help": return .help
+                case "-v", "--version": return .version
+                default:
+                    if argument.hasPrefix("-"), argument.count > 1 { throw ParseError.unknownOption(argument) }
+                    guard file == nil else { throw ParseError.unexpectedArgument(argument) }
+                    file = argument
+                }
+                index += 1
+            }
+            guard let file else { throw ParseError.missingValue("session load requires a path") }
+            return .session(SessionOptions(mode: .load, file: file))
+        case "-h", "--help": return .help
+        case "-v", "--version": return .version
+        default:
+            throw ParseError.unexpectedArgument(first)
+        }
     }
 
     private static func parseExport(_ arguments: [String]) throws -> Action {

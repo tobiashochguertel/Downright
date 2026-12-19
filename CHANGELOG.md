@@ -26,6 +26,13 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Named YAML sessions.** **File → Save Session…** writes the current windows,
+  documents, active document, frames and tab groups to a human-readable YAML
+  file under `Sessions` in the Downright support folder; **Load Session…**
+  replaces the live windows with the saved session after confirming unsaved
+  changes and reports missing files once. `down session save [--name NAME]
+  [-o PATH]` and `down session load PATH` expose the same commands from the
+  CLI. See `Docs/NAMED-SESSIONS.md` for the versioned format.
 - **Crash-safe session, reading state and unsaved-buffer recovery.** Downright
   now writes the session snapshot when a window moves, resizes, changes screen
   or enters/leaves full screen, not only when it quits. Selection, scroll anchor,

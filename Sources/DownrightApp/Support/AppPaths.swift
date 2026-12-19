@@ -26,6 +26,11 @@ enum AppPaths {
         supportDirectory.appendingPathComponent("state", isDirectory: true)
     }
 
+    /// Named session YAML files (see Docs/NAMED-SESSIONS.md).
+    static var sessionsDirectory: URL {
+        supportDirectory.appendingPathComponent("Sessions", isDirectory: true)
+    }
+
     /// Crash-safe unsaved-buffer journals. Each dirty document writes its
     /// current text here so SIGKILL cannot lose edits that never reached the
     /// source file; records clear when the document is saved or discarded.
@@ -68,7 +73,7 @@ enum AppPaths {
     /// the directory cannot be created the warning has to name the feature that
     /// stops working, not the path that failed.
     enum Purpose: CaseIterable {
-        case support, history, state, recovery, themes
+        case support, history, state, recovery, sessions, themes
 
         var directory: URL {
             switch self {
@@ -76,6 +81,7 @@ enum AppPaths {
             case .history: return historyDirectory
             case .state: return stateDirectory
             case .recovery: return recoveryDirectory
+            case .sessions: return sessionsDirectory
             case .themes: return themesDirectory
             }
         }
@@ -87,6 +93,7 @@ enum AppPaths {
             case .history: return "version history, so change review has nothing to compare against"
             case .state: return "reading positions, folds, or the recent files list"
             case .recovery: return "unsaved changes if Downright closes unexpectedly"
+            case .sessions: return "named session files"
             case .themes: return "imported themes"
             }
         }

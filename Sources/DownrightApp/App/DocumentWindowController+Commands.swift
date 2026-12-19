@@ -272,7 +272,7 @@ extension DocumentWindowController: CommandResponder {
             return workspace?.closeOtherDocuments(than: self) ?? false
         case .closeAllDocuments:
             return workspace?.closeAllDocuments() ?? false
-        case .newDocument, .newWindow, .open, .preferences, .showKeybindings, .reloadTheme,
+        case .newDocument, .newWindow, .open, .saveSession, .loadSession, .preferences, .showKeybindings, .reloadTheme,
              .compareFiles, .checkForUpdates, .toggleLightDark:
             return (NSApp.delegate as? AppDelegate)?.handleApplicationCommand(command) ?? false
         }

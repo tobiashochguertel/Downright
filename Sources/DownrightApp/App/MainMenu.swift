@@ -123,7 +123,7 @@ enum MainMenu {
             return [
                 .commands([.newDocument, .newWindow, .open]),
                 .dynamicSubmenu(title: L10n.tr("Open Recent"), delegate: RecentsMenuDelegate.shared),
-                .commands([.save, .saveAs, .close, .closeOtherDocuments, .closeAllDocuments]),
+                .commands([.save, .saveAs, .saveSession, .loadSession, .close, .closeOtherDocuments, .closeAllDocuments]),
                 // The app's own version history.  macOS's Revert To / Browse
                 // All Versions are NSDocument features Downright does not use.
                 .commands([.versionTimeline]),
