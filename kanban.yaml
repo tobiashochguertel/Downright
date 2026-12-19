@@ -2,8 +2,6 @@ board:
   columns:
     - name: backlog
       todos:
-        - cleanup-global-cli-links
-        - resizable-vertical-sidebar-width
         - project-grouping-preference
         - vertical-sidebar-git-project-detector
         - vertical-sidebar-project-tree-model
@@ -11,7 +9,11 @@ board:
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
     - name: next
-      todos: []
+      todos:
+        - fix-external-write-stale-fragments
+        - typography-heavy-custom-settings-guidance
+        - resizable-vertical-sidebar-width
+        - cleanup-global-cli-links
     - name: in-progress
       todos: []
       wip_limit: 3

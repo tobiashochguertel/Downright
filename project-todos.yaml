@@ -1324,3 +1324,72 @@ todos:
         kind: todo
         relation: depends-on
         title: Refresh action
+  - id: fix-external-write-stale-fragments
+    title: Stop stale layout fragments drawing old text over external rewrites
+    description:
+      short: |
+        After an AI agent rewrites an open file, the whole page can look
+        bolder and changed paragraphs can show old and new lines overlapping.
+      long: |
+        External rewrites apply via MarkdownDocument.applyExternalText and set
+        nextExternalDirtyOverride with changed ranges but no shiftedLayoutStart.
+        MarkdownTextView.update only invalidates the decorated/paragraph spans,
+        so a length-changing rewrite can leave shifted suffix layout fragments
+        from the previous generation cached; TextKit draws both generations at
+        once (doubled antialiased glyphs look bold, changed paragraphs overlap).
+        Make external reconciliation invalidate the complete shifted layout
+        suffix (or equivalent safe scope) while preserving viewport, selection
+        and avoiding a whole-document redecorate when possible; add a regression
+        test that externally rewrites a multi-paragraph document with length
+        changes and asserts no stale/overlapping fragments and one coherent draw.
+    status: todo
+    priority: high
+    tags: [render, external-write, layout, fragments, bug, typography]
+    created:
+      date: "2026-12-19"
+      time: "19:21:05"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - An external rewrite that inserts/removes characters before or inside rendered paragraphs leaves no old-generation fragments or overlapping lines, and normal text does not look doubled/bold.
+      - Viewport/selection restoration still works; a focused test captures both changed and shifted unchanged paragraphs after an external write burst.
+      - Full source gate passes and the root-cause path (`applyExternalText` -> `nextExternalDirtyOverride` -> `MarkdownTextView.update`/`rebuildDisplayMap`) has explicit coverage.
+    related_files:
+      - Sources/DownrightApp/AI/MarkdownDocument.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Tests/MarkdownRenderTests/ContentResizeTests.swift
+      - Tests/DownrightAppTests/DocumentDirtyStateTests.swift
+  - id: typography-heavy-custom-settings-guidance
+    title: Audit heavy custom typography settings and guide readers to a readable page
+    description:
+      short: |
+        The current saved typography uses SF Pro at 18 pt, 120-character
+        measure, 1.333 scale ratio, 1.8 leading and default bold H1–H3; it is
+        outside every reading preset and is documented as the heavy-page case.
+      long: |
+        Verify that saved typography such as bodyFamily SF Pro, bodyWeight
+        regular, headingWeight nil and monoFamily SF Mono Powerline resolves to
+        the intended faces (body Regular, not a synthesized heavier face) and
+        that Settings clearly explains/makes it easy to return to Book or
+        Working when a custom page reads too heavy or wide. Consider a subtle
+        in-Settings suggestion when weight/measure/scale drift far from the
+        presets, without silently changing reader choices.
+    status: todo
+    priority: medium
+    tags: [typography, settings, ux, audit]
+    created:
+      date: "2026-12-19"
+      time: "19:21:05"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Resolution of the saved SF Pro / regular custom typography is verified by a test (body face is Regular, headings follow the chosen/default hierarchy).
+      - Settings shows a clear, non-destructive way to apply Book/Working when custom values are extreme; existing preset and per-token controls remain.
+      - Any UI copy has zh-Hans localization and tests.
+    related_files:
+      - Sources/MarkdownRender/Theme/StyleSheet.swift
+      - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Docs/READING-TYPOGRAPHY.md
+      - Tests/DownrightAppTests/ReadingTypographyTests.swift
