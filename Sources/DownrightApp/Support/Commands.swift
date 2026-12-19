@@ -48,7 +48,7 @@ enum Command: String, CaseIterable, Codable {
     case indentList, outdentList, toggleTaskAtCaret
 
     // Files and export (§9.5)
-    case newDocument, newWindow, open, save, saveAs, revealInFinder, openInEditor, copyPath, close
+    case newDocument, newWindow, open, save, saveAs, saveSession, loadSession, revealInFinder, openInEditor, copyPath, close
     case closeOtherDocuments, closeAllDocuments
     case moveTabLeft, moveTabRight
     /// Previews the file the caret is on — a path token, or a link to a local
@@ -169,6 +169,8 @@ enum Command: String, CaseIterable, Codable {
         case .open: return "Open…"
         case .save: return "Save"
         case .saveAs: return "Save As…"
+        case .saveSession: return "Save Session…"
+        case .loadSession: return "Load Session…"
         case .quickLook: return "Quick Look"
         case .revealInFinder: return "Reveal in Finder"
         case .openInEditor: return "Open in Editor"
@@ -229,7 +231,7 @@ enum Command: String, CaseIterable, Codable {
 
     var menu: Menu {
         switch self {
-        case .newDocument, .newWindow, .open, .save, .saveAs, .close, .closeOtherDocuments, .closeAllDocuments,
+        case .newDocument, .newWindow, .open, .save, .saveAs, .saveSession, .loadSession, .close, .closeOtherDocuments, .closeAllDocuments,
              .revealInFinder, .openInEditor, .copyPath,
              .printDocument, .exportHTML, .exportPDF, .exportSelectionAsImage, .compareFiles,
              .versionTimeline, .share, .shareAsPDF, .quickLook:
@@ -291,7 +293,7 @@ enum Command: String, CaseIterable, Codable {
     /// it would be a no-op.
     var requires: CommandPrecondition {
         switch self {
-        case .newDocument, .newWindow, .open, .preferences, .showKeybindings,
+        case .newDocument, .newWindow, .open, .saveSession, .loadSession, .preferences, .showKeybindings,
              .reloadTheme, .compareFiles, .toggleLightDark:
             return .always
         case .checkForUpdates:

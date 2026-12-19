@@ -1209,3 +1209,13 @@
 
 "Recovered unsaved changes" = "已恢复未保存的更改";
 "%@ had unsaved edits when Downright closed. They have been restored to the editor without changing the file on disk. Review them and save to keep them." = "%@ 在 Downright 关闭时有未保存的编辑。这些编辑已恢复到编辑器中，且未改动磁盘上的文件。请检查并保存以保留这些更改。";
+
+"Save Session…" = "存储会话…";
+"Load Session…" = "载入会话…";
+"There are no open windows to save." = "没有可存储的打开窗口。";
+"Save the current windows as a named session" = "将当前窗口存储为命名会话";
+"Save Session" = "存储会话";
+"Couldn't save session" = "无法存储会话";
+"Couldn't load session" = "无法载入会话";
+"Choose a named session to load" = "选择要载入的命名会话";
+"Load Session" = "载入会话";

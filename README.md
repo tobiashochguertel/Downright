@@ -216,6 +216,8 @@ down export --format html -o out.html README.md
 down check --target github Docs/sample.md # validate a render target
 down watch Docs Notes/plan.md            # watch a folder and one separate file
 down doctor                               # diagnose app, CLI, Quick Look, and updater setup
+down session save --name Work -o Work.yaml # save current windows as a named YAML session
+down session load Work.yaml               # replace the live windows with that session
 ```
 
 `md` is installed as an alias for `down`. `down doctor --json` emits a

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import drdownright
 import MarkdownCore
 import MarkdownRender
@@ -75,6 +76,9 @@ enum WelcomeDocument {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaces: [DocumentWorkspace] = []
+    private var isReplacingSession = false
+    private var hasCompletedInitialSessionRestore = false
+    private var pendingSessionRequests: [CommandLineSessionRequest] = []
 
     /// Documents that live outside a workspace: offscreen fixtures belong to a
     /// test, not to a window. The app only ever adds to `workspaces`.
@@ -268,6 +272,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 "layout placement=\(Preferences.shared.values.tabPlacement.rawValue)"
                     + " workspaces=\(workspaces.count) documents=\(documentControllers.count)"
             )
+            hasCompletedInitialSessionRestore = true
+            drainPendingSessionRequests()
             flushWarnings()
             // Restored documents and the start window each order themselves
             // front as they appear, so the panel is re-raised once the rest of
@@ -384,6 +390,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openDeliveredURL(_ url: URL) {
         if url.isFileURL {
             open(url)
+        } else if let request = CommandLineSessionRequest.receive(url) {
+            if hasCompletedInitialSessionRestore {
+                handleCommandLineSession(request)
+            } else {
+                pendingSessionRequests.append(request)
+            }
         } else if let request = CommandLineOpenRequest.receive(url) {
             openFromCommandLine(request)
         }
@@ -565,6 +577,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let workspace else { return }
             self.workspaces.removeAll { $0 === workspace }
             OpenDocumentsModel.shared.refresh()
+            guard !self.isReplacingSession else { return }
             self.scheduleSessionSave()
             guard self.workspaces.isEmpty else { return }
             switch Preferences.shared.values.lastDocumentCloseBehavior {
@@ -770,9 +783,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminationSignalSource = source
     }
 
-    /// Internal rather than private so a test can prove what a quit writes.
-    func saveSession() {
-        let start = ContinuousClock.now
+    /// The current live workspaces in session snapshot form. Shared by the
+    /// automatic session and named YAML session saving.
+    func sessionWorkspacesSnapshot() -> [SessionWorkspace] {
         // Windows joined into one native tab group get one group number, so the
         // way the reader arranged two workspaces survives the relaunch.
         var tabGroups: [ObjectIdentifier: Int] = [:]
@@ -784,7 +797,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tabGroups[key] = next
             return next
         }
-        let snapshot = workspaces.compactMap { workspace -> SessionWorkspace? in
+        return workspaces.compactMap { workspace -> SessionWorkspace? in
             guard let window = workspace.window, !workspace.isClosing else { return nil }
             // A document that was never saved to disk has no path to restore.
             let documents = workspace.documents.compactMap { document -> SessionDocument? in
@@ -802,6 +815,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 tabGroup: tabGroup(for: window)
             )
         }
+    }
+
+    /// Internal rather than private so a test can prove what a quit writes.
+    func saveSession() {
+        let start = ContinuousClock.now
+        let snapshot = sessionWorkspacesSnapshot()
         defer {
             AppLog.timing(
                 "session",
@@ -812,6 +831,144 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: AppPaths.sessionFile, options: .atomic)
+    }
+
+    // MARK: - Named YAML sessions (Docs/NAMED-SESSIONS.md)
+
+    /// Writes the current live workspaces to a named YAML session.
+    func saveNamedSession(to url: URL, name: String? = nil) throws {
+        let snapshot = sessionWorkspacesSnapshot()
+        guard !snapshot.isEmpty else {
+            throw NamedSessionError(message: L10n.tr("There are no open windows to save."))
+        }
+        let trimmedName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sessionName = trimmedName?.isEmpty == false
+            ? trimmedName!
+            : url.deletingPathExtension().lastPathComponent
+        let named = NamedSession(
+            name: sessionName,
+            savedAt: Date(),
+            workspaces: snapshot.map { workspace in
+                NamedSessionWorkspace(
+                    frame: workspace.frame,
+                    fullScreen: workspace.fullScreen ?? false,
+                    activeIndex: workspace.activeIndex,
+                    tabGroup: workspace.tabGroup,
+                    documents: workspace.documents.map {
+                        NamedSessionDocument(path: $0.path, mode: $0.mode)
+                    }
+                )
+            }
+        )
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try named.write(to: url)
+        AppLog.write(
+            .info, "session",
+            "named save workspaces=\(named.workspaces.count) path=\(url.path)"
+        )
+    }
+
+    /// Loads a named YAML session, replacing the live workspaces after any
+    /// dirty documents are confirmed. Returns false when the reader cancels.
+    @discardableResult
+    func loadNamedSession(from url: URL) throws -> Bool {
+        let named = try NamedSession.read(from: url)
+        guard confirmReplacingLiveSession() else { return false }
+        let restored = named.workspaces.map { workspace in
+            SessionWorkspace(
+                frame: workspace.frame,
+                fullScreen: workspace.fullScreen,
+                activeIndex: workspace.activeIndex,
+                documents: workspace.documents.map {
+                    SessionDocument(path: $0.path, mode: $0.mode)
+                },
+                tabGroup: workspace.tabGroup
+            )
+        }
+        isReplacingSession = true
+        defer { isReplacingSession = false }
+        for workspace in workspaces { workspace.closeImmediately() }
+        let didRestore = restore(restored)
+        AppLog.write(
+            .info, "session",
+            "named load workspaces=\(restored.count) restored=\(didRestore) path=\(url.path)"
+        )
+        return didRestore
+    }
+
+    private func confirmReplacingLiveSession() -> Bool {
+        for controller in documentControllers where controller.markdownDocument.isDirty {
+            controller.workspace?.activate(controller)
+            controller.workspace?.window?.makeKeyAndOrderFront(nil)
+            guard controller.confirmPendingChangesBeforeClose(markDiscardForWindowClose: true) else {
+                return false
+            }
+        }
+        return true
+    }
+
+    private func presentSaveSessionPanel() {
+        let panel = NSSavePanel()
+        if let yaml = UTType(filenameExtension: "yaml") {
+            panel.allowedContentTypes = [yaml]
+        }
+        panel.directoryURL = AppPaths.ensure(AppPaths.sessionsDirectory)
+        panel.nameFieldStringValue = "Session.yaml"
+        panel.message = L10n.tr("Save the current windows as a named session")
+        panel.prompt = L10n.tr("Save Session")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try saveNamedSession(to: url, name: url.deletingPathExtension().lastPathComponent)
+        } catch {
+            warn(L10n.tr("Couldn't save session"), error.localizedDescription)
+        }
+    }
+
+    private func presentLoadSessionPanel() {
+        let panel = NSOpenPanel()
+        if let yaml = UTType(filenameExtension: "yaml") {
+            panel.allowedContentTypes = [yaml]
+        }
+        panel.directoryURL = AppPaths.ensure(AppPaths.sessionsDirectory)
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = L10n.tr("Choose a named session to load")
+        panel.prompt = L10n.tr("Load Session")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            _ = try loadNamedSession(from: url)
+        } catch {
+            warn(L10n.tr("Couldn't load session"), error.localizedDescription)
+        }
+    }
+
+    private func handleCommandLineSession(_ request: CommandLineSessionRequest) {
+        switch request.action {
+        case .save:
+            let name = request.name ?? "Session"
+            let url = request.file ?? NamedSession.defaultFileURL(forName: name)
+            do {
+                try saveNamedSession(to: url, name: name)
+            } catch {
+                warn(L10n.tr("Couldn't save session"), error.localizedDescription)
+            }
+        case .load:
+            guard let url = request.file else { return }
+            do {
+                _ = try loadNamedSession(from: url)
+            } catch {
+                warn(L10n.tr("Couldn't load session"), error.localizedDescription)
+            }
+        }
+    }
+
+    private func drainPendingSessionRequests() {
+        guard !pendingSessionRequests.isEmpty else { return }
+        let requests = pendingSessionRequests
+        pendingSessionRequests.removeAll()
+        for request in requests { handleCommandLineSession(request) }
     }
 
     /// Every document reopens with its mode, zoom level, scroll position, fold
@@ -1166,6 +1323,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = newWorkspace()
             return true
         case .open: showOpenPanel(); return true
+        case .saveSession:
+            presentSaveSessionPanel()
+            return true
+        case .loadSession:
+            presentLoadSessionPanel()
+            return true
         // No document to close, so ⌘W means the window in front — the start
         // window included, which otherwise ignored the key entirely.
         case .close:

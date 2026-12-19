@@ -209,6 +209,34 @@ func launch(_ app: URL, request: CommandLineOpenRequest, options: MarkdownCLI.Op
     dispatchMain()
 }
 
+/// Hands a named-session request to Downright, launching it if needed.
+func launchSession(_ request: CommandLineSessionRequest, app: URL, activates: Bool) -> Int32 {
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = activates
+    configuration.allowsRunningApplicationSubstitution = true
+    if let support = ProcessInfo.processInfo.environment["DOWNRIGHT_SUPPORT_DIRECTORY"] {
+        configuration.environment = ["DOWNRIGHT_SUPPORT_DIRECTORY": support]
+    }
+    let handoff: URL
+    do { handoff = try request.handoffURL() } catch {
+        writeError("could not prepare the session request: \(error.localizedDescription)", status: 70)
+    }
+    Task { @MainActor in
+        do {
+            let runningApp = try await NSWorkspace.shared.open([handoff], withApplicationAt: app, configuration: configuration)
+            guard runningApp.bundleURL?.resolvingSymlinksInPath().path == app.resolvingSymlinksInPath().path else {
+                CommandLineSessionRequest.discardHandoff(handoff)
+                writeError("Launch Services did not open \(app.path)", status: 1)
+            }
+            exit(0)
+        } catch {
+            CommandLineSessionRequest.discardHandoff(handoff)
+            writeError(error.localizedDescription, status: 1)
+        }
+    }
+    dispatchMain()
+}
+
 /// Reveals files in Finder without requiring Downright to be installed.
 @discardableResult
 func reveal(_ paths: [String]) -> Int32 {
@@ -367,6 +395,41 @@ case .notify(let options):
     openOptions.background = !options.focus
     launch(targets, options: openOptions)
     exit(0)
+
+case .session(let options):
+    guard let app = locateApp() else {
+        writeError("could not find Downright.app; install it in /Applications or run Scripts/bundle-app.sh", status: 69)
+    }
+    switch options.mode {
+    case .save:
+        let directory = NamedSession.defaultDirectory
+        let destination: URL
+        if let path = options.file {
+            destination = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL
+        } else {
+            let name = options.name ?? "Session"
+            destination = NamedSession.defaultFileURL(forName: name, in: directory)
+        }
+        let name = options.name ?? destination.deletingPathExtension().lastPathComponent
+        print(destination.path)
+        exit(launchSession(
+            CommandLineSessionRequest(action: .save, file: destination, name: name),
+            app: app, activates: false
+        ))
+    case .load:
+        let rawPath = options.file ?? ""
+        let path = (rawPath as NSString).expandingTildeInPath
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        do {
+            _ = try NamedSession.read(from: url)
+        } catch {
+            writeError(error.localizedDescription, status: 65)
+        }
+        exit(launchSession(
+            CommandLineSessionRequest(action: .load, file: url, name: nil),
+            app: app, activates: true
+        ))
+    }
 
 case .watch(let options, let paths):
     let roots = (paths.isEmpty ? [FileManager.default.currentDirectoryPath] : paths)

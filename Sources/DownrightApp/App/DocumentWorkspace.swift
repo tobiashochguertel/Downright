@@ -260,6 +260,13 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         return true
     }
 
+    /// Closes the window without prompting. Callers have already resolved
+    /// dirty documents (for example while replacing the live session).
+    func closeImmediately() {
+        isClosing = true
+        window?.close()
+    }
+
     /// Closes every document, then the window. A cancelled prompt keeps the
     /// workspace open with the documents that were not closed.
     @discardableResult
