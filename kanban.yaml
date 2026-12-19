@@ -2,13 +2,13 @@ board:
   columns:
     - name: backlog
       todos:
+        - cleanup-global-cli-links
+    - name: next
+      todos:
         - release-inactive-document-surfaces
         - remove-test-seams
         - named-session-yaml-format
         - save-load-named-session
-        - cleanup-global-cli-links
-    - name: next
-      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
