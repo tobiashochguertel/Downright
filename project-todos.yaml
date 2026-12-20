@@ -1705,3 +1705,40 @@ todos:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: code-block-duplicate-copy-control
+    title: Draw one copy control when hovering a fenced code block
+    description:
+      short: |
+        Hovering a fenced code block in Document view paints two copy-to-clipboard
+        icons: the normal 28 pt one by the code line and a second, smaller one below
+        the closing rule at the bottom of the block.
+      long: |
+        A code block is laid out as an opening-chrome fragment and a
+        closing-chrome fragment. drawHoveredCodeControls (MarkdownTextView+
+        Interaction.swift) walks the first and last source offsets of the hovered
+        range and calls CodeBlockFragment.drawCopyControl for both, and
+        copyButtonInTextContainer accepts role == .openChrome || role == .closeChrome
+        (with the side clamped to the 14 pt closing band). The result is a duplicate
+        affordance at the bottom edge, which reads as a second, misplaced button.
+        Draw the copy control once per hovered block - on the opening chrome - and
+        make the hit-testing geometry agree with what is painted, so a click never
+        copies through an invisible second target.
+    status: todo
+    priority: low
+    tags: [render, code-block, hover, ui, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:00:50"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Hovering a fenced code block paints exactly one copy control, at the top-right of the block, for single-line and multi-line blocks and for blocks with and without a language chip.
+      - The closing-chrome fragment no longer hosts or paints a copy control; the hit rectangle used by handleCodeBlockChrome matches the painted control.
+      - Clicking the visible control copies the block once and shows the copied feedback; hovering away removes it.
+      - Tests assert one drawn/hit copy rect per hovered block and cover the single-line case that produced the duplicate.
+    related_files:
+      - Sources/MarkdownRender/Fragments/CodeBlockFragment.swift
+      - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
+      - Tests/MarkdownRenderTests/DecorationTests.swift

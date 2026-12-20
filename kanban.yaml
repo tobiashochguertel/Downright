@@ -6,6 +6,7 @@ board:
         - keys-pane-fills-settings-window
         - sidebar-icon-action-buttons
         - sidebar-header-right-border-gap
+        - code-block-duplicate-copy-control
     - name: next
       todos: []
     - name: in-progress
