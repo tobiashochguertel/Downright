@@ -1596,3 +1596,41 @@ todos:
       - Sources/DownrightApp/Integrations/AgentIntegration.swift
       - Scripts/install.sh
       - Tests/DownrightAppTests/SystemIntegrationTests.swift
+  - id: keys-pane-fills-settings-window
+    title: Make the Keys tab's shortcut table use the Settings window's width and height
+    description:
+      short: |
+        In Settings → Keys the keyboard-shortcut table keeps its own narrow size:
+        the table and footer occupy the upper-left corner while most of the tab is
+        empty, instead of stretching to the window's width and height.
+      long: |
+        KeybindingsPane.loadView (PreferencesWindowController.swift) makes the
+        pane's root an NSStackView with `alignment = .leading`. The scroll view is
+        constrained only relative to that stack (`stack.widthAnchor - 32`), and the
+        stack is never pinned to the tab item's view size. The table's three fixed
+        columns (90 + 260 + 140) therefore define the pane's fitting width (~490),
+        so the table stays a narrow island, the footer's spacer view never expands,
+        and the pane leaves a large empty band below and to the right. Pin the
+        stack to its container in both axes, let the scroll view take the remaining
+        height above the hint and footer, and make the table columns share the
+        available width so resizing the Settings window resizes the table. The
+        recorder, double-click, reset and search behaviour must not change.
+    status: todo
+    priority: medium
+    tags: [settings, keys, layout, ui, bug]
+    created:
+      date: "2026-12-20"
+      time: "18:52:13"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The Keys pane fills the tab at the minimum and default Settings widths and after a window resize; the table is no longer a ~490 pt island in the upper-left.
+      - The three columns share the full table width (the command column expands or the columns resize proportionally); no horizontal scroller is needed at normal widths.
+      - The scroll view gets the height left above the hint and footer (the 340 pt minimum is only a floor), with no empty band below the footer.
+      - The footer spans the pane with its buttons at the intended alignment, and the hint wraps instead of clipping at narrow widths.
+      - Recording a shortcut, double-click recording, Reset Shortcut, Reset All and the search filter still behave as before; a layout test checks the fitting size at a narrow and a wide width and the column widths after resize.
+    related_files:
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Tests/DownrightAppTests/LocalizationTests.swift
+      - Tests/DownrightAppTests/KeybindingsPaneLayoutTests.swift

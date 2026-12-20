@@ -3,6 +3,7 @@ board:
     - name: backlog
       todos:
         - cli-install-prefers-path-visible-location
+        - keys-pane-fills-settings-window
     - name: next
       todos: []
     - name: in-progress
