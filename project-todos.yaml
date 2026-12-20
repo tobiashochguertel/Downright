@@ -2005,3 +2005,40 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
       - Tests/MarkdownRenderTests/NativeLinkActivationTests.swift
       - Tests/MarkdownCoreTests/ExtensionTests.swift
+  - id: settings-shortcut-crashes-app
+    title: Cmd+, must open Settings instead of crashing or closing Downright
+    description:
+      short: |
+        Pressing Cmd+, to open the Configuration crashes or closes Downright,
+        which is unexpected and loses the reader's place.
+      long: |
+        Reproduce with the Settings shortcut while a document is open and while no
+        document is open, from the menu item versus the key equivalent, and on the
+        first press versus a repeated press with the Settings window already open.
+        Collect the crash report or the termination reason first, then fix the
+        dispatch: Command.preferences is routed through
+        AppDelegate.handleApplicationCommand -> showPreferences(selecting:), which
+        reuses `preferencesWindow`; a stale or released window controller, a
+        double dispatch of the key equivalent, or a Settings window that becomes
+        the last window and triggers the close behaviour are the candidates. The
+        shortcut must always open or focus Settings and never terminate the app or
+        close a document.
+    status: todo
+    priority: high
+    tags: [settings, crash, keyboard, menu, bug]
+    created:
+      date: "2026-12-20"
+      time: "20:08:33"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Cmd+, opens Settings on the first press and focuses the existing window on a repeated press, with and without an open document, in every mode.
+      - No crash, no app termination and no document/window close results from the shortcut; the menu item behaves identically.
+      - The root cause is recorded (crash report or termination reason) and a regression test dispatches the command twice and asserts the app and the Settings window survive.
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Tests/DownrightAppTests/AppLayerTests.swift
+      - Tests/DownrightAppTests/SettingsPaneTests.swift
