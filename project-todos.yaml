@@ -2158,7 +2158,7 @@ todos:
         workspace-scope copies of any setting an extension resolves without a
         folder resource). Then open it once and verify the package resolves and a
         build task runs.
-    status: todo
+    status: done
     priority: medium
     tags: [tooling, vscode, workspace, developer-experience, docs]
     created:
@@ -2180,3 +2180,13 @@ todos:
       - Package.swift
       - mise.toml
       - Scripts/check.sh
+    updated:
+      date: '2026-12-20'
+      time: 20:43:24
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 20:43:24
+          timezone: +01:00
+        text: 'Implemented on branch chore/vscode-workspace-setup (c8b8d6a, merged as 84b6443): added .vscode/settings.json (SwiftPM output excluded from search/watchers/index, SourceKit-LSP settings, 120-column markdown house style), extensions.json (Swift, LLDB, markdownlint, editorconfig), launch.json (SwiftPM app with Docs/sample.md, down CLI, attach) and tasks.json (build, filtered tests, full source gate, fast check, deploy). Created /Users/tobiashochgurtel/work/dev/vscode-projects/workspaces/downright.code-workspace with the workspace-scope mirrors from the central template. All five files validated as JSONC.'

@@ -18,8 +18,7 @@ board:
         - menu-validation-crashes-on-released-surfaces
         - offer-crash-reports
     - name: next
-      todos:
-        - vscode-workspace-setup
+      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
@@ -64,5 +63,6 @@ board:
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
         - keep-diagrams-rendered
+        - vscode-workspace-setup
       started: true
       finished: true
