@@ -1934,3 +1934,38 @@ todos:
       - Sources/MarkdownRender/Fragments/FragmentBase.swift
       - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
       - Tests/MarkdownRenderTests/ListOrnamentTests.swift
+  - id: code-block-bottom-border
+    title: Explain and fix the unexplained bottom border under fenced code blocks
+    description:
+      short: |
+        A fenced code block draws a horizontal line under its last code line. It
+        reads as a stray border: nothing in the UI says what it separates.
+      long: |
+        CodeBlockFragment draws several horizontal-ish marks: drawHorizontalEdge()
+        at the top of the opening chrome and at the bottom of the closing chrome
+        (a 1 pt optical edge), drawRule() for the tinted band, and the rounded
+        codeBackground corners. The closing-chrome edge is the line under the
+        block in the screenshot. Analyse which mark produces each visible line,
+        whether the bottom edge is intentional (it mirrors the top edge) or a
+        leftover, and whether the closing fence should carry any edge at all when
+        the block already ends with a rounded tinted band. Then make the treatment
+        consistent and documented: either keep one deliberate edge top and bottom,
+        or drop the bottom edge; no line should appear without a stated reason.
+    status: todo
+    priority: low
+    tags: [render, code-block, border, ui, bug]
+    created:
+      date: "2026-12-20"
+      time: "20:04:50"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The source of every horizontal line around a fenced code block (top edge, bottom edge, band rule, rounded corners) is identified and documented.
+      - A decision is recorded: the edge treatment is either symmetric and intentional or the unexplained bottom border is removed; the result looks the same for single-line and multi-line blocks, with and without a language chip.
+      - No seam appears between code rows or between the code band and the surrounding prose; the tinted band and its corners stay intact.
+      - Tests assert which edges each fragment role draws in light and dark themes.
+    related_files:
+      - Sources/MarkdownRender/Fragments/CodeBlockFragment.swift
+      - Sources/MarkdownRender/Engine/RenderMetrics.swift
+      - Sources/MarkdownRender/Theme/StyleSheet.swift
+      - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
