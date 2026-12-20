@@ -1816,3 +1816,44 @@ todos:
       - Sources/MarkdownCore/PathTokens.swift
       - Tests/MarkdownRenderTests/TypingInvalidationTests.swift
       - Tests/MarkdownCoreTests/ExtensionTests.swift
+  - id: inline-code-half-rendered-after-table-or-paren
+    title: Inline code after a table or inside parentheses renders half-styled
+    description:
+      short: |
+        A span such as `xcrun --find swiftc` in
+        "Requires a working Xcode toolchain ( `xcrun --find swiftc` )." shows its
+        backticks and does not look like the normal inline code, unlike the same
+        construct elsewhere.
+      long: |
+        The reported line sits in parentheses (and in one capture follows a
+        table). In Document view the backticks stay visible around the code and the
+        span is missing the usual inline-code look; the source view of course shows
+        the literal backticks. A minimal probe with this exact sentence still
+        produces a `.drInlineCode` attribute run and a pill band, so the failure
+        depends on more context than the sentence alone. Reproduce with the exact
+        document and determine which layer leaves it half-rendered: a table-adjacent
+        paragraph whose decoration is stale, a caret-reveal pass that shows the
+        markers without keeping the pill/code colour, a scoped source lens whose
+        removeInlineCodeArtifacts() range is too wide, or an inline-code band that
+        is computed but not painted. The blue hover underline is tracked separately
+        (hover-underline-above-inline-code).
+    status: todo
+    priority: medium
+    tags: [render, inline-code, decoration, table, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:14:32"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - With the exact reported document, the parenthesized span renders exactly like other inline code: code face, normal inline-code colour/pill, and hidden backticks while the caret is outside it.
+      - The same line after a table behaves identically to the same line in open prose; no stale display map or partial attribute run remains.
+      - Caret-inside behaviour is one documented, coherent state (either markers revealed while the pill and code face stay, or no reveal), not backticks without code styling.
+      - A regression test builds the reported document, checks the `.drInlineCode` runs and pill bands for the span, and fails on the half-rendered state.
+    related_files:
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Engine/MarkerPolicy.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
+      - Tests/MarkdownRenderTests/DecorationTests.swift
