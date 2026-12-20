@@ -1,0 +1,38 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			// Runs the SwiftPM executable product directly. It is the fastest
+			// way to breakpoint rendering code; the full bundled app is better
+			// for Quick Look and Finder integration.
+			"name": "Downright (SwiftPM debug build)",
+			"type": "lldb",
+			"request": "launch",
+			"program": "${workspaceFolder}/.build/debug/Downright",
+			"args": [
+				"${workspaceFolder}/Docs/sample.md"
+			],
+			"cwd": "${workspaceFolder}",
+			"preLaunchTask": "swift: build"
+		},
+		{
+			"name": "down CLI",
+			"type": "lldb",
+			"request": "launch",
+			"program": "${workspaceFolder}/.build/debug/down",
+			"args": [
+				"--help"
+			],
+			"cwd": "${workspaceFolder}",
+			"preLaunchTask": "swift: build"
+		},
+		{
+			// Debug the installed app instead of rebuilding it.
+			"name": "Attach to Downright",
+			"type": "lldb",
+			"request": "attach",
+			"program": "/Applications/Downright.app/Contents/MacOS/Downright",
+			"waitFor": true
+		}
+	]
+}

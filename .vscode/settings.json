@@ -1,0 +1,73 @@
+{
+	// ── SwiftPM / Xcode output ──────────────────────────────────────────
+	// Everything below is generated; keeping it out of the explorer, search,
+	// watchers and the file index is what makes navigation over this repo fast.
+	"files.exclude": {
+		"**/.build": true,
+		"**/.swiftpm": true,
+		"**/DerivedData": true
+	},
+	"search.exclude": {
+		"**/.build": true,
+		"**/.swiftpm": true,
+		"**/DerivedData": true,
+		"**/Vendor": true,
+		"**/*.xcarchive": true
+	},
+	"files.watcherExclude": {
+		"**/.build/**": true,
+		"**/.swiftpm/**": true,
+		"**/DerivedData/**": true
+	},
+
+	// ── Swift / SourceKit-LSP ───────────────────────────────────────────
+	"swift.backgroundCompilation": true,
+	"swift.sourcekit-lsp.backgroundIndexing": "auto",
+	"swift.buildPath": ".build",
+	// We ship our own launch configurations below; the extension's generated
+	// ones would only duplicate them in the Run view.
+	"swift.autoGenerateLaunchConfigurations": false,
+	"swift.testEnvironmentVariables": {
+		"NO_COLOR": "1"
+	},
+
+	// ── Editing ────────────────────────────────────────────────────────
+	"editor.tabSize": 4,
+	"editor.rulers": [
+		120
+	],
+	"editor.formatOnSave": false,
+	"files.trimTrailingWhitespace": true,
+	"files.insertFinalNewline": true,
+	"files.trimFinalNewlines": true,
+	"[swift]": {
+		"editor.tabSize": 4
+	},
+	"[markdown]": {
+		"editor.wordWrap": "wordWrapColumn",
+		"editor.wordWrapColumn": 120,
+		"editor.rulers": [
+			120
+		]
+	},
+
+	// ── Markdown ───────────────────────────────────────────────────────
+	// The house style wraps prose at ~120 characters; tables and code fences
+	// are exempt because reflowing them breaks their structure.
+	"markdownlint.run": "onSave",
+	"markdownlint.config": {
+		"MD013": {
+			"line_length": 120,
+			"tables": false,
+			"code_blocks": false
+		}
+	},
+	"markdownlint.lintWorkspaceGlobs": [
+		"!**/.build",
+		"!**/.swiftpm",
+		"!**/DerivedData",
+		"!**/Vendor",
+		"!**/node_modules",
+		"**/*.{md,markdown}"
+	]
+}

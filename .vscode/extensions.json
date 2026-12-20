@@ -1,0 +1,11 @@
+{
+	"recommendations": [
+		// SourceKit-LSP, Swift build/test integration and Swift Testing support.
+		"swiftlang.swift-vscode",
+		// LLDB debugging for the app and the down CLI.
+		"vadimcn.vscode-lldb",
+		// The repository writes Markdown heavily (Docs/, ADR, todos).
+		"davidanson.vscode-markdownlint",
+		"editorconfig.editorconfig"
+	]
+}
