@@ -1,7 +1,8 @@
 board:
   columns:
     - name: backlog
-      todos: []
+      todos:
+        - cli-install-prefers-path-visible-location
     - name: next
       todos: []
     - name: in-progress

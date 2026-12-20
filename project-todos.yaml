@@ -1552,3 +1552,47 @@ todos:
           time: 18:42:07
           timezone: +01:00
         text: 'Implemented on branch feat/keep-diagrams-rendered (5f8df54): added FragmentKind.isDiagram (Mermaid + PlantUML), MarkdownRenderConfiguration.keepDiagramsRendered, a Preferences switch, Settings → Editor "Keep diagrams rendered" with zh-Hans copy, and live propagation to primary/split panes. Clicking or selecting keeps the diagram rendered, a local edit still reveals the source, and Source view is unaffected. New KeepDiagramsRenderedTests and KeepDiagramsRenderedSettingTests cover both kinds; full source gate: 1021 tests in 128 suites passed.'
+  - id: cli-install-prefers-path-visible-location
+    title: Install the down CLI where the user's PATH can find it, not in Homebrew's bin
+    description:
+      short: |
+        The in-app "Install the down Command Line Tool" button writes the links to
+        /opt/homebrew/bin even when Downright was not installed with Homebrew, then
+        warns that the folder is not on PATH. A user who never used Homebrew gets a
+        CLI in Homebrew's directory that their shell cannot find.
+      long: |
+        SystemIntegration.commandLineDestination() walks /usr/local/bin,
+        /opt/homebrew/bin and ~/.local/bin and returns the first *writable* one,
+        without weighing whether a login shell will look there. On a Mac where
+        /usr/local/bin is not writable, /opt/homebrew/bin wins merely because it
+        exists and is writable, so the panel reports a successful install and then
+        says the folder is not on PATH. The order also shadows the user-owned
+        ~/.local/bin, which the install-scope work made the normal place for a
+        non-Homebrew install. Prefer a destination that is both writable and on the
+        login PATH (the same /etc/paths + /etc/paths.d set used for the warning),
+        create ~/.local/bin when no on-PATH candidate is writable, and only use the
+        Homebrew prefix when this bundle actually lives under it or the reader
+        explicitly chooses it. Existing links into this bundle in other candidate
+        directories should be repaired or offered for cleanup rather than left to
+        shadow the new link.
+    status: todo
+    priority: medium
+    tags: [cli, install, system, bug]
+    created:
+      date: "2026-12-20"
+      time: "18:49:49"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - With /usr/local/bin unwritable, /opt/homebrew/bin writable but absent from the login PATH, and ~/.local/bin on PATH (or creatable), the installer links down/md in ~/.local/bin and reports no PATH warning.
+      - /opt/homebrew/bin is never chosen for a bundle in /Applications unless it is on PATH and the reader explicitly picks it (or the bundle itself lives under the Homebrew prefix).
+      - When no candidate is on PATH, the panel either explains the situation before installing or installs into ~/.local/bin and tells the reader how to add it once, instead of silently choosing an off-PATH writable folder.
+      - Stale down/md links into this bundle in the other candidate directories are reported or removed with consent, so one CLI does not shadow another.
+      - Tests cover the destination order with an injected directory/PATH model, the non-Homebrew app case and the existing-link cleanup; the message stays localized.
+    related_files:
+      - Sources/DownrightApp/Support/SystemIntegration.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/Down/main.swift
+      - Sources/DownrightApp/Integrations/AgentIntegration.swift
+      - Scripts/install.sh
+      - Tests/DownrightAppTests/SystemIntegrationTests.swift
