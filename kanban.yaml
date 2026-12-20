@@ -1,8 +1,7 @@
 board:
   columns:
     - name: backlog
-      todos:
-        - keep-diagrams-rendered
+      todos: []
     - name: next
       todos: []
     - name: in-progress
@@ -48,5 +47,6 @@ board:
         - vertical-sidebar-project-groups-ui
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
+        - keep-diagrams-rendered
       started: true
       finished: true

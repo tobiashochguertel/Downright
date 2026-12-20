@@ -1516,7 +1516,7 @@ todos:
         diagram kind the renderer gains later inherits it. Expose the switch in
         Settings → Editor, persist it, apply it live to open documents and cover the
         preference, the reveal path for both kinds and the settings row with tests.
-    status: todo
+    status: done
     priority: medium
     tags: [render, diagram, mermaid, plantuml, settings, editor, feature]
     created:
@@ -1542,3 +1542,13 @@ todos:
       - Tests/DownrightAppTests/KeepTablesRenderedSettingTests.swift
       - Tests/MarkdownRenderTests/KeepTablesRenderedTests.swift
       - Tests/MarkdownRenderTests/PlantUMLPresentationTests.swift
+    updated:
+      date: '2026-12-20'
+      time: 18:42:07
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:42:07
+          timezone: +01:00
+        text: 'Implemented on branch feat/keep-diagrams-rendered (5f8df54): added FragmentKind.isDiagram (Mermaid + PlantUML), MarkdownRenderConfiguration.keepDiagramsRendered, a Preferences switch, Settings → Editor "Keep diagrams rendered" with zh-Hans copy, and live propagation to primary/split panes. Clicking or selecting keeps the diagram rendered, a local edit still reveals the source, and Source view is unaffected. New KeepDiagramsRenderedTests and KeepDiagramsRenderedSettingTests cover both kinds; full source gate: 1021 tests in 128 suites passed.'
