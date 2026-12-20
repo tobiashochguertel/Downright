@@ -29,6 +29,11 @@ every release; Sparkle orders updates by it.
   its style sheet through `AppTheme`, so the chosen typography, inline-code
   settings and appearance reach compare, setup, start, update, inspector and
   notice surfaces consistently instead of each view rebuilding its own sheet.
+- **Settings points a heavy custom page back at a comfortable one.** When the
+  typography matches no preset and at least two of a wide measure, large type,
+  loose leading, a steep scale or a heavy weight are set, the Typography pane
+  explains that Book or Working returns to a comfortable page. Nothing changes
+  until the reader picks one, and every token stays adjustable.
 
 ### Added
 

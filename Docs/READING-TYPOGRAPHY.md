@@ -125,3 +125,25 @@ Judge against `Docs/sample.md`, at a 1440 pt window, in both themes:
   page without changing its rhythm;
 - `mise run downright:check` stays green: the theme contrast checks, the grid-snapping tests and the
   decoration replay tests all constrain these tokens already.
+
+## 8. Returning from a heavy page
+
+A saved page can match no preset while being much heavier than any of them: the
+reported settings were 18 pt, 120 characters, 1.333 scale and 1.8 leading. The
+Settings popup then shows the page as *Custom*, which is honest but does not say
+what changed or where to go back to.
+
+`TypographyConfig.readsHeavy` is the read-only check behind the guidance. A page
+that matches no preset and sets at least two of these is reported as heavy:
+
+- a measure at or beyond 90 characters (including Full width),
+- body type at 18 pt or larger,
+- leading at 1.75 or looser,
+- a type scale of 1.333,
+- a Medium body weight or a Bold heading weight.
+
+The Typography pane then adds a note above the controls: choosing **Book** or
+**Working** returns to a comfortable page, and nothing changes until the reader
+does. The check never rewrites a choice, and the note disappears as soon as the
+page matches a preset again.
+

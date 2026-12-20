@@ -503,6 +503,22 @@ public struct TypographyConfig: Codable, Sendable, Equatable {
         }
     }
 
+    /// The page has drifted outside every preset into a shape that reads heavy:
+    /// at least two of a wide measure, large type, loose leading, a steep scale
+    /// or a heavy weight. Settings uses this to point back at Book or Working;
+    /// nothing changes a reader's choice by itself.
+    public var readsHeavy: Bool {
+        guard pagePreset == nil else { return false }
+        let signals = [
+            measureCharacters >= Self.wideMeasureThreshold,
+            bodySize >= 18,
+            lineHeightMultiple >= 1.75,
+            scaleRatio >= 1.333,
+            bodyWeight == .medium || headingWeight == .bold,
+        ]
+        return signals.filter { $0 }.count >= 2
+    }
+
     /// Applies a preset's tokens, leaving family, code settings and the rest.
     public mutating func apply(_ preset: PagePreset) {
         let wanted = preset.values
