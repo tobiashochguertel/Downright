@@ -9,11 +9,7 @@ board:
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
     - name: next
-      todos:
-        - fix-external-write-stale-fragments
-        - typography-heavy-custom-settings-guidance
-        - resizable-vertical-sidebar-width
-        - cleanup-global-cli-links
+      todos: []
     - name: in-progress
       todos: []
       wip_limit: 3
@@ -47,5 +43,9 @@ board:
         - remove-test-seams
         - named-session-yaml-format
         - save-load-named-session
+        - fix-external-write-stale-fragments
+        - typography-heavy-custom-settings-guidance
+        - resizable-vertical-sidebar-width
+        - cleanup-global-cli-links
       started: true
       finished: true

@@ -1043,7 +1043,7 @@ todos:
         point into Downright.app or its embedded CLI when the global install is
         no longer wanted, and keep the current-user ~/.local/bin/down link.
         Verify that `command -v down` resolves to the intended app.
-    status: todo
+    status: done
     priority: low
     tags: [cleanup, cli, system]
     created:
@@ -1058,6 +1058,16 @@ todos:
     related_files:
       - Scripts/install.sh
       - Sources/DownrightApp/Support/SystemIntegration.swift
+    updated:
+      date: '2026-12-20'
+      time: 16:59:42
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 16:59:42
+          timezone: +01:00
+        text: With owner approval removed the stale global symlinks /opt/homebrew/bin/down and /opt/homebrew/bin/md (both pointed into /Applications/Downright.app/Contents/MacOS/down); /usr/local/bin had none. Kept ~/.local/bin/down, and command -v down now resolves to it (down 2.10.0).
   - id: resizable-vertical-sidebar-width
     title: Make the vertical tabs sidebar width adjustable
     description:
@@ -1073,7 +1083,7 @@ todos:
         rail, narrow-window auto-collapse hysteresis, and horizontal tab strip.
         Widening the sidebar should reveal full document names and let the
         document pane resize or reflow through the existing layout contracts.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, vertical-tabs, layout, feature]
     created:
@@ -1092,6 +1102,16 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
+    updated:
+      date: '2026-12-20'
+      time: 16:59:41
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 16:59:41
+          timezone: +01:00
+        text: 'Implemented on branch resizable-vertical-sidebar-width (1366b5e): drag the sidebar inner edge to resize the expanded sidebar between 160 and 420 pt; width persists in preferences and the rail, narrow-window hysteresis and horizontal strip keep working. 19 focused tests across VerticalTabsTests and SidebarNarrowWindowTests; full source gate passed on the merged branch.'
   - id: adr-vertical-sidebar-project-groups
     title: Write ADR for opt-in project grouping in the vertical sidebar
     description:
@@ -1342,7 +1362,7 @@ todos:
         and avoiding a whole-document redecorate when possible; add a regression
         test that externally rewrites a multi-paragraph document with length
         changes and asserts no stale/overlapping fragments and one coherent draw.
-    status: todo
+    status: done
     priority: high
     tags: [render, external-write, layout, fragments, bug, typography]
     created:
@@ -1360,6 +1380,16 @@ todos:
       - Sources/MarkdownRender/Engine/DecorationEngine.swift
       - Tests/MarkdownRenderTests/ContentResizeTests.swift
       - Tests/DownrightAppTests/DocumentDirtyStateTests.swift
+    updated:
+      date: '2026-12-20'
+      time: 16:59:41
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 16:59:41
+          timezone: +01:00
+        text: 'Fixed on branch fix/external-write-stale-fragments (bbc24c4): applyExternalText now carries the earliest shifted layout start, merged with a pending override, so TextKit relays out the suffix after a length-changing external rewrite instead of drawing cached old-generation fragments. Regression tests in AsyncParseTests and ContentResizeTests; full source gate passed on the merged branch.'
   - id: typography-heavy-custom-settings-guidance
     title: Audit heavy custom typography settings and guide readers to a readable page
     description:
@@ -1375,7 +1405,7 @@ todos:
         Working when a custom page reads too heavy or wide. Consider a subtle
         in-Settings suggestion when weight/measure/scale drift far from the
         presets, without silently changing reader choices.
-    status: todo
+    status: done
     priority: medium
     tags: [typography, settings, ux, audit]
     created:
@@ -1393,3 +1423,13 @@ todos:
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Docs/READING-TYPOGRAPHY.md
       - Tests/DownrightAppTests/ReadingTypographyTests.swift
+    updated:
+      date: '2026-12-20'
+      time: 16:59:41
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 16:59:41
+          timezone: +01:00
+        text: 'Implemented on branch typography-heavy-custom-settings-guidance (4b83577): TypographyConfig.readsHeavy reports a page outside every preset with at least two heavy signals, and the Typography pane adds a note pointing at the existing Book/Working presets without changing anything. Tests verify the saved SF Pro/regular page resolves upright and regular, the heuristic, and the conditional note; zh-Hans copy added.'
