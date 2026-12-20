@@ -88,6 +88,8 @@ final class Preferences {
         /// reveals the source. Defaults off so Live mode keeps its full
         /// in-place-editing behaviour.
         var keepTablesRendered: Bool = false
+        /// The same opt-out for Mermaid and PlantUML diagrams.
+        var keepDiagramsRendered: Bool = false
         var typewriterScrolling: Bool = false
         var focusMode: Bool = false
 
@@ -199,6 +201,7 @@ final class Preferences {
             reflowHardWrappedParagraphs = get(.reflowHardWrappedParagraphs, true)
             preserveSoftLineBreaks = get(.preserveSoftLineBreaks, false)
             keepTablesRendered = get(.keepTablesRendered, false)
+            keepDiagramsRendered = get(.keepDiagramsRendered, false)
             typewriterScrolling = get(.typewriterScrolling, false)
             focusMode = get(.focusMode, false)
             codeBlockCollapseThreshold = get(.codeBlockCollapseThreshold, 20)

@@ -196,6 +196,7 @@ public final class MarkdownTextView: NSTextView {
                 && configuration.reflowHardWrappedParagraphs == oldValue.reflowHardWrappedParagraphs
                 && configuration.preserveSoftLineBreaks == oldValue.preserveSoftLineBreaks
                 && configuration.keepTablesRendered == oldValue.keepTablesRendered
+                && configuration.keepDiagramsRendered == oldValue.keepDiagramsRendered
                 && configuration.codeCollapseThreshold == oldValue.codeCollapseThreshold
                 && configuration.largeFileThresholdMegabytes == oldValue.largeFileThresholdMegabytes
             if invisiblesOnly {
@@ -687,9 +688,10 @@ public final class MarkdownTextView: NSTextView {
     private var explicitSourceSelection: (source: [NSRange], textKit: [NSValue])?
     private var isApplyingSelection = false
     private var isPerformingSourceEdit = false
-    /// The table the reader has typed into while `keepTablesRendered` is on.
-    /// Clicking and selecting leave a table rendered; an edit proves intent to
-    /// change it, so its source is shown until the caret leaves the block.
+    /// The object (table or diagram) the reader has typed into while its
+    /// keep-rendered option is on. Clicking and selecting leave it rendered; an
+    /// edit proves intent to change it, so its source is shown until the caret
+    /// leaves the block.
     private var typedObjectReveal: NSRange?
     /// The local character edit that may have earned that reveal. Consumed by
     /// the next `revealedObject` pass, so a programmatic edit cannot arm it.
@@ -979,9 +981,9 @@ public final class MarkdownTextView: NSTextView {
         let delta = storage.changeInLength
         let start = edited.location
         firstUnparsedSourceEdit = min(firstUnparsedSourceEdit ?? start, start)
-        // A local character edit inside a kept-rendered table earns that table
-        // its source reveal. Programmatic writes (external changes, document
-        // replacement) do not: they arrive outside `beginSourceEdit`.
+        // A local character edit inside a kept-rendered object earns that
+        // object its source reveal. Programmatic writes (external changes,
+        // document replacement) do not: they arrive outside `beginSourceEdit`.
         if isPerformingSourceEdit {
             pendingObjectEditRange = NSRange(location: start, length: max(edited.length, 0))
         }
@@ -2601,9 +2603,11 @@ public final class MarkdownTextView: NSTextView {
             // callouts and the rest never swap to source on the caret.
             return nil
         }
-        if payload.kind == .table, configuration.keepTablesRendered {
-            // Clicking or selecting a table leaves it rendered; only a local
-            // edit inside it turns the source back on.
+        let keepsObjectRendered = (payload.kind == .table && configuration.keepTablesRendered)
+            || (payload.kind.isDiagram && configuration.keepDiagramsRendered)
+        if keepsObjectRendered {
+            // Clicking or selecting a kept object leaves it rendered; only a
+            // local edit inside it turns the source back on.
             if let pending = pendingObjectEditRange,
                NSIntersectionRange(pending, payload.sourceRange).length > 0 {
                 typedObjectReveal = payload.sourceRange

@@ -383,6 +383,7 @@ final class DocumentWindowController: NSWindowController {
             reflowHardWrappedParagraphs: Preferences.shared.values.reflowHardWrappedParagraphs,
             preserveSoftLineBreaks: Preferences.shared.values.preserveSoftLineBreaks,
             keepTablesRendered: Preferences.shared.values.keepTablesRendered,
+            keepDiagramsRendered: Preferences.shared.values.keepDiagramsRendered,
             codeCollapseThreshold: Preferences.shared.values.codeBlockCollapseThreshold,
             largeFileThresholdMegabytes: Preferences.shared.values.largeFileThresholdMegabytes
         )

@@ -189,6 +189,9 @@ In **Settings → Editor**, **Keep tables rendered** leaves a table as a table
 when you click into it or select text inside it; typing in the table still
 shows the Markdown so in-place edits stay visible. **Source** and **Edit
 Table…** are unaffected, so a locked-looking table is still fully editable.
+**Keep diagrams rendered** does the same for Mermaid and PlantUML diagrams:
+clicking or selecting keeps the picture, typing inside the fence reveals the
+source, and Source view is always available.
 
 Also in **Settings → Editor**, **Keep single newlines as line breaks** follows
 the CommonMark "breaks" option: each source line of a paragraph is rendered on
