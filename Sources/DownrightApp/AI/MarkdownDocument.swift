@@ -1669,12 +1669,30 @@ final class MarkdownDocument: NSObject {
         setDirty(false)
 
         changes.apply(hunks: hunks, newText: incoming, oldText: baseline ?? previousText)
-        nextExternalDirtyOverride = DirtySet(
+        // A length-changing rewrite shifts every layout fragment after its
+        // first change.  The decorated scopes alone do not cover that suffix,
+        // so TextKit would keep drawing cached fragments from the previous
+        // generation on top of the new text: doubled glyphs read as bold and
+        // changed paragraphs overlap.  A local edit records the same thing
+        // through `shiftedLayoutStart`; carry it here and merge with an
+        // override still waiting for its parse to commit, or an earlier
+        // write's shifted suffix would be forgotten.
+        var override = DirtySet(
             ranges: applicationHunks.map {
                 TextDiff.anchorRange(for: $0, inNewTextOfLength: (incoming as NSString).length)
             },
             isWholesale: false
         )
+        override.shiftedLayoutStart = applicationHunks
+            .filter { $0.oldRange.length != $0.newRange.length }
+            .map(\.newRange.location)
+            .min()
+        if let pending = nextExternalDirtyOverride {
+            override.ranges += pending.ranges
+            override.shiftedLayoutStart = [pending.shiftedLayoutStart, override.shiftedLayoutStart]
+                .compactMap { $0 }.min()
+        }
+        nextExternalDirtyOverride = override
         startPriorityAsyncReparse()
     }
 

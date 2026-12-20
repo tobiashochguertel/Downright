@@ -65,6 +65,12 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **External rewrites no longer draw the previous text over the new one.** When
+  an agent or another editor rewrites an open file with a changed length, the
+  renderer now re-lays out everything after the first change instead of keeping
+  cached layout fragments from the previous generation. Unchanged pages no
+  longer look bolder (doubled antialiased glyphs) and changed paragraphs no
+  longer show old and new lines overlapping.
 - **Inline HTML images inside Markdown headings render in place.** A heading
   such as `# <img src="docs/specs/logo.svg" width="40" align="top" alt="logo" /> shop-inventory`
   now shows the logo inline before the heading text instead of exposing the
