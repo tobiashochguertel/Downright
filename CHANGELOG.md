@@ -29,9 +29,18 @@ every release; Sparkle orders updates by it.
   its style sheet through `AppTheme`, so the chosen typography, inline-code
   settings and appearance reach compare, setup, start, update, inspector and
   notice surfaces consistently instead of each view rebuilding its own sheet.
+- **Settings points a heavy custom page back at a comfortable one.** When the
+  typography matches no preset and at least two of a wide measure, large type,
+  loose leading, a steep scale or a heavy weight are set, the Typography pane
+  explains that Book or Working returns to a comfortable page. Nothing changes
+  until the reader picks one, and every token stays adjustable.
 
 ### Added
 
+- **The vertical tabs sidebar is resizable.** Drag its inner edge (left or
+  right placement) between 160 and 420 points to read complete document names.
+  The chosen width persists across launches; the 46-point rail, the
+  narrow-window auto-collapse and the horizontal tab strip behave as before.
 - **Named YAML sessions.** **File → Save Session…** writes the current windows,
   documents, active document, frames and tab groups to a human-readable YAML
   file under `Sessions` in the Downright support folder; **Load Session…**
@@ -65,6 +74,12 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **External rewrites no longer draw the previous text over the new one.** When
+  an agent or another editor rewrites an open file with a changed length, the
+  renderer now re-lays out everything after the first change instead of keeping
+  cached layout fragments from the previous generation. Unchanged pages no
+  longer look bolder (doubled antialiased glyphs) and changed paragraphs no
+  longer show old and new lines overlapping.
 - **Inline HTML images inside Markdown headings render in place.** A heading
   such as `# <img src="docs/specs/logo.svg" width="40" align="top" alt="logo" /> shop-inventory`
   now shows the logo inline before the heading text instead of exposing the

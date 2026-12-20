@@ -60,6 +60,69 @@ struct AsyncParseTests {
     }
 
     @Test @MainActor
+    func externalLengthChangeInvalidatesTheShiftedLayoutSuffix() async throws {
+        let document = MarkdownDocument()
+        let initial = "# One\n\nA calm paragraph.\n\nA tail paragraph.\n"
+        let incoming = "# One\n\nA rewritten paragraph that is longer than before.\n\nA tail paragraph.\n"
+        document.adopt(text: initial, displayURL: nil)
+        defer { document.close() }
+        // Adopt's storage callback is delivered on a later main-actor turn; let
+        // it settle so it cannot consume this write's dirty override.
+        await drainTestMainQueue()
+
+        let reparsed = TestSignal()
+        var observedDirty: DirtySet?
+        document.onReparse = { _, dirty in
+            observedDirty = dirty
+            reparsed.signal()
+        }
+        let hunks = TextDiff.hunks(old: initial, new: incoming)
+        document.applyExternalText(incoming, hunks: hunks)
+
+        try #require(await reparsed.wait(), "External absorb never published its incremental render")
+        let dirty = try #require(observedDirty)
+        let earliestShift = hunks
+            .filter { $0.oldRange.length != $0.newRange.length }
+            .map(\.newRange.location)
+            .min()
+        #expect(earliestShift != nil, "the fixture must change the document length")
+        #expect(dirty.shiftedLayoutStart == earliestShift,
+                "a length-changing external write must relay out the shifted suffix")
+    }
+
+    @Test @MainActor
+    func consecutiveExternalWritesKeepTheEarliestShift() async throws {
+        let document = MarkdownDocument()
+        let initial = "# One\n\nFirst paragraph.\n\nSecond paragraph.\n"
+        let first = "# One\n\nFirst paragraph grew.\n\nSecond paragraph.\n"
+        let second = "# One\n\nFirst paragraph grew.\n\nSecond paragraph grew much more.\n"
+        document.adopt(text: initial, displayURL: nil)
+        defer { document.close() }
+        await drainTestMainQueue()
+
+        let reparsed = TestSignal()
+        var observedDirty: DirtySet?
+        document.onReparse = { _, dirty in
+            observedDirty = dirty
+            reparsed.signal()
+        }
+        let firstHunks = TextDiff.hunks(old: initial, new: first)
+        document.applyExternalText(first, hunks: firstHunks)
+        // The second write lands before the first parse commits, so the first
+        // override is still pending and must not be forgotten.
+        document.applyExternalText(second, hunks: TextDiff.hunks(old: first, new: second))
+
+        try #require(await reparsed.wait(), "External absorb never published its incremental render")
+        let dirty = try #require(observedDirty)
+        let firstShift = try #require(firstHunks
+            .filter { $0.oldRange.length != $0.newRange.length }
+            .map(\.newRange.location)
+            .min())
+        #expect(dirty.shiftedLayoutStart == firstShift,
+                "a later write must not lose the earlier shifted suffix")
+    }
+
+    @Test @MainActor
     func externalAbsorbUndoRedoDoesNotConsumeNextLocalEdit() async throws {
         let document = MarkdownDocument()
         let original = "# One\n\nOriginal body.\n"

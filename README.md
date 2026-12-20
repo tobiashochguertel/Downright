@@ -157,7 +157,10 @@ every open document in open order: icon and filename when expanded, an icon-only
 rail when collapsed. The button next to the document name collapses or expands
 it, and **Sidebar side** moves it to the left (default) or right. Selecting a row
 activates that window/tab; the close control uses the normal save/discard flow.
-Tree tabs are planned as a later, separate opt-in.
+Drag the sidebar's inner edge to resize it between 160 and 420 points; the width
+is remembered across launches, and a narrow window still collapses it to the
+46-point rail until there is room again. Tree tabs are planned as a later,
+separate opt-in.
 
 ## Reading and window preferences
 

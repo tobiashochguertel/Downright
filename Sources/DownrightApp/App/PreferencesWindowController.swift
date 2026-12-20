@@ -1183,8 +1183,13 @@ enum PreferencesForms {
 
     @MainActor
     static func typography() -> [PreferenceRow] {
-        [
-            .typographyPreview,
+        // Point a custom page that has drifted far from every preset back at
+        // the two comfortable ones.  This is a note, never a change: the
+        // reader's tokens stay exactly as chosen until they pick a preset.
+        let guidance: [PreferenceRow] = Preferences.shared.values.typography.readsHeavy
+            ? [.note(L10n.tr("This page is wider, larger or looser than Book or Working. Choosing Book or Working below returns to a comfortable page; nothing changes until you do."))]
+            : []
+        return [.typographyPreview] + guidance + [
             .section(L10n.tr("Body")),
             .choice(L10n.tr("Preset"), help: L10n.tr("Reading is set in New York, Working in SF Pro Text. A font family chosen below replaces the preset’s face."),
                     options: TypographyConfig.BodyPreset.allCases.map(L10n.bodyPresetTitle),

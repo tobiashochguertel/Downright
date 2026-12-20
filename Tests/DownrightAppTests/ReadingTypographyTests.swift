@@ -74,6 +74,79 @@ struct ReadingTypographyTests {
         }
     }
 
+    // MARK: - Custom pages
+
+    @Test func aSavedCustomPageResolvesToAnUprightRegularFace() {
+        // The reported saved page: SF Pro at 18 pt, regular weight, no heading
+        // weight, 1.333 scale, 1.8 leading, 120 characters.
+        let style = sheet(
+            family: "SF Pro", bodySize: 18, ratio: 1.333,
+            bodyWeight: .regular, headingWeight: nil
+        )
+        let body = style.bodyFont()
+        #expect(body.pointSize == 18)
+        #expect(!body.fontDescriptor.symbolicTraits.contains(.bold))
+        #expect(!body.fontDescriptor.symbolicTraits.contains(.italic))
+        #expect(!NSFontManager.shared.traits(of: body).contains(.boldFontMask))
+        // No heading weight keeps the designed hierarchy instead of flattening it.
+        #expect(style.headingFont(level: 1).fontDescriptor.symbolicTraits.contains(.bold))
+    }
+
+    @Test func regularWeightPicksTheRegularFaceOfAnInstalledFamily() {
+        let style = sheet(family: "Avenir", bodyWeight: .regular)
+        let body = style.bodyFont()
+        #expect(body.familyName == "Avenir")
+        #expect(!NSFontManager.shared.traits(of: body).contains(.boldFontMask))
+        #expect(!NSFontManager.shared.traits(of: body).contains(.italicFontMask))
+    }
+
+    @Test func aHeavyCustomPageIsRecognised() {
+        var typography = TypographyConfig.default
+        typography.bodySize = 18
+        typography.measureCharacters = 120
+        typography.scaleRatio = 1.333
+        typography.lineHeightMultiple = 1.8
+        #expect(typography.pagePreset == nil)
+        #expect(typography.readsHeavy)
+    }
+
+    @Test func presetsAndModestCustomPagesStayComfortable() {
+        #expect(!TypographyConfig.default.readsHeavy)
+        for preset in TypographyConfig.PagePreset.allCases {
+            var typography = TypographyConfig.default
+            typography.apply(preset)
+            #expect(!typography.readsHeavy, "\(preset) must not be reported as heavy")
+        }
+        var modest = TypographyConfig.default
+        modest.bodySize = 17
+        modest.measureCharacters = 80
+        modest.lineHeightMultiple = 1.65
+        #expect(!modest.readsHeavy)
+    }
+
+    @Test func settingsOnlyGuideAHeavyPageBackToBookOrWorking() {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+
+        func hasGuidanceNote() -> Bool {
+            PreferencesForms.typography().contains {
+                if case .note(let text) = $0 { return text.contains("Book") }
+                return false
+            }
+        }
+
+        Preferences.shared.update { $0.typography = .default }
+        #expect(!hasGuidanceNote())
+
+        Preferences.shared.update {
+            $0.typography.bodySize = 18
+            $0.typography.measureCharacters = 120
+            $0.typography.scaleRatio = 1.333
+            $0.typography.lineHeightMultiple = 1.8
+        }
+        #expect(hasGuidanceNote())
+    }
+
     // MARK: - Scale
 
     @Test func anH1StopsAtAReasonableSize() {

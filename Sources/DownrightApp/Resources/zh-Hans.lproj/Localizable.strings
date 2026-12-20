@@ -173,6 +173,7 @@
 "Dense" = "紧凑";
 "Custom" = "自定义";
 "Reading preset" = "阅读预设";
+"This page is wider, larger or looser than Book or Working. Choosing Book or Working below returns to a comfortable page; nothing changes until you do." = "当前页面比“书籍”或“工作”更宽、更大或更松。在下方选择“书籍”或“工作”即可回到舒适的页面；在你选择之前不会有任何更改。";
 "%@ — wide" = "%@ — 过宽";
 "One choice sets size, measure, leading and weights. Every token stays adjustable afterwards." = "一次设定字号、行宽、行距与字重。之后每项仍可单独调整。";
 "Choose a character measure, or Full width to use the available window. The default remains 70 characters; past about 90 the eye stops returning to the next line." = "选择每行字符数，或用“全宽”占满窗口。默认仍为 70 个字符；超过约 90 个字符后，视线难以准确回到下一行。";

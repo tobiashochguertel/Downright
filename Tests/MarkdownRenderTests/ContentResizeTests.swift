@@ -388,6 +388,33 @@ struct ContentResizeTests {
         #expect(Set(sourceOffsets).count == sourceOffsets.count)
     }
 
+    @Test("an external shift relays out every fragment after the change")
+    func externalShiftInvalidatesTheSuffix() throws {
+        let paragraph = "A paragraph with enough words to form several stable lines of rendered text."
+        let text = (0..<80).map { "## Section \($0)\n\n\(paragraph)" }.joined(separator: "\n\n")
+        let storage = NSTextStorage(string: text)
+        let container = MarkdownContainerView(storage: storage)
+        container.frame = NSRect(x: 0, y: 0, width: 900, height: 420)
+        container.layoutSubtreeIfNeeded()
+        container.textView.update(document: MarkdownParser.parse(text), dirty: .wholesale)
+        container.textView.resizeToFitContent()
+
+        // An external rewrite reports only the changed paragraphs plus the
+        // earliest shifted position; without the shift the cached suffix
+        // fragments from the previous generation keep drawing.
+        let offset = (text as NSString).range(of: "Section 40").location
+        var dirty = DirtySet(
+            ranges: [NSRange(location: offset, length: 10)],
+            isWholesale: false
+        )
+        dirty.shiftedLayoutStart = offset
+        container.textView.update(document: MarkdownParser.parse(text), dirty: dirty)
+
+        let invalidated = try #require(container.textView.lastFragmentInvalidationRangeForTesting)
+        #expect(invalidated.location == container.textView.paragraphRange(containing: offset).location)
+        #expect(invalidated.upperBound == storage.length)
+    }
+
     /// The other half of the same promise, on the path a local edit does *not*
     /// take: an external change, a debounced second parse, a theme swap.  Those
     /// restore the reading position from a source anchor, and the restore used

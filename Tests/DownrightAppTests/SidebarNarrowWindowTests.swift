@@ -99,4 +99,24 @@ struct SidebarNarrowWindowTests {
             #expect(!controller.effectiveSidebarCollapsed)
         }
     }
+
+    @Test func aWideChosenSidebarStillYieldsToANarrowWindowAndReturns() {
+        withDocument(collapsedPreference: false) { controller in
+            Preferences.shared.update { $0.verticalTabsSidebarWidth = 360 }
+            controller.window?.layoutIfNeeded()
+            let sidebar = controller.verticalTabsSidebar
+            #expect(abs((sidebar?.frame.width ?? 0) - 360) < 1)
+
+            resize(controller, width: 700)
+            #expect(controller.effectiveSidebarCollapsed)
+            controller.window?.layoutIfNeeded()
+            #expect(abs((sidebar?.frame.width ?? 0) - 46) < 1)
+
+            resize(controller, width: 900)
+            #expect(!controller.effectiveSidebarCollapsed)
+            controller.window?.layoutIfNeeded()
+            #expect(abs((sidebar?.frame.width ?? 0) - 360) < 1,
+                    "widening restores the chosen width, not the default")
+        }
+    }
 }
