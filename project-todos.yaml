@@ -1857,3 +1857,42 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView.swift
       - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
       - Tests/MarkdownRenderTests/DecorationTests.swift
+  - id: viewport-jumps-when-leaving-inline-code
+    title: Keep the document still when the caret leaves a rendered inline code span
+    description:
+      short: |
+        Clicking from inside a rendered inline code span to a plain line elsewhere
+        makes the whole Document view shift, so the reader loses the line they just
+        clicked and has to re-orient.
+      long: |
+        Going from "caret inside inline code" to "caret outside" changes the
+        presentation map: the backticks hidden at rest are revealed inside the code,
+        inline-code kerning air is added or removed, and the paragraph may be
+        invalidated and laid out again. The content then has a slightly different
+        height, and the viewport restoration that follows the click anchors the old
+        geometry, so everything visibly slides. The screenshots show the same
+        document before and after: the H2 line that was under the toolbar moves
+        down and a paragraph that was scrolled out appears. Reproduce by clicking
+        into a rendered code span, then clicking a plain line, and keep the clicked
+        line fixed under the pointer while the caret moves. This is the reading
+        counterpart of the earlier click-teleport work; the goal is no visible
+        movement for a pure caret change.
+    status: todo
+    priority: medium
+    tags: [render, inline-code, viewport, layout, click, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:16:35"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Clicking from inside a rendered inline code span to a plain line (above or below it) leaves the document visually stationary: the clicked line and its surroundings stay at the same screen position.
+      - The caret and selection go where the pointer clicked, and the code span returns to its at-rest rendering (backticks hidden) once the caret has left it.
+      - The same holds when the click lands on another inline code span, a heading, a table or the last line of the document, and with typewriter scrolling off (its on behaviour is separate).
+      - A regression test drives the two clicks on a multi-paragraph document and asserts the clicked line's viewport rect is unchanged (within a sub-point tolerance) across the caret change.
+    related_files:
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/Engine/MarkerPolicy.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Tests/MarkdownRenderTests/ClickStabilityTests.swift
+      - Tests/MarkdownRenderTests/ContentResizeTests.swift
