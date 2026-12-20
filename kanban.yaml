@@ -8,6 +8,7 @@ board:
         - vertical-sidebar-project-groups-ui
         - vertical-sidebar-refresh-project-groups
         - project-grouped-sidebar-verification
+        - keep-mermaid-diagrams-rendered
     - name: next
       todos: []
     - name: in-progress

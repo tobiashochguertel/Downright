@@ -1433,3 +1433,41 @@ todos:
           time: 16:59:41
           timezone: +01:00
         text: 'Implemented on branch typography-heavy-custom-settings-guidance (4b83577): TypographyConfig.readsHeavy reports a page outside every preset with at least two heavy signals, and the Typography pane adds a note pointing at the existing Book/Working presets without changing anything. Tests verify the saved SF Pro/regular page resolves upright and regular, the heuristic, and the conditional note; zh-Hans copy added.'
+  - id: keep-mermaid-diagrams-rendered
+    title: Make a Mermaid diagram's click-to-source reveal configurable
+    description:
+      short: |
+        Clicking into a rendered Mermaid diagram swaps it to its Markdown source.
+        There is no way to keep it rendered, although tables already have that
+        option ("Keep tables rendered").
+      long: |
+        Mirror the "Keep tables rendered" option for Mermaid diagrams: add an
+        opt-out preference (default off, so today's behaviour is unchanged) that
+        keeps a rendered Mermaid diagram rendered when the caret enters it or it is
+        clicked. A real local edit inside the fence must still reveal the source,
+        exactly as a table does. Expose the switch in Settings → Editor, persist it,
+        apply it live to open documents and cover the preference, the reveal path
+        and the settings row with tests.
+    status: todo
+    priority: medium
+    tags: [render, mermaid, settings, editor, feature]
+    created:
+      date: "2026-12-20"
+      time: "17:17:17"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - New preference defaults off (today's click-to-source behaviour is unchanged), survives a JSON round-trip and is exposed in Settings → Editor as "Keep Mermaid diagrams rendered" with zh-Hans copy.
+      - With it on, clicking or placing the caret inside a rendered Mermaid diagram leaves the rendered fragment in place; typing inside the fence still reveals the source; with it off the current reveal behaviour is unchanged.
+      - The value reaches every document pane live through MarkdownRenderConfiguration (primary and split), the same way keepTablesRendered does.
+      - Tests cover preference persistence, configuration propagation, renderer reveal behaviour on/off and the settings row; CHANGELOG and README/help text are updated.
+    related_files:
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Sources/MarkdownRender/RenderContracts.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/Fragments/MermaidFragment.swift
+      - Tests/DownrightAppTests/KeepTablesRenderedSettingTests.swift
+      - Tests/MarkdownRenderTests/KeepTablesRenderedTests.swift
