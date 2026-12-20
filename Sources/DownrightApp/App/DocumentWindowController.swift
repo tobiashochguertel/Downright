@@ -1047,6 +1047,16 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.onClose = { id in
             DocumentActivationService.shared.close(id)
         }
+        verticalTabsSidebar.setExpandedWidth(
+            VerticalTabsSidebarView.clampedWidth(Preferences.shared.values.verticalTabsSidebarWidth)
+        )
+        verticalTabsSidebar.onWidthChange = { [weak self] width, finished in
+            guard let self else { return }
+            self.sidebarWidthConstraint?.constant = width
+            if finished {
+                Preferences.shared.update { $0.verticalTabsSidebarWidth = width }
+            }
+        }
         horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
         horizontalTabsBar.onSelect = { id in
@@ -1109,7 +1119,9 @@ final class DocumentWindowController: NSWindowController {
         installFloatingOverlayHost()
         installFloatingSurfaceRetargeting()
 
-        sidebarWidthConstraint = verticalTabsSidebar.widthAnchor.constraint(equalToConstant: 220)
+        sidebarWidthConstraint = verticalTabsSidebar.widthAnchor.constraint(
+            equalToConstant: verticalTabsSidebar.expandedWidth
+        )
         sidebarWidthConstraint.isActive = true
         NSLayoutConstraint.activate([
             primaryContainer!.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
@@ -1451,10 +1463,13 @@ final class DocumentWindowController: NSWindowController {
         sidebar.position = placement.sidebarPosition
         sidebar.isCollapsed = effectiveSidebarCollapsed
         sidebar.isHidden = !vertical
+        sidebar.setExpandedWidth(
+            VerticalTabsSidebarView.clampedWidth(values.verticalTabsSidebarWidth)
+        )
         // Optional: a resize can arrive while `buildInterface` is still
         // creating this constraint, and a nil here used to crash the window.
         sidebarWidthConstraint?.constant = vertical
-            ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : 220)
+            ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : sidebar.expandedWidth)
             : 0
         // The sidebar no longer dictates the floor: below its own threshold it
         // collapses to the rail, so the window can be half a laptop screen wide.

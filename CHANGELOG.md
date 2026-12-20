@@ -32,6 +32,10 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **The vertical tabs sidebar is resizable.** Drag its inner edge (left or
+  right placement) between 160 and 420 points to read complete document names.
+  The chosen width persists across launches; the 46-point rail, the
+  narrow-window auto-collapse and the horizontal tab strip behave as before.
 - **Named YAML sessions.** **File → Save Session…** writes the current windows,
   documents, active document, frames and tab groups to a human-readable YAML
   file under `Sessions` in the Downright support folder; **Load Session…**

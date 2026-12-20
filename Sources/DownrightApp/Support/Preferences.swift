@@ -101,6 +101,9 @@ final class Preferences {
         var tabPlacement: TabPlacement = .horizontal
         /// The icon-only rail is a collapsed sidebar, not a hidden one.
         var verticalTabsCollapsed: Bool = false
+        /// Width of the expanded vertical tabs sidebar in points. The rail
+        /// stays 46 pt; this is what a pointer drag on the sidebar edge sets.
+        var verticalTabsSidebarWidth: CGFloat = 220
         var lastDocumentCloseBehavior: LastDocumentCloseBehavior = .showStartWindow
         var language: AppLanguage = .system
 
@@ -203,6 +206,7 @@ final class Preferences {
                 tabPlacement = .horizontal
             }
             verticalTabsCollapsed = get(.verticalTabsCollapsed, false)
+            verticalTabsSidebarWidth = get(.verticalTabsSidebarWidth, 220)
             lastDocumentCloseBehavior = get(.lastDocumentCloseBehavior, .showStartWindow)
             language = get(.language, .system)
             externalEditor = get(.externalEditor, ExternalEditor.systemDefault)

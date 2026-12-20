@@ -79,6 +79,76 @@ struct VerticalTabsTests {
         #expect(sidebar.preferredWidth == 46)
     }
 
+    @Test func theExpandedSidebarWidthRoundTripsAndStaysInBounds() throws {
+        let defaults = try JSONDecoder().decode(Preferences.Values.self, from: Data("{}".utf8))
+        #expect(defaults.verticalTabsSidebarWidth == 220)
+
+        var values = Preferences.Values()
+        values.verticalTabsSidebarWidth = 300
+        let decoded = try JSONDecoder().decode(
+            Preferences.Values.self, from: JSONEncoder().encode(values)
+        )
+        #expect(decoded.verticalTabsSidebarWidth == 300)
+
+        #expect(VerticalTabsSidebarView.clampedWidth(10) == VerticalTabsSidebarView.minimumExpandedWidth)
+        #expect(VerticalTabsSidebarView.clampedWidth(10_000) == VerticalTabsSidebarView.maximumExpandedWidth)
+    }
+
+    @Test func draggingTheSidebarEdgeResizesAndPersistsOnRelease() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update {
+            $0.tabPlacement = .verticalLeading
+            $0.verticalTabsCollapsed = false
+            $0.verticalTabsSidebarWidth = 220
+        }
+
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.verticalTabsSidebar)
+
+        sidebar.dragResizeForTesting(by: 60, finished: false)
+        window.layoutIfNeeded()
+        #expect(abs(sidebar.frame.width - 280) < 1)
+        #expect(Preferences.shared.values.verticalTabsSidebarWidth == 220,
+                "a drag is written only when the pointer is released")
+
+        sidebar.dragResizeForTesting(by: 0, finished: true)
+        #expect(abs(Preferences.shared.values.verticalTabsSidebarWidth - 280) < 1)
+
+        sidebar.dragResizeForTesting(by: 10_000)
+        #expect(abs(sidebar.expandedWidth - VerticalTabsSidebarView.maximumExpandedWidth) < 1)
+        sidebar.dragResizeForTesting(by: -10_000)
+        #expect(abs(sidebar.expandedWidth - VerticalTabsSidebarView.minimumExpandedWidth) < 1)
+    }
+
+    @Test func aResizedSidebarKeepsItsWidthAcrossCollapseAndExpand() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update {
+            $0.tabPlacement = .verticalLeading
+            $0.verticalTabsCollapsed = false
+            $0.verticalTabsSidebarWidth = 300
+        }
+
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.verticalTabsSidebar)
+        #expect(abs(sidebar.frame.width - 300) < 1)
+
+        Preferences.shared.update { $0.verticalTabsCollapsed = true }
+        window.layoutIfNeeded()
+        #expect(abs(sidebar.frame.width - 46) < 1)
+
+        Preferences.shared.update { $0.verticalTabsCollapsed = false }
+        window.layoutIfNeeded()
+        #expect(abs(sidebar.frame.width - 300) < 1, "expanding returns to the chosen width, not 220")
+    }
+
     @Test func theHorizontalPlacementTakesNoSidebarWidth() throws {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }
@@ -89,7 +159,6 @@ struct VerticalTabsTests {
         let window = try #require(controller.window)
         window.layoutIfNeeded()
         let sidebar = try #require(controller.verticalTabsSidebar)
-
         #expect(sidebar.isHidden)
         #expect(sidebar.frame.width < 1)
     }

@@ -16,8 +16,27 @@ final class VerticalTabsSidebarView: NSView {
         didSet {
             guard isCollapsed != oldValue else { return }
             rows.forEach { $0.isCollapsed = isCollapsed }
+            resizeHandle.isHidden = isCollapsed
             needsLayout = true
         }
+    }
+
+    /// Expanded width in points. The controller owns the layout constraint and
+    /// persistence; a drag only reports the width it produced.
+    private(set) var expandedWidth: CGFloat = 220
+    /// (width, finished): called while dragging and once more on mouse-up.
+    var onWidthChange: ((CGFloat, Bool) -> Void)?
+
+    static let railWidth: CGFloat = 46
+    static let minimumExpandedWidth: CGFloat = 160
+    static let maximumExpandedWidth: CGFloat = 420
+    static func clampedWidth(_ width: CGFloat) -> CGFloat {
+        guard width.isFinite else { return 220 }
+        return min(maximumExpandedWidth, max(minimumExpandedWidth, width))
+    }
+
+    func setExpandedWidth(_ width: CGFloat) {
+        expandedWidth = Self.clampedWidth(width)
     }
 
     var position: VerticalTabsPosition = .left {
@@ -40,10 +59,13 @@ final class VerticalTabsSidebarView: NSView {
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
     private let separator = NSView()
+    private let resizeHandle = SidebarResizeHandle()
     private var separatorLeading: NSLayoutConstraint!
     private var separatorTrailing: NSLayoutConstraint!
+    private var handleLeading: NSLayoutConstraint!
+    private var handleTrailing: NSLayoutConstraint!
 
-    var preferredWidth: CGFloat { isCollapsed ? 46 : 220 }
+    var preferredWidth: CGFloat { isCollapsed ? Self.railWidth : expandedWidth }
     var rowCountForTesting: Int { rows.count }
 
     /// Test seam: a point in the row's leading padding, in window coordinates.
@@ -100,8 +122,27 @@ final class VerticalTabsSidebarView: NSView {
         separator.translatesAutoresizingMaskIntoConstraints = false
         addSubview(separator)
 
+        // A six-point invisible strip over the rule: wide enough to grab, thin
+        // enough never to cover a row's text or close button.
+        resizeHandle.translatesAutoresizingMaskIntoConstraints = false
+        resizeHandle.currentWidth = { [weak self] in self?.expandedWidth ?? 220 }
+        resizeHandle.onResize = { [weak self] width in
+            guard let self else { return }
+            let clamped = Self.clampedWidth(width)
+            guard clamped != expandedWidth else { return }
+            expandedWidth = clamped
+            onWidthChange?(clamped, false)
+        }
+        resizeHandle.onResizeEnded = { [weak self] in
+            guard let self else { return }
+            onWidthChange?(expandedWidth, true)
+        }
+        addSubview(resizeHandle)
+
         separatorLeading = separator.leadingAnchor.constraint(equalTo: leadingAnchor)
         separatorTrailing = separator.trailingAnchor.constraint(equalTo: trailingAnchor)
+        handleLeading = resizeHandle.leadingAnchor.constraint(equalTo: leadingAnchor)
+        handleTrailing = resizeHandle.trailingAnchor.constraint(equalTo: trailingAnchor)
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -119,6 +160,10 @@ final class VerticalTabsSidebarView: NSView {
             separator.widthAnchor.constraint(equalToConstant: 1),
             separator.topAnchor.constraint(equalTo: topAnchor),
             separator.bottomAnchor.constraint(equalTo: bottomAnchor),
+
+            resizeHandle.widthAnchor.constraint(equalToConstant: 6),
+            resizeHandle.topAnchor.constraint(equalTo: topAnchor),
+            resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         updateSeparatorSide()
         applyStyle()
@@ -185,12 +230,65 @@ final class VerticalTabsSidebarView: NSView {
     private func updateSeparatorSide() {
         separatorLeading.isActive = false
         separatorTrailing.isActive = false
+        handleLeading.isActive = false
+        handleTrailing.isActive = false
         if position == .left {
             separatorTrailing.isActive = true
+            handleTrailing.isActive = true
         } else {
             separatorLeading.isActive = true
+            handleLeading.isActive = true
         }
+        resizeHandle.direction = position == .left ? 1 : -1
+        resizeHandle.window?.invalidateCursorRects(for: resizeHandle)
     }
+
+#if DEBUG
+    /// Test seam: drives the same resize closures a pointer drag uses.
+    func dragResizeForTesting(by delta: CGFloat, finished: Bool = true) {
+        resizeHandle.dragForTesting(by: delta, finished: finished)
+    }
+#endif
+}
+
+/// The grab strip on the sidebar's inner edge. It owns no width itself; it
+/// reports the width a drag would produce and the sidebar clamps and forwards it.
+private final class SidebarResizeHandle: NSView {
+    var currentWidth: () -> CGFloat = { 0 }
+    /// Positive when widening means dragging right (a left sidebar).
+    var direction: CGFloat = 1
+    var onResize: ((CGFloat) -> Void)?
+    var onResizeEnded: (() -> Void)?
+
+    private var startX: CGFloat = 0
+    private var startWidth: CGFloat = 0
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .resizeLeftRight)
+    }
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        startX = event.locationInWindow.x
+        startWidth = currentWidth()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let delta = (event.locationInWindow.x - startX) * direction
+        onResize?(startWidth + delta)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onResizeEnded?()
+    }
+
+#if DEBUG
+    func dragForTesting(by delta: CGFloat, finished: Bool) {
+        onResize?(currentWidth() + delta * direction)
+        if finished { onResizeEnded?() }
+    }
+#endif
 }
 
 private final class FlippedSidebarContainer: NSView {
