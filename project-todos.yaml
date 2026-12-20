@@ -2042,3 +2042,95 @@ todos:
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Tests/DownrightAppTests/AppLayerTests.swift
       - Tests/DownrightAppTests/SettingsPaneTests.swift
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 20:12:52
+          timezone: +01:00
+        text: 'Confirmed from the .ips reports: the crash is containerTextView force-unwrapping a nil primaryContainer, reached from commandContext during menu validation. Tracked in detail as menu-validation-crashes-on-released-surfaces; fix both together.'
+    updated:
+      date: '2026-12-20'
+      time: 20:12:52
+      timezone: +01:00
+  - id: menu-validation-crashes-on-released-surfaces
+    title: Stop menu validation crashing when a document's surfaces are released
+    description:
+      short: |
+        Opening the Downright menu (or pressing Cmd+,) crashes the app: menu
+        validation asks the document for its command context, and
+        containerTextView force-unwraps a nil primaryContainer.
+      long: |
+        The crash reports in ~/Library/Logs/DiagnosticReports show
+        EXC_BREAKPOINT / Swift runtime failure "Unexpectedly found nil while
+        implicitly unwrapping an Optional value" at
+        DocumentWindowController.containerTextView.getter
+        (DocumentWindowController+Support.swift), reached from
+        commandContext (DocumentWindowController+Commands.swift) from
+        validateMenuItem during -[NSMenu _enableItem:]. The interface was released
+        (inactive document surfaces) or is between states, so primaryContainer is
+        nil, but both it and splitContainer are implicitly unwrapped and the context
+        eagerly asks for hasSelection and caretIsInTable for every item. Earlier
+        reports show the same accessor crashing from refreshBreadcrumb on a scroll
+        callback. Make the accessor optional-safe, compute the context only with
+        the surfaces present, and let commands that need a document be disabled
+        instead. Audit every force-unwrap of primaryContainer/splitContainer
+        reachable from menu validation, scroll and window lifecycle callbacks.
+    status: todo
+    priority: high
+    tags: [crash, menu, settings, workspace, bug]
+    created:
+      date: "2026-12-20"
+      time: "20:11:37"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Opening the Downright menu and pressing Cmd+, never crashes, with or without an active document, right after a window opens, and after inactive surfaces were released.
+      - Menu items that need a document are simply disabled when no text surface exists; commands that do not need one still work.
+      - No force-unwrap of primaryContainer/splitContainer remains on the menu-validation, breadcrumb or scroll paths.
+      - Regression tests drive validateMenuItem/commandContext (and the scroll callback) with released surfaces, and new .ips reports stop appearing.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController+Commands.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Support.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Tests/DownrightAppTests/SettingsPaneTests.swift
+      - Tests/DownrightAppTests/AppLayerTests.swift
+  - id: offer-crash-reports
+    title: Offer the reader a crash report instead of a silent disappearance
+    description:
+      short: |
+        When Downright crashes nothing is offered: the app just disappears. macOS
+        already writes .ips crash reports, but Downright neither finds them nor
+        helps the reader send one.
+      long: |
+        There is no crash-report surface in the app. ~/Library/Logs/DiagnosticReports
+        already contains Downright-*.ips files from the recent crashes, yet the
+        reader gets no prompt, no summary and no way to attach one to an issue. Add
+        a crash-report service that, on launch, finds the newest Downright report
+        newer than the last one acknowledged, parses the exception and faulting
+        stack, and offers a non-modal notice with Copy, Reveal in Finder and Open a
+        prefilled GitHub issue; also add Help → Report a Crash… to browse recent
+        reports. Include version/build, macOS version and a bounded excerpt of the
+        diagnostic log. Nothing may be uploaded automatically (the no-telemetry
+        invariant): the reader chooses.
+    status: todo
+    priority: medium
+    tags: [crash, diagnostics, help, feature, privacy]
+    created:
+      date: "2026-12-20"
+      time: "20:11:37"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - After a crash, the next launch offers the newest report exactly once; dismissing it records a marker so it is not offered again.
+      - Help → Report a Crash… lists recent Downright reports with date, version/build and exception, and each can be copied, revealed or turned into a prefilled GitHub issue.
+      - The prefilled issue contains the app version/build, macOS version, exception type and the symbolicated faulting stack (plus the log excerpt), with no secrets or document contents.
+      - Malformed, empty or unreadable .ips files are skipped safely, and nothing leaves the machine without an explicit reader action.
+      - Tests use fixture .ips files for parsing, the once-only marker and the issue text.
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Sources/DownrightApp/Debugging/AppLog.swift
+      - Tests/DownrightAppTests/CrashReportTests.swift
