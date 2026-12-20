@@ -11,6 +11,7 @@ board:
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
         - viewport-jumps-when-leaving-inline-code
+        - list-marker-shifts-on-inline-code-hover
     - name: next
       todos: []
     - name: in-progress

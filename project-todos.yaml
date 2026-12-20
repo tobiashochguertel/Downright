@@ -1896,3 +1896,41 @@ todos:
       - Sources/MarkdownRender/Fragments/InlineCodePill.swift
       - Tests/MarkdownRenderTests/ClickStabilityTests.swift
       - Tests/MarkdownRenderTests/ContentResizeTests.swift
+  - id: list-marker-shifts-on-inline-code-hover
+    title: Keep the list marker in place while hovering inline code in a list item
+    description:
+      short: |
+        With the caret inside a rendered inline code span in an ordered list item,
+        hovering/highlighting the code pushes the "1." marker left, out of the
+        visible area.
+      long: |
+        Reproduce on the line `1. `flip-audio-format` 48→44.1→48 kHz …` with the
+        caret inside the code span, then hover it. The list marker is drawn by the
+        list ornament fragment at the item's indent, while the inline code pill has
+        a deliberately widened rendering surface and hover invalidates the
+        fragment's foreground. Determine which of those moves the marker: an
+        ornament redraw with the wrong origin, the pill's surface widening changing
+        the fragment origin, or a layout invalidation that reflows the item. The
+        marker must stay at its normal x and stay visible while the code is
+        hovered, selected or edited. The screenshot also shows `flip-audio-format`
+        not looking like proper inline code; that is the same family as
+        inline-code-half-rendered-after-table-or-paren and should be checked there.
+    status: todo
+    priority: medium
+    tags: [render, inline-code, list, hover, layout, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:19:24"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Hovering, selecting or editing an inline code span inside an ordered or unordered list item leaves the marker at the same x and fully visible; nothing reflows.
+      - Holds on the item's first line and on wrapped continuation lines, with the caret inside the code and outside it.
+      - The inline code span keeps its normal pill/code styling while hovered (see the half-rendered todo for the styling defect).
+      - A regression test asserts the list ornament's frame (or marker x) is unchanged before and after the hover/selection invalidation.
+    related_files:
+      - Sources/MarkdownRender/Fragments/ListOrnamentFragment.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/Fragments/FragmentBase.swift
+      - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
+      - Tests/MarkdownRenderTests/ListOrnamentTests.swift
