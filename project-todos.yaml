@@ -2134,3 +2134,49 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
       - Sources/DownrightApp/Debugging/AppLog.swift
       - Tests/DownrightAppTests/CrashReportTests.swift
+  - id: vscode-workspace-setup
+    title: Prepare a VS Code workspace and .vscode config for inspecting and fixing Downright
+    description:
+      short: |
+        Set the repo up for VS Code: a checked-in `.vscode/` with Swift settings,
+        recommended extensions, launch and task configs, plus a
+        `downright.code-workspace` in the central workspaces store so the code
+        (especially the rendering defects) can be inspected and debugged there.
+      long: |
+        Add `.vscode/settings.json`, `extensions.json`, `launch.json` and
+        `tasks.json` to the Downright checkout, tuned for a SwiftPM AppKit project:
+        SourceKit-LSP enabled, `.build`, `.swiftpm`, `Vendor`, `DerivedData` and
+        generated bundles excluded from search/watchers/file index, markdown
+        settings that match the repo's style, and no machine-specific absolute
+        paths or secrets. Recommend the Swift extension and an LLDB debugger
+        extension; provide a launch config for the built Downright app (with a
+        sample Markdown document argument) and tasks for `swift build`,
+        `swift test --filter …`, and `Scripts/check.sh`. Create
+        `/Users/tobiashochgurtel/work/dev/vscode-projects/workspaces/downright.code-workspace`
+        following the conventions in that folder's AGENTS.md (JSONC, filename is
+        the workspace name, folder path relative to the workspace file, and
+        workspace-scope copies of any setting an extension resolves without a
+        folder resource). Then open it once and verify the package resolves and a
+        build task runs.
+    status: todo
+    priority: medium
+    tags: [tooling, vscode, workspace, developer-experience, docs]
+    created:
+      date: "2026-12-20"
+      time: "20:32:24"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - `.vscode/settings.json`, `extensions.json`, `launch.json` and `tasks.json` exist, are valid JSONC, contain no secrets or absolute machine paths, and exclude `.build`, `.swiftpm`, `Vendor`, `DerivedData` and generated bundles from search/watchers/indexes.
+      - Recommended extensions cover Swift/SourceKit-LSP and LLDB; there is a launch config for the Downright app with a sample Markdown file and tasks for build, a filtered test run and `Scripts/check.sh`.
+      - `/Users/tobiashochgurtel/work/dev/vscode-projects/workspaces/downright.code-workspace` references this checkout with a relative folder path and carries the workspace-scope settings from `templates/template.code-workspace` that apply to a Swift repo.
+      - Opening the workspace resolves the SwiftPM package (SourceKit-LSP has no errors at the root) and the build task succeeds; the setup is documented briefly for the next reader.
+    related_files:
+      - .vscode/settings.json
+      - .vscode/extensions.json
+      - .vscode/launch.json
+      - .vscode/tasks.json
+      - /Users/tobiashochgurtel/work/dev/vscode-projects/workspaces/downright.code-workspace
+      - Package.swift
+      - mise.toml
+      - Scripts/check.sh

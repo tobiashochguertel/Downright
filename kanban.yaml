@@ -17,6 +17,7 @@ board:
         - settings-shortcut-crashes-app
         - menu-validation-crashes-on-released-surfaces
         - offer-crash-reports
+        - vscode-workspace-setup
     - name: next
       todos: []
     - name: in-progress
