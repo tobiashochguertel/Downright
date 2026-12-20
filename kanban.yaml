@@ -2,12 +2,6 @@ board:
   columns:
     - name: backlog
       todos:
-        - project-grouping-preference
-        - vertical-sidebar-git-project-detector
-        - vertical-sidebar-project-tree-model
-        - vertical-sidebar-project-groups-ui
-        - vertical-sidebar-refresh-project-groups
-        - project-grouped-sidebar-verification
         - keep-diagrams-rendered
     - name: next
       todos: []
@@ -48,5 +42,11 @@ board:
         - typography-heavy-custom-settings-guidance
         - resizable-vertical-sidebar-width
         - cleanup-global-cli-links
+        - project-grouping-preference
+        - vertical-sidebar-git-project-detector
+        - vertical-sidebar-project-tree-model
+        - vertical-sidebar-project-groups-ui
+        - vertical-sidebar-refresh-project-groups
+        - project-grouped-sidebar-verification
       started: true
       finished: true

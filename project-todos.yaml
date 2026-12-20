@@ -1156,7 +1156,7 @@ todos:
         for vertical tabs placements only. Expose the setting in Settings with
         localized copy, keep horizontal tabs flat regardless, and test decoding,
         toggling and sidebar refresh.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, settings, feature]
     created:
@@ -1176,6 +1176,16 @@ todos:
         kind: todo
         relation: depends-on
         title: Design decision for opt-in grouping
+    updated:
+      date: '2026-12-20'
+      time: 18:05:15
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:15
+          timezone: +01:00
+        text: 'Implemented on branch feat/project-grouped-sidebar (9bc9b2a): General → Projects exposes the opt-in grouping toggle plus project order, refresh button position, focus refresh and timer refresh (with interval). Defaults round-trip: off, first opened, top, both auto modes off, 30 s. Horizontal tabs stay flat.'
   - id: vertical-sidebar-git-project-detector
     title: Detect the nearest Git project root for an open document
     description:
@@ -1188,7 +1198,7 @@ todos:
         .git as directory or file (worktrees/submodules), return project root,
         display name (lastPathComponent), nil for missing paths/temporary files.
         No network or git subprocess execution.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, vertical-tabs, project-grouping, path-resolution]
     created:
@@ -1207,6 +1217,16 @@ todos:
         kind: todo
         relation: depends-on
         title: ADR detection rules
+    updated:
+      date: '2026-12-20'
+      time: 18:05:15
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:15
+          timezone: +01:00
+        text: 'Implemented on branch feat/project-grouped-sidebar (9bc9b2a): GitProjectResolver canonicalizes the document path, walks ancestors for .git as directory or file, returns root path + lastPathComponent name, and returns nil for missing/temporary/unbacked paths. Tests cover nearest root, nested projects, worktree .git files, symlinks and missing paths.'
   - id: vertical-sidebar-project-tree-model
     title: Build project-grouped tree model for the vertical sidebar
     description:
@@ -1218,7 +1238,7 @@ todos:
         project sections keyed by canonical Git root, document rows preserving
         open order, Non-project bucket for unresolved paths, stable sorting and
         collapse state. Provide flat mode when the opt-in preference is off.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, vertical-tabs, project-grouping, model]
     created:
@@ -1241,6 +1261,16 @@ todos:
         kind: todo
         relation: depends-on
         title: Opt-in flag
+    updated:
+      date: '2026-12-20'
+      time: 18:05:16
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:16
+          timezone: +01:00
+        text: 'Implemented on branch feat/project-grouped-sidebar (9bc9b2a): VerticalSidebarTree groups items by canonical root, preserves open order inside a project, keeps Non-project last and supports first-opened (default) and alphabetical section order plus flat mode. Same-basename projects stay distinct by root path; single-document projects keep headers.'
   - id: vertical-sidebar-project-groups-ui
     title: Render collapsible project sections in the vertical sidebar
     description:
@@ -1252,7 +1282,7 @@ todos:
         accessibility and active/hover styling for child rows. Keep flat mode
         unchanged, preserve row identity for click/selection and coordinate with
         the resizable sidebar width work. Horizontal tab bar stays untouched.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, vertical-tabs, project-grouping, ui]
     created:
@@ -1277,6 +1307,16 @@ todos:
         kind: todo
         relation: depends-on
         title: Width control prerequisite
+    updated:
+      date: '2026-12-20'
+      time: 18:05:16
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:16
+          timezone: +01:00
+        text: 'Implemented on branch feat/project-grouped-sidebar (9bc9b2a): collapsible ProjectSectionHeaderView rows with chevron, folder, name and count; child rows are indented and keep select/close/hover/active behaviour. Row and header identity is reused across refresh; the 46 pt rail and flat mode stay flat. Headers expose button accessibility with expanded/collapsed value and localized help.'
   - id: vertical-sidebar-refresh-project-groups
     title: Add Refresh action to re-evaluate sidebar project groups
     description:
@@ -1290,7 +1330,7 @@ todos:
         re-runs project resolution and reconciles the tree in place, preserving
         selection and active document. The button can be shown when grouping is
         enabled (or always if reviewed).
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, action]
     created:
@@ -1310,6 +1350,16 @@ todos:
         kind: todo
         relation: depends-on
         title: Tree model refresh
+    updated:
+      date: '2026-12-20'
+      time: 18:05:17
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:17
+          timezone: +01:00
+        text: 'Implemented on branch feat/project-grouped-sidebar (9bc9b2a): the sidebar Refresh button re-runs project detection (button position top/bottom from General), and optional refresh on window focus or on a timer (interval configurable, default off) is wired through DocumentWindowController. Tests cover reclassification after a new .git appears and the preference/timer propagation.'
   - id: project-grouped-sidebar-verification
     title: Verify, document and polish project-grouped vertical sidebar
     description:
@@ -1320,7 +1370,7 @@ todos:
         Add integration tests for the complete sidebar grouping journey with
         refresh, update CHANGELOG/README/help text, verify accessibility and
         narrow-window behavior, and ensure the feature remains opt-in and local.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, tests, docs]
     created:
@@ -1344,6 +1394,16 @@ todos:
         kind: todo
         relation: depends-on
         title: Refresh action
+    updated:
+      date: '2026-12-20'
+      time: 18:05:17
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-20'
+          time: 18:05:17
+          timezone: +01:00
+        text: 'Verified on branch feat/project-grouped-sidebar (9bc9b2a): 24 focused tests across VerticalSidebarProjectTests and VerticalTabsTests plus the full source gate (1019 tests in 127 suites) pass. README and CHANGELOG document the feature; the ADR is accepted with the owner answers.'
   - id: fix-external-write-stale-fragments
     title: Stop stale layout fragments drawing old text over external rewrites
     description:
