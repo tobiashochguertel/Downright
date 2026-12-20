@@ -1742,3 +1742,40 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView.swift
       - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
       - Tests/MarkdownRenderTests/DecorationTests.swift
+  - id: hover-underline-above-inline-code
+    title: Draw the link/path hover underline below the baseline, not above the code
+    description:
+      short: |
+        Hovering an inline code span that is also a link or a resolvable path draws
+        a thin blue line above the text instead of under it, so the code span looks
+        like it has a border on top.
+      long: |
+        drawHoveredLinkUnderline (MarkdownTextView.swift) is the §7.1 affordance for
+        the link or path under the pointer. It positions the line at
+        `segmentRect.minY + origin.y - 1.5`. The text view is flipped, so `minY` is
+        the top of the line fragment: the line lands above the glyphs, which is the
+        blue border seen over `~/Library/LaunchAgents` (inline code that resolves as
+        a path) and over ordinary links. The comment says it is drawn below the
+        baseline. Use the baseline TextKit reports for the segment (the closure's
+        baseline value) plus a small descent gap, or the line fragment's descent,
+        and keep it inside the segment so descenders stay legible. It must stay a
+        per-segment underline for wrapped or multi-line ranges.
+    status: todo
+    priority: medium
+    tags: [render, inline-code, link, hover, layout, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:04:51"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Hovering a link, or an existing path token inside plain text or inline code, draws one hairline per visual line just below the baseline with a small gap that clears descenders.
+      - No line is drawn above the text for any font size or heading/body context; wrapped spans underline each line separately.
+      - Moving the pointer away removes the line, and a non-interactive code span draws nothing.
+      - A test asserts the underline's y lies between the segment baseline and the segment's bottom for body and heading fonts, including a path token inside inline code.
+    related_files:
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Tests/MarkdownRenderTests/NativeLinkActivationTests.swift
+      - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
