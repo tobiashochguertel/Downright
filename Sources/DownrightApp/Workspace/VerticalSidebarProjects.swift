@@ -121,8 +121,11 @@ enum VerticalSidebarTree {
 
         var sections = projectOrder.compactMap { projects[$0] }
         if sortOrder == .alphabetical {
-            sections.sort {
-                $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            sections.sort { lhs, rhs in
+                let comparison = lhs.title.localizedStandardCompare(rhs.title)
+                // Same display name (two checkouts of one repo): keep the
+                // order deterministic instead of depending on sort stability.
+                return comparison == .orderedSame ? lhs.id < rhs.id : comparison == .orderedAscending
             }
         }
         if !nonProject.isEmpty {
