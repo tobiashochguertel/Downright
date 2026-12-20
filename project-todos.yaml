@@ -1153,8 +1153,8 @@ todos:
         independent of horizontal document tabs.
       long: |
         Add a persisted preference (default false) that enables project grouping
-        for vertical tabs placements only. Expose the setting in Settings with
-        localized copy, keep horizontal tabs flat regardless, and test decoding,
+        for vertical tabs placements only. Expose the setting in Settings → General
+        with localized copy, keep horizontal tabs flat regardless, and test decoding,
         toggling and sidebar refresh.
     status: todo
     priority: medium
@@ -1165,7 +1165,7 @@ todos:
       timezone: "+01:00"
     notes: |
       Acceptance criteria:
-      - Preference defaults off, survives JSON round-trip and appears in appropriate Settings section with zh-Hans strings.
+      - Preference defaults off, survives JSON round-trip and appears in Settings → General with zh-Hans strings.
       - Only the vertical sidebar tree changes; horizontal tab bar and workspace document order stay flat.
     related_files:
       - Sources/DownrightApp/Support/Preferences.swift
@@ -1217,7 +1217,10 @@ todos:
         Transform OpenDocumentsModel items into a vertical sidebar display model:
         project sections keyed by canonical Git root, document rows preserving
         open order, Non-project bucket for unresolved paths, stable sorting and
-        collapse state. Provide flat mode when the opt-in preference is off.
+        collapse state. Section order is first-in-first-out by default (a project
+        sorts by when its first document was opened), with alphabetical and other
+        configured orders selectable; Non-project stays last. Provide flat mode
+        when the opt-in preference is off.
     status: todo
     priority: high
     tags: [sidebar, vertical-tabs, project-grouping, model]
@@ -1227,7 +1230,7 @@ todos:
       timezone: "+01:00"
     notes: |
       Acceptance criteria:
-      - Model builds predictable sections (alphabetical project names, Non-project last), preserves active/selected document identities and supports refresh/reconciliation.
+      - Model builds predictable sections in FIFO order by default or the configured order (alphabetical, …), with Non-project last; it preserves active/selected document identities and supports refresh/reconciliation.
       - Tests cover multiple projects, same-basename projects distinct by root path, Non-project, single-document project and flat mode.
     related_files:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
@@ -1285,11 +1288,13 @@ todos:
         and re-sorts the nested list, moving previously Non-project docs into
         newly detected projects.
       long: |
-        Add a visible Refresh button (top or bottom action strip, per ADR review)
-        to the vertical sidebar, with tooltip/accessibility/localized label. It
-        re-runs project resolution and reconciles the tree in place, preserving
-        selection and active document. The button can be shown when grouping is
-        enabled (or always if reviewed).
+        Add a visible Refresh button to the vertical sidebar, with
+        tooltip/accessibility/localized label; its position is a General setting
+        (top by default, bottom optional). It re-runs project resolution and
+        reconciles the tree in place, preserving selection and active document.
+        Refresh also runs automatically on window focus and after a timer when
+        those separate opt-in settings are enabled; each exposes its own further
+        options. The controls appear when grouping is enabled.
     status: todo
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, action]
@@ -1301,6 +1306,7 @@ todos:
       Acceptance criteria:
       - Pressing Refresh detects a newly created .git ancestor and moves its document from Non-project into the project section.
       - Button is keyboard/accessibility reachable with localized tooltip and does not disturb active/selected document; tests cover reclassification.
+      - Focus and timer refresh are opt-in (default off), configurable in General, and covered by tests for their enable state and interval.
     related_files:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
       - Sources/DownrightApp/App/DocumentWindowController.swift
