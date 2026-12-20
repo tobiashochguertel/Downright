@@ -1,0 +1,277 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import DownrightApp
+
+/// Project grouping for the vertical sidebar: the Git root resolver, the
+/// section model and the sidebar's rendering/reconciliation.
+@Suite("Vertical sidebar projects", .serialized)
+@MainActor
+struct VerticalSidebarProjectTests {
+    private let fileManager = FileManager.default
+
+    private func makeRoot() throws -> URL {
+        let url = fileManager.temporaryDirectory
+            .appendingPathComponent("downright-projects-\(UUID().uuidString)")
+        try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @discardableResult
+    private func makeProject(_ name: String, in root: URL, git: Bool = true) throws -> URL {
+        let project = root.appendingPathComponent(name)
+        try fileManager.createDirectory(at: project, withIntermediateDirectories: true)
+        if git {
+            try fileManager.createDirectory(
+                at: project.appendingPathComponent(".git"), withIntermediateDirectories: true
+            )
+        }
+        return project
+    }
+
+    @discardableResult
+    private func writeDocument(_ name: String, in directory: URL) throws -> URL {
+        let url = directory.appendingPathComponent(name)
+        try fileManager.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try "# A document\n".write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    private func item(
+        _ url: URL?,
+        tokens: inout [NSObject],
+        title: String = "doc.md",
+        active: Bool = false
+    ) -> OpenDocumentsModel.Item {
+        let token = NSObject()
+        tokens.append(token)
+        return OpenDocumentsModel.Item(
+            id: ObjectIdentifier(token), title: title, subtitle: "",
+            url: url, isActive: active
+        )
+    }
+
+    // MARK: - Resolver
+
+    @Test func theNearestGitRootWins() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let outer = try makeProject("Alpha", in: root)
+        let inner = try makeProject("Nested", in: outer)
+        let outerDocument = try writeDocument("docs/plan.md", in: outer)
+        let innerDocument = try writeDocument("docs/spec.md", in: inner)
+
+        let resolver = GitProjectResolver()
+        #expect(
+            resolver.projectRoot(forDocumentAt: outerDocument)?.path
+                == outer.resolvingSymlinksInPath().path
+        )
+        #expect(
+            resolver.projectRoot(forDocumentAt: innerDocument)?.path
+                == inner.resolvingSymlinksInPath().path
+        )
+    }
+
+    @Test func aGitFileMarksAWorktree() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let worktree = root.appendingPathComponent("Worktree")
+        try fileManager.createDirectory(at: worktree, withIntermediateDirectories: true)
+        try "gitdir: /somewhere/.git/worktrees/x\n".write(
+            to: worktree.appendingPathComponent(".git"), atomically: true, encoding: .utf8
+        )
+        let document = try writeDocument("plan.md", in: worktree)
+
+        let found = try #require(GitProjectResolver().projectRoot(forDocumentAt: document))
+        #expect(found.name == "Worktree")
+        #expect(found.path == worktree.resolvingSymlinksInPath().path)
+    }
+
+    @Test func aSymlinkedDocumentResolvesToTheRealProject() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Real", in: root)
+        let link = root.appendingPathComponent("Link")
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: project)
+        let document = try writeDocument("plan.md", in: link)
+
+        let found = try #require(GitProjectResolver().projectRoot(forDocumentAt: document))
+        #expect(found.path == project.resolvingSymlinksInPath().path)
+    }
+
+    @Test func missingAndTemporaryPathsHaveNoProject() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        let existing = try writeDocument("plan.md", in: project)
+        try fileManager.removeItem(at: existing)
+
+        let resolver = GitProjectResolver()
+        #expect(resolver.projectRoot(forDocumentAt: existing) == nil)
+        #expect(resolver.projectRoot(forDocumentAt: root.appendingPathComponent("scratch.md")) == nil)
+
+        let loose = try writeDocument("loose.md", in: root)
+        #expect(resolver.projectRoot(forDocumentAt: loose) == nil)
+    }
+
+    // MARK: - Tree model
+
+    @Test func sectionsDefaultToFirstOpenedOrderAndNonProjectLast() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        let betaDocument = try writeDocument("b.md", in: beta)
+        let alphaDocument = try writeDocument("a.md", in: alpha)
+        let alphaSecond = try writeDocument("a2.md", in: alpha)
+        var tokens: [NSObject] = []
+        let items = [
+            item(betaDocument, tokens: &tokens, title: "b.md"),
+            item(alphaDocument, tokens: &tokens, title: "a.md"),
+            item(nil, tokens: &tokens, title: "scratch.md"),
+            item(alphaSecond, tokens: &tokens, title: "a2.md"),
+        ]
+
+        let fifo = VerticalSidebarTree.sections(items: items)
+        #expect(fifo.map(\.title) == ["Beta", "Alpha", "Non-project"])
+        #expect(fifo.last?.items.map(\.title) == ["scratch.md"])
+        #expect(fifo[1].items.map(\.title) == ["a.md", "a2.md"], "child order is open order")
+
+        let alphabetical = VerticalSidebarTree.sections(items: items, sortOrder: .alphabetical)
+        #expect(alphabetical.map(\.title) == ["Alpha", "Beta", "Non-project"])
+    }
+
+    @Test func sameBasenameProjectsStayDistinct() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let one = try makeProject("One", in: root).appendingPathComponent("Shared")
+        let two = try makeProject("Two", in: root).appendingPathComponent("Shared")
+        try fileManager.createDirectory(at: one.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: two.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("a.md", in: one), tokens: &tokens, title: "a.md"),
+            item(try writeDocument("b.md", in: two), tokens: &tokens, title: "b.md"),
+        ]
+
+        let sections = VerticalSidebarTree.sections(items: items)
+        #expect(sections.count == 2)
+        #expect(sections.allSatisfy { $0.title == "Shared" })
+        #expect(Set(sections.map(\.id)).count == 2)
+    }
+
+    @Test func aSingleDocumentProjectKeepsItsHeaderAndFlatModeDoesNotGroup() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [item(try writeDocument("only.md", in: project), tokens: &tokens)]
+
+        let grouped = VerticalSidebarTree.sections(items: items)
+        #expect(grouped.count == 1)
+        #expect(grouped[0].isProject)
+        #expect(grouped[0].items.count == 1)
+
+        let flat = VerticalSidebarTree.sections(items: items, grouping: false)
+        #expect(flat.count == 1)
+        #expect(!flat[0].isProject)
+        #expect(flat[0].items.count == 1)
+    }
+
+    // MARK: - Sidebar rendering
+
+    @Test func groupingRendersHeadersAndCollapsesChildren() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md"),
+            item(try writeDocument("two.md", in: project), tokens: &tokens, title: "two.md"),
+        ]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+
+        let section = try #require(sidebar.sections.first)
+        #expect(section.title == "Alpha")
+        #expect(sidebar.sectionHeaderViewForTesting(section.id) != nil)
+
+        sidebar.toggleSectionForTesting(section.id)
+        #expect(sidebar.rowViewForTesting(items[0].id)?.isHidden == true)
+        #expect(sidebar.rowViewForTesting(items[1].id)?.isHidden == true)
+
+        sidebar.toggleSectionForTesting(section.id)
+        #expect(sidebar.rowViewForTesting(items[0].id)?.isHidden == false)
+    }
+
+    @Test func refreshMovesADocumentIntoANewProject() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        var tokens: [NSObject] = []
+        let items = [item(try writeDocument("plan.md", in: root), tokens: &tokens)]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        #expect(sidebar.sections.map(\.title) == ["Non-project"])
+
+        try fileManager.createDirectory(
+            at: root.appendingPathComponent(".git"), withIntermediateDirectories: true
+        )
+        sidebar.refreshProjects()
+        #expect(sidebar.sections.map(\.title) == [root.lastPathComponent])
+        #expect(sidebar.sections.first?.isProject == true)
+    }
+
+    @Test func settingsExposeGroupingOptionsOnlyWhenEnabled() {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+
+        Preferences.shared.update {
+            $0.groupVerticalTabsByProject = false
+            $0.verticalSidebarRefreshAfterTimer = false
+        }
+        #expect(PreferencesForms.projectGrouping().count == 2)
+
+        Preferences.shared.update {
+            $0.groupVerticalTabsByProject = true
+            $0.verticalSidebarRefreshAfterTimer = true
+        }
+        let rows = PreferencesForms.projectGrouping()
+        // Header, opt-in, order, button position, focus, timer, interval.
+        #expect(rows.count == 7)
+        #expect(rows.contains {
+            if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
+            return false
+        })
+    }
+
+    @Test func flatAndRailModesKeepTheFlatList() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [item(try writeDocument("one.md", in: project), tokens: &tokens)]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        #expect(sidebar.sections.first?.isProject == true)
+
+        // The 46 pt rail has no room for headers: it stays a flat icon list.
+        sidebar.isCollapsed = true
+        #expect(sidebar.sections.count == 1)
+        #expect(sidebar.sections.first?.isProject == false)
+        #expect(sidebar.sectionHeaderViewForTesting(VerticalSidebarSection.nonProjectID) == nil)
+
+        sidebar.isCollapsed = false
+        sidebar.groupsByProject = false
+        #expect(sidebar.sections.count == 1)
+        #expect(sidebar.sections.first?.isProject == false)
+    }
+}

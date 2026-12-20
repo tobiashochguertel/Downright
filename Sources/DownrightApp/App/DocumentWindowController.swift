@@ -99,6 +99,8 @@ final class DocumentWindowController: NSWindowController {
     /// Transient by design: the reader's own "collapsed" setting is not touched,
     /// so widening the window brings the sidebar back to whatever they chose.
     private var sidebarCollapsedForWidth = false
+    /// Optional periodic re-scan of project roots while grouping is on.
+    private var projectRefreshTimer: Timer?
 
     /// Where the expanded sidebar stops fitting beside a readable column, and
     /// where it starts fitting again. The gap is hysteresis — a window dragged
@@ -1057,6 +1059,9 @@ final class DocumentWindowController: NSWindowController {
                 Preferences.shared.update { $0.verticalTabsSidebarWidth = width }
             }
         }
+        verticalTabsSidebar.groupsByProject = Preferences.shared.values.groupVerticalTabsByProject
+        verticalTabsSidebar.projectSortOrder = Preferences.shared.values.verticalSidebarProjectSort
+        verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
         horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
         horizontalTabsBar.onSelect = { id in
@@ -1463,6 +1468,10 @@ final class DocumentWindowController: NSWindowController {
         sidebar.position = placement.sidebarPosition
         sidebar.isCollapsed = effectiveSidebarCollapsed
         sidebar.isHidden = !vertical
+        sidebar.groupsByProject = values.groupVerticalTabsByProject
+        sidebar.projectSortOrder = values.verticalSidebarProjectSort
+        sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
+        configureProjectRefresh()
         sidebar.setExpandedWidth(
             VerticalTabsSidebarView.clampedWidth(values.verticalTabsSidebarWidth)
         )
@@ -1489,6 +1498,28 @@ final class DocumentWindowController: NSWindowController {
         updateTabSurfaces()
         window?.toolbar?.validateVisibleItems()
     }
+
+    /// Schedules the optional periodic project re-scan. The manual Refresh
+    /// button and the focus refresh are independent of this timer.
+    private func configureProjectRefresh() {
+        projectRefreshTimer?.invalidate()
+        projectRefreshTimer = nil
+        let values = Preferences.shared.values
+        guard values.groupVerticalTabsByProject,
+              values.verticalSidebarRefreshAfterTimer
+        else { return }
+        let interval = TimeInterval(max(5, values.verticalSidebarRefreshIntervalSeconds))
+        projectRefreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.verticalTabsSidebar?.refreshProjects()
+            }
+        }
+    }
+
+#if DEBUG
+    var projectRefreshTimerForTesting: Timer? { projectRefreshTimer }
+#endif
 
     @objc private func preferencesDidChange() {
         applyVerticalTabsPreference()
@@ -3515,6 +3546,8 @@ final class DocumentWindowController: NSWindowController {
         }
         discardChangesOnClose = false
         stopSpeaking()
+        projectRefreshTimer?.invalidate()
+        projectRefreshTimer = nil
         derivedUIRefreshWorkItem?.cancel()
         cancelFindWork()
         cancelSiblingSearch()
@@ -3586,6 +3619,10 @@ extension DocumentWindowController: NSWindowDelegate {
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()
         refreshToolbarSelectionState()
+        if Preferences.shared.values.groupVerticalTabsByProject,
+           Preferences.shared.values.verticalSidebarRefreshOnFocus {
+            verticalTabsSidebar?.refreshProjects()
+        }
     }
 
     /// Ordinary app switching is not dismissal. The surface keeps its state
@@ -3659,6 +3696,8 @@ extension DocumentWindowController: NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        projectRefreshTimer?.invalidate()
+        projectRefreshTimer = nil
         // The window is gone regardless of what torn down; deregistration must
         // always run or AppDelegate.`windowControllers` keeps a dead controller
         // that can never be removed (§ Adapts the session registry).
