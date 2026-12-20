@@ -1246,3 +1246,5 @@
 "Re-scan Git roots periodically while the sidebar is grouped." = "侧边栏分组时定期重新扫描 Git 根目录。";
 "Refresh interval" = "刷新间隔";
 "Seconds between automatic project re-scans." = "自动重新扫描项目之间的秒数。";
+"Keep diagrams rendered" = "图表保持渲染";
+"Clicking or selecting inside a Mermaid or PlantUML diagram leaves it rendered. Typing in it still shows the source; Source view remains available." = "在 Mermaid 或 PlantUML 图表内部点击或选择时保持渲染。在其中输入时仍显示源码；“源码”视图仍然可用。";

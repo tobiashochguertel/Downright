@@ -37,6 +37,10 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Keep diagrams rendered.** Settings → Editor gains an opt-out for Mermaid
+  and PlantUML diagrams, mirroring *Keep tables rendered*: clicking or
+  selecting inside a diagram keeps the picture, while typing inside its fence
+  still reveals the Markdown source. Source view is unaffected.
 - **Project-grouped vertical sidebar.** An opt-in General setting lists open
   documents under their Git project (the nearest `.git` ancestor, including
   worktrees and submodules), with a Non-project section, collapsible project

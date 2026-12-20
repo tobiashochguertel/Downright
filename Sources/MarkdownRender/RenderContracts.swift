@@ -129,6 +129,10 @@ public struct MarkdownRenderConfiguration: Codable, Sendable, Equatable {
     /// the block to its Markdown source. Typing inside it still reveals the
     /// source, so the reader can see what they are changing.
     public var keepTablesRendered: Bool
+    /// Leaves a Mermaid or PlantUML diagram rendered when the caret enters it
+    /// or it is clicked. Typing inside the fence still reveals the source,
+    /// exactly as it does for a kept-rendered table.
+    public var keepDiagramsRendered: Bool
     public var largeFileThresholdMegabytes: Int {
         didSet { largeFileThresholdMegabytes = min(1024, max(1, largeFileThresholdMegabytes)) }
     }
@@ -144,6 +148,7 @@ public struct MarkdownRenderConfiguration: Codable, Sendable, Equatable {
         reflowHardWrappedParagraphs: Bool = true,
         preserveSoftLineBreaks: Bool = false,
         keepTablesRendered: Bool = false,
+        keepDiagramsRendered: Bool = false,
         codeCollapseThreshold: Int = RenderMetrics.codeCollapseLineCount,
         largeFileThresholdMegabytes: Int = 5
     ) {
@@ -154,6 +159,7 @@ public struct MarkdownRenderConfiguration: Codable, Sendable, Equatable {
         self.reflowHardWrappedParagraphs = reflowHardWrappedParagraphs
         self.preserveSoftLineBreaks = preserveSoftLineBreaks
         self.keepTablesRendered = keepTablesRendered
+        self.keepDiagramsRendered = keepDiagramsRendered
         self.codeCollapseThreshold = min(10_000, max(1, codeCollapseThreshold))
         self.largeFileThresholdMegabytes = min(1024, max(1, largeFileThresholdMegabytes))
     }
@@ -221,6 +227,16 @@ extension NSAttributedString.Key {
 
 public enum FragmentKind: String, Sendable {
     case codeBlock, collapsedCodeBlock, table, inlineMath, blockMath, mermaid, plantUML, image, thematicBreak, frontMatter, callout, listOrnament
+
+    /// A block object whose content is a diagram (Mermaid, PlantUML) rather
+    /// than Markdown text. One predicate so a new diagram kind inherits the
+    /// caret-reveal options instead of needing another special case.
+    public var isDiagram: Bool {
+        switch self {
+        case .mermaid, .plantUML: return true
+        default: return false
+        }
+    }
 
     /// True when the fragment draws its own content instead of letting TextKit
     /// draw the element's glyphs.
