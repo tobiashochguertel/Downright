@@ -13,6 +13,7 @@ board:
         - viewport-jumps-when-leaving-inline-code
         - list-marker-shifts-on-inline-code-hover
         - code-block-bottom-border
+        - link-text-rendered-as-inline-code
     - name: next
       todos: []
     - name: in-progress

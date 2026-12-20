@@ -1969,3 +1969,39 @@ todos:
       - Sources/MarkdownRender/Engine/RenderMetrics.swift
       - Sources/MarkdownRender/Theme/StyleSheet.swift
       - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
+  - id: link-text-rendered-as-inline-code
+    title: Do not style link text as inline code just because it looks like a path
+    description:
+      short: |
+        A Markdown link whose visible text is a path such as `../findings.md`
+        renders with inline-code styling (mono face, pill air) on top of the link
+        colour and underline, so links and code look alike.
+      long: |
+        In `[../findings.md](../findings.md) - investigation results` the link case
+        applies link colour to the content, then the child path token applies the
+        `.drInlineCode` marker and inlineCodeFontAttributes over it (see the
+        `.pathToken` branch in DecorationEngine). The result is a link that reads
+        like inline code. Decide the intended hierarchy: a bare path in link text
+        should keep the link affordance and normal prose face; only text the author
+        wrapped in backticks is code. Keep path interactivity where it does not
+        fight the link, and keep `[`code`](url)` as both code and link. Footnote
+        references and other reference marks must stay as they are.
+    status: todo
+    priority: low
+    tags: [render, inline-code, link, path-token, typography, bug]
+    created:
+      date: "2026-12-20"
+      time: "20:06:23"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Link text that is a bare path renders with the link colour/underline and the prose face, without an inline-code pill, reserved air or `.drInlineCode`.
+      - Link text the author backticked (`[`code`](url)`) still renders as inline code and remains a link.
+      - Bare path tokens outside links keep their current path affordance, and footnote/reference marks are unchanged.
+      - Hover and activation still work on the link, and a test asserts the attribute runs for both the bare-path link and the backticked link.
+    related_files:
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
+      - Tests/MarkdownRenderTests/NativeLinkActivationTests.swift
+      - Tests/MarkdownCoreTests/ExtensionTests.swift
