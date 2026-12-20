@@ -37,6 +37,13 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Project-grouped vertical sidebar.** An opt-in General setting lists open
+  documents under their Git project (the nearest `.git` ancestor, including
+  worktrees and submodules), with a Non-project section, collapsible project
+  headers and a configurable project order (first opened by default, or
+  alphabetical). A Refresh button re-scans Git roots; its position, refresh on
+  window focus and refresh on a timer are separate options. The 46-point rail
+  stays a flat icon list and horizontal tabs are unchanged.
 - **The vertical tabs sidebar is resizable.** Drag its inner edge (left or
   right placement) between 160 and 420 points to read complete document names.
   The chosen width persists across launches; the 46-point rail, the

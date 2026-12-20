@@ -104,6 +104,15 @@ final class Preferences {
         /// Width of the expanded vertical tabs sidebar in points. The rail
         /// stays 46 pt; this is what a pointer drag on the sidebar edge sets.
         var verticalTabsSidebarWidth: CGFloat = 220
+        /// Group open documents under their Git project. Opt-in and vertical
+        /// placement only; horizontal tabs and document order stay flat.
+        var groupVerticalTabsByProject: Bool = false
+        var verticalSidebarProjectSort: ProjectSortOrder = .openedFirst
+        /// Optional automatic project re-scans beside the manual Refresh button.
+        var verticalSidebarRefreshOnFocus: Bool = false
+        var verticalSidebarRefreshAfterTimer: Bool = false
+        var verticalSidebarRefreshIntervalSeconds: Int = 30
+        var verticalSidebarRefreshButtonPosition: SidebarActionPosition = .top
         var lastDocumentCloseBehavior: LastDocumentCloseBehavior = .showStartWindow
         var language: AppLanguage = .system
 
@@ -207,6 +216,12 @@ final class Preferences {
             }
             verticalTabsCollapsed = get(.verticalTabsCollapsed, false)
             verticalTabsSidebarWidth = get(.verticalTabsSidebarWidth, 220)
+            groupVerticalTabsByProject = get(.groupVerticalTabsByProject, false)
+            verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
+            verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
+            verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
+            verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)
+            verticalSidebarRefreshButtonPosition = get(.verticalSidebarRefreshButtonPosition, .top)
             lastDocumentCloseBehavior = get(.lastDocumentCloseBehavior, .showStartWindow)
             language = get(.language, .system)
             externalEditor = get(.externalEditor, ExternalEditor.systemDefault)

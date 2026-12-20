@@ -162,6 +162,14 @@ is remembered across launches, and a narrow window still collapses it to the
 46-point rail until there is room again. Tree tabs are planned as a later,
 separate opt-in.
 
+**Settings → General → Projects** can group the list by Git project: each
+project gets a collapsible header, documents without a Git root sit under
+Non-project, and a project with one document still shows its header. The
+Refresh button re-scans open documents (its position is configurable), and
+refresh on window focus or on a timer are separate opt-in options. Project
+order is first-opened by default and can be alphabetical. The collapsed rail
+stays a flat icon list, and horizontal tabs and document order are unchanged.
+
 ## Reading and window preferences
 
 In **Settings → Typography**, the Reading preset sets the body in New York and

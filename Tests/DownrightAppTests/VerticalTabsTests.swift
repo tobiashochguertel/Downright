@@ -149,6 +149,53 @@ struct VerticalTabsTests {
         #expect(abs(sidebar.frame.width - 300) < 1, "expanding returns to the chosen width, not 220")
     }
 
+    @Test func projectGroupingSettingsRoundTripAndReachTheSidebar() throws {
+        let defaults = try JSONDecoder().decode(Preferences.Values.self, from: Data("{}".utf8))
+        #expect(defaults.groupVerticalTabsByProject == false)
+        #expect(defaults.verticalSidebarProjectSort == .openedFirst)
+        #expect(defaults.verticalSidebarRefreshOnFocus == false)
+        #expect(defaults.verticalSidebarRefreshAfterTimer == false)
+        #expect(defaults.verticalSidebarRefreshIntervalSeconds == 30)
+        #expect(defaults.verticalSidebarRefreshButtonPosition == .top)
+
+        var values = Preferences.Values()
+        values.groupVerticalTabsByProject = true
+        values.verticalSidebarProjectSort = .alphabetical
+        values.verticalSidebarRefreshOnFocus = true
+        values.verticalSidebarRefreshAfterTimer = true
+        values.verticalSidebarRefreshIntervalSeconds = 7
+        values.verticalSidebarRefreshButtonPosition = .bottom
+        let decoded = try JSONDecoder().decode(
+            Preferences.Values.self, from: JSONEncoder().encode(values)
+        )
+        #expect(decoded.groupVerticalTabsByProject)
+        #expect(decoded.verticalSidebarProjectSort == .alphabetical)
+        #expect(decoded.verticalSidebarRefreshOnFocus)
+        #expect(decoded.verticalSidebarRefreshAfterTimer)
+        #expect(decoded.verticalSidebarRefreshIntervalSeconds == 7)
+        #expect(decoded.verticalSidebarRefreshButtonPosition == .bottom)
+
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update {
+            $0.tabPlacement = .verticalLeading
+            $0.groupVerticalTabsByProject = true
+            $0.verticalSidebarProjectSort = .alphabetical
+            $0.verticalSidebarRefreshAfterTimer = true
+            $0.verticalSidebarRefreshIntervalSeconds = 7
+            $0.verticalSidebarRefreshButtonPosition = .bottom
+        }
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.verticalTabsSidebar)
+        #expect(sidebar.groupsByProject)
+        #expect(sidebar.projectSortOrder == .alphabetical)
+        #expect(sidebar.actionPosition == .bottom)
+        #expect(controller.projectRefreshTimerForTesting?.timeInterval == 7)
+    }
+
     @Test func theHorizontalPlacementTakesNoSidebarWidth() throws {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }
@@ -182,13 +229,17 @@ struct VerticalTabsTests {
 
     @Test func theSidebarListsOneRowPerOpenDocument() {
         let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        // Tokens must outlive the items: an unretained NSObject's address can
+        // be reused, which makes two items share one identity.
+        let tokenOne = NSObject()
+        let tokenTwo = NSObject()
         let items = [
             OpenDocumentsModel.Item(
-                id: ObjectIdentifier(NSObject()), title: "One.md", subtitle: "docs",
+                id: ObjectIdentifier(tokenOne), title: "One.md", subtitle: "docs",
                 url: nil, isActive: true
             ),
             OpenDocumentsModel.Item(
-                id: ObjectIdentifier(NSObject()), title: "Two.md", subtitle: "",
+                id: ObjectIdentifier(tokenTwo), title: "Two.md", subtitle: "",
                 url: nil, isActive: false
             ),
         ]

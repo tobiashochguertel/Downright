@@ -364,6 +364,24 @@ enum HeadingWeightTitles {
     }
 }
 
+enum ProjectSortOrderTitles {
+    static func title(_ order: ProjectSortOrder) -> String {
+        switch order {
+        case .openedFirst: return L10n.tr("First opened")
+        case .alphabetical: return L10n.tr("Alphabetical")
+        }
+    }
+}
+
+enum SidebarActionPositionTitles {
+    static func title(_ position: SidebarActionPosition) -> String {
+        switch position {
+        case .top: return L10n.tr("Top")
+        case .bottom: return L10n.tr("Bottom")
+        }
+    }
+}
+
 enum MonoFontChoices {
     static let systemMonospace = "SF Mono"
 
@@ -997,7 +1015,71 @@ enum PreferencesForms {
                               .filter { !$0.isEmpty }
                       }
                   }),
-        ] + systemIntegration() + diagnostics()
+        ] + projectGrouping() + systemIntegration() + diagnostics()
+    }
+
+    /// Opt-in project grouping for the vertical sidebar and the controls that
+    /// only make sense while it is on. Horizontal tabs never see these.
+    @MainActor
+    static func projectGrouping() -> [PreferenceRow] {
+        var rows: [PreferenceRow] = [
+            .section(L10n.tr("Projects")),
+            .toggle(L10n.tr("Group documents by project"),
+                    help: L10n.tr("In the vertical tab sidebar, list open documents under their Git project. Horizontal tabs and the document order stay flat."),
+                    get: { Preferences.shared.values.groupVerticalTabsByProject },
+                    set: { value in Preferences.shared.update { $0.groupVerticalTabsByProject = value } }),
+        ]
+        guard Preferences.shared.values.groupVerticalTabsByProject else { return rows }
+        rows += [
+            .choice(L10n.tr("Project order"),
+                    help: L10n.tr("First opened keeps projects in the order you opened their first document. Alphabetical sorts by project name; Non-project stays last."),
+                    options: ProjectSortOrder.allCases.map(ProjectSortOrderTitles.title),
+                    get: {
+                        .index(ProjectSortOrder.allCases.firstIndex(
+                            of: Preferences.shared.values.verticalSidebarProjectSort
+                        ) ?? 0)
+                    },
+                    set: { index in
+                        guard ProjectSortOrder.allCases.indices.contains(index) else { return }
+                        Preferences.shared.update {
+                            $0.verticalSidebarProjectSort = ProjectSortOrder.allCases[index]
+                        }
+                    }),
+            .choice(L10n.tr("Refresh button position"),
+                    help: L10n.tr("Where the Refresh control sits in the vertical sidebar."),
+                    options: SidebarActionPosition.allCases.map(SidebarActionPositionTitles.title),
+                    get: {
+                        .index(SidebarActionPosition.allCases.firstIndex(
+                            of: Preferences.shared.values.verticalSidebarRefreshButtonPosition
+                        ) ?? 0)
+                    },
+                    set: { index in
+                        guard SidebarActionPosition.allCases.indices.contains(index) else { return }
+                        Preferences.shared.update {
+                            $0.verticalSidebarRefreshButtonPosition = SidebarActionPosition.allCases[index]
+                        }
+                    }),
+            .toggle(L10n.tr("Refresh projects when the window becomes active"),
+                    help: L10n.tr("Re-scan Git roots when you return to this window."),
+                    get: { Preferences.shared.values.verticalSidebarRefreshOnFocus },
+                    set: { value in Preferences.shared.update { $0.verticalSidebarRefreshOnFocus = value } }),
+            .toggle(L10n.tr("Refresh projects on a timer"),
+                    help: L10n.tr("Re-scan Git roots periodically while the sidebar is grouped."),
+                    get: { Preferences.shared.values.verticalSidebarRefreshAfterTimer },
+                    set: { value in Preferences.shared.update { $0.verticalSidebarRefreshAfterTimer = value } }),
+        ]
+        if Preferences.shared.values.verticalSidebarRefreshAfterTimer {
+            rows.append(.stepper(L10n.tr("Refresh interval"),
+                                 help: L10n.tr("Seconds between automatic project re-scans."),
+                                 range: 5...600, step: 5,
+                                 get: { Double(Preferences.shared.values.verticalSidebarRefreshIntervalSeconds) },
+                                 set: { value in
+                                     Preferences.shared.update {
+                                         $0.verticalSidebarRefreshIntervalSeconds = Int(value)
+                                     }
+                                 }))
+        }
+        return rows
     }
 
     /// Logging is a diagnostic, not a preference to tune: one switch that

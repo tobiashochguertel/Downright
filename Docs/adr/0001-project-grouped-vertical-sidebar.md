@@ -1,7 +1,7 @@
 # ADR 0001: Group open documents by Git project in the vertical sidebar
 
-- **Status:** Proposed — for review before implementation
-- **Date:** 2026-12-19
+- **Status:** Accepted (2026-12-20) — the owner answered every open question
+- **Date:** 2026-12-19 (answers 2026-12-20)
 - **Scope:** Vertical tabs placement only. The horizontal document tab bar is
   intentionally out of scope and will get its own design later.
 
@@ -33,24 +33,31 @@ sections from the open documents:
    submodules use a `.git` file). The nearest such directory is the project
    root; the section title is the root directory's last path component (the
    project name). Documents in `down` temporary/unbacked buffers or with no
-   detectable root are placed in a single **Non-project** section (or kept in a
-   flat fallback list if the reader prefers; see open questions).
+   detectable root are placed in a single **Non-project** section, which stays
+   last.
 2. **Opt-in configuration:** grouping is off by default. Enabling it affects
    only the vertical sidebar; horizontal tabs, window-menu cycling, and session
-   ordering keep the existing flat document order.
-3. **Live model + refresh action:** opening/closing documents updates the tree
-   dynamically. A sidebar action button (**Refresh**) re-runs project
-   detection and re-sorts sections. This lets a document that was previously
-   Non-project move under a newly created `.git` project without reopening it.
-4. **Nested rendering:** project headers are section rows (expand/collapse);
-   document rows are indented children. The child order preserves the current
-   flat document order (stable); section order is alphabetical by project name
-   with Non-project last (final ordering to confirm during review). Selecting,
-   closing, and hovering a child keep the existing row behaviour.
+   ordering keep the existing flat document order. The switch lives in
+   Settings → **General**, beside options such as *Watch files for external
+   changes*.
+3. **Live model + refresh:** opening/closing documents updates the tree
+   dynamically. Project detection can be re-run by a **Refresh** action, and
+   optionally on **window focus** and **after a timer**; both automatic modes
+   are opt-in and expose their own further options when enabled. The Refresh
+   button's position (top by default, or bottom) is configurable in General.
+   This lets a document that was previously Non-project move under a newly
+   created `.git` project without reopening it.
+4. **Nested rendering and ordering:** project headers are section rows
+   (expand/collapse); document rows are indented children. A project with a
+   single document still shows its header. Child order preserves the current
+   flat document order (stable). Section order is **first in, first out** by
+   default: a project sorts by the time its first document was opened.
+   Alphabetical and other orders remain selectable in configuration.
+   Non-project stays last. Selecting, closing, and hovering a child keep the
+   existing row behaviour.
 5. **Width feature dependency:** resizable vertical sidebar width
-   (`resizable-vertical-sidebar-width`) lands independently first; group rows
-   simply inherit the sidebar width and truncate/wrap using existing label
-   layout.
+   (`resizable-vertical-sidebar-width`) has landed; group rows inherit the
+   sidebar width and truncate/wrap using the existing label layout.
 
 ## Current structure
 
@@ -233,11 +240,11 @@ C4Component
   sections.
 - A document with no absolute path or no `.git` ancestor is **Non-project**.
   A single document in a project still gets its project section when grouping
-  is enabled; alternatively review may prefer filtering single-document groups
-  (open question).
-- Detection is recomputed on the Refresh action; directory/`.git` changes made
-  after opening are picked up there. (A later enhancement could watch `.git`
-  creation, but explicit Refresh is the first contract.)
+  is enabled.
+- Detection is recomputed on the Refresh action, on window focus and on a timer
+  when those optional modes are enabled; directory/`.git` changes made after
+  opening are picked up there. (A later enhancement could watch `.git`
+  creation, but explicit refresh is the first contract.)
 
 ## Non-goals
 
@@ -260,31 +267,45 @@ C4Component
 - Trade-off: sidebar must reconcile stable row views when items move between
   sections on refresh; selection/active row identity must be preserved.
 
-## Open questions for review
+## Resolved questions (owner answers, 2026-12-20)
 
 1. Should documents with no Git root be grouped under a visible **Non-project**
-   section, or left as a flat list below project sections? (ADR proposes the
-   Non-project section.)
+   section, or left as a flat list below project sections?
+
+	**Answer:** Yes, grouped into `Non-project` section.
+
 2. Should a project with a single document show its project header, or stay a
-   flat row? (ADR proposes show it while grouping is enabled for predictability.)
+   flat row?
+
+	**Answer:** Yes, project with a single document show their project header.
+
 3. Section ordering: alphabetical by project name vs. most-recently-active
-   project first? (ADR proposes alphabetical, Non-project last.)
+   project first?
+
+	**Answer:** First in, First out by default (so by the date which we opened a document of a project). But we want to be able to sort the Project headers in the Sidebar by alphabetical, opening date, ... .
+
 4. Should refresh also happen automatically on window focus / after a timer,
-   or only on the manual Refresh button? (ADR proposes manual first.)
+   or only on the manual Refresh button?
+
+	**Answer:** Refresh should be happen `automatically on window focus`, `after a timer` and `manual Refresh button`. We want to be able to configure if we want to refresh by `automatically on window focus` and `after a timer` via opt-in enable options in the configuration. When one or both are `enabled` then we are also able to configure further options for these refresh variants.
+
 5. Where in Settings should the opt-in toggle live: General, Appearance, or
-   View/Tab placement section? (Implementation todo will align with existing
-   tab placement settings.)
-6. Should Refresh be a top or bottom sidebar button? (ADR proposes a compact
-   action strip at the top, with a bottom alternative reviewed during UI work.)
+   View/Tab placement section?
+
+	**Answer:** In `General`, that fits because there we have already options like `Watch files for external changes`, ... .
+
+6. Should Refresh be a top or bottom sidebar button?
+
+	**Answer:** Let is make it configureable in the Config, `General`, by default it is `top`.
 
 ## Implementation breakdown
 
 Tracked in `project-todos.yaml`:
 
-- `resizable-vertical-sidebar-width` — prerequisite sidebar width control.
-- `project-grouping-preference` — opt-in persisted setting.
+- `resizable-vertical-sidebar-width` — prerequisite sidebar width control (done).
+- `project-grouping-preference` — opt-in persisted setting in General.
 - `vertical-sidebar-git-project-detector` — path → project root resolver.
-- `vertical-sidebar-project-tree-model` — grouping model and reconciliation.
+- `vertical-sidebar-project-tree-model` — grouping model, sort order and reconciliation.
 - `vertical-sidebar-project-groups-ui` — nested project section rendering.
-- `vertical-sidebar-refresh-project-groups` — manual Refresh action button.
+- `vertical-sidebar-refresh-project-groups` — Refresh button, position and optional focus/timer refresh.
 - `project-grouped-sidebar-verification` — tests, accessibility, docs/changelog.

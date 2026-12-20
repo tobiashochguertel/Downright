@@ -9,6 +9,8 @@ final class VerticalTabsSidebarView: NSView {
         didSet {
             applyStyle()
             rows.forEach { $0.styleSheet = styleSheet }
+            headers.values.forEach { $0.styleSheet = styleSheet }
+            refreshButton.contentTintColor = styleSheet.textSecondary
         }
     }
 
@@ -17,7 +19,31 @@ final class VerticalTabsSidebarView: NSView {
             guard isCollapsed != oldValue else { return }
             rows.forEach { $0.isCollapsed = isCollapsed }
             resizeHandle.isHidden = isCollapsed
+            update(items: items)
             needsLayout = true
+        }
+    }
+
+    /// Group documents under their Git project. Opt-in; only the vertical
+    /// sidebar changes, and the collapsed rail stays a flat icon list.
+    var groupsByProject: Bool = false {
+        didSet {
+            guard groupsByProject != oldValue else { return }
+            update(items: items)
+        }
+    }
+
+    var projectSortOrder: ProjectSortOrder = .openedFirst {
+        didSet {
+            guard projectSortOrder != oldValue else { return }
+            update(items: items)
+        }
+    }
+
+    var actionPosition: SidebarActionPosition = .top {
+        didSet {
+            guard actionPosition != oldValue else { return }
+            layoutActionStrip()
         }
     }
 
@@ -53,8 +79,17 @@ final class VerticalTabsSidebarView: NSView {
     var onClose: ((ObjectIdentifier) -> Void)?
 
     private(set) var items: [OpenDocumentsModel.Item] = []
+    /// The sections currently rendered (one flat pseudo-section when grouping
+    /// is off). Internal so tests can assert project membership.
+    private(set) var sections: [VerticalSidebarSection] = []
     private var rows: [VerticalTabRowView] = []
+    private var headers: [String: ProjectSectionHeaderView] = [:]
+    private var collapsedSections: Set<String> = []
+    private var groupingActive: Bool { groupsByProject && !isCollapsed }
 
+    private let column = NSStackView()
+    private let actionStrip = NSView()
+    private let refreshButton = NSButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -95,6 +130,9 @@ final class VerticalTabsSidebarView: NSView {
         rows.first(where: { $0.id == id })
     }
 
+    func sectionHeaderViewForTesting(_ id: String) -> NSView? { headers[id] }
+    func toggleSectionForTesting(_ id: String) { toggleSection(id) }
+
     var rowOrderForTesting: [ObjectIdentifier] { rows.map(\.id) }
 
     init(styleSheet: StyleSheet) {
@@ -102,12 +140,21 @@ final class VerticalTabsSidebarView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
 
+        column.orientation = .vertical
+        column.spacing = 0
+        column.detachesHiddenViews = true
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+
+        configureActionStrip()
+        column.addArrangedSubview(actionStrip)
+        column.addArrangedSubview(scrollView)
+
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(scrollView)
 
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -144,10 +191,10 @@ final class VerticalTabsSidebarView: NSView {
         handleLeading = resizeHandle.leadingAnchor.constraint(equalTo: leadingAnchor)
         handleTrailing = resizeHandle.trailingAnchor.constraint(equalTo: trailingAnchor)
         NSLayoutConstraint.activate([
-            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            column.leadingAnchor.constraint(equalTo: leadingAnchor),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor),
+            column.topAnchor.constraint(equalTo: topAnchor),
+            column.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             documentView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
             documentView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
@@ -181,22 +228,31 @@ final class VerticalTabsSidebarView: NSView {
     /// window before the click could finish.
     func update(items: [OpenDocumentsModel.Item]) {
         self.items = items
+        let sections = VerticalSidebarTree.sections(
+            items: items,
+            sortOrder: projectSortOrder,
+            grouping: groupingActive
+        )
+        self.sections = sections
+
         let existing = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var nextRows: [VerticalTabRowView] = []
         nextRows.reserveCapacity(items.count)
-        for item in items {
-            if let row = existing[item.id] {
-                row.update(item: item)
-                nextRows.append(row)
+        for item in sections.flatMap(\.items) {
+            let row: VerticalTabRowView
+            if let existingRow = existing[item.id] {
+                existingRow.update(item: item)
+                row = existingRow
             } else {
-                let row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
+                row = VerticalTabRowView(item: item, styleSheet: styleSheet, collapsed: isCollapsed)
                 row.onSelect = { [weak self] id in self?.onSelect?(id) }
                 row.onDragEnded = { [weak self] windowPoint in
                     self?.finishDrag(of: row, at: windowPoint)
                 }
                 row.onClose = { [weak self] id in self?.onClose?(id) }
-                nextRows.append(row)
             }
+            row.indentation = groupingActive ? 14 : 0
+            nextRows.append(row)
         }
         let retained = Set(nextRows.map(\.id))
         for row in rows where !retained.contains(row.id) {
@@ -209,17 +265,129 @@ final class VerticalTabsSidebarView: NSView {
             width.isActive = true
             row.widthConstraint = width
         }
-        let currentOrder = stack.arrangedSubviews
-        if currentOrder.count != nextRows.count
-            || zip(currentOrder, nextRows).contains(where: { $0 !== $1 })
-        {
-            for row in nextRows { stack.removeArrangedSubview(row) }
-            for (index, row) in nextRows.enumerated() {
-                stack.insertArrangedSubview(row, at: index)
-            }
-        }
         rows = nextRows
+
+        var orderedViews: [NSView] = []
+        var liveHeaderIDs: Set<String> = []
+        if groupingActive {
+            // `sections` and `nextRows` are built from the same flat item order,
+            // so walk them in step. A dictionary keyed by document id would
+            // collapse duplicate ids (defensive: ids identify controllers and
+            // are unique in production) and lose a row.
+            var rowIndex = 0
+            for section in sections {
+                liveHeaderIDs.insert(section.id)
+                let header = headers[section.id] ?? makeHeader(for: section)
+                let collapsed = collapsedSections.contains(section.id)
+                header.update(
+                    title: section.isProject ? section.title : L10n.tr("Non-project"),
+                    documentCount: section.items.count,
+                    isCollapsed: collapsed
+                )
+                orderedViews.append(header)
+                for _ in section.items {
+                    guard rowIndex < nextRows.count else { break }
+                    let row = nextRows[rowIndex]
+                    rowIndex += 1
+                    row.isHidden = collapsed
+                    orderedViews.append(row)
+                }
+            }
+        } else {
+            nextRows.forEach { $0.isHidden = false }
+            orderedViews = nextRows
+        }
+        for (id, header) in headers where !liveHeaderIDs.contains(id) {
+            header.widthConstraint?.isActive = false
+            header.removeFromSuperview()
+            headers[id] = nil
+        }
+        reconcileOrder(orderedViews)
+        actionStrip.isHidden = !groupingActive
         needsLayout = true
+    }
+
+    private func makeHeader(for section: VerticalSidebarSection) -> ProjectSectionHeaderView {
+        let header = ProjectSectionHeaderView(sectionID: section.id, styleSheet: styleSheet)
+        header.onToggle = { [weak self] id in self?.toggleSection(id) }
+        stack.addArrangedSubview(header)
+        let width = header.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12)
+        width.isActive = true
+        header.widthConstraint = width
+        headers[section.id] = header
+        return header
+    }
+
+    private func toggleSection(_ id: String) {
+        if collapsedSections.contains(id) {
+            collapsedSections.remove(id)
+        } else {
+            collapsedSections.insert(id)
+        }
+        update(items: items)
+    }
+
+    /// Reorders arranged subviews without removing them from the hierarchy:
+    /// the clicked row/header must stay attached while AppKit tracks it.
+    private func reconcileOrder(_ desired: [NSView]) {
+        // Identity is the row's contract; a duplicated entry would make
+        // AppKit remove the same view twice and raise.
+        var seen: Set<ObjectIdentifier> = []
+        let desired = desired.filter { seen.insert(ObjectIdentifier($0)).inserted }
+        let current = stack.arrangedSubviews
+        guard current.count != desired.count
+            || zip(current, desired).contains(where: { $0 !== $1 })
+        else { return }
+        // A view can already have left the arrangement (NSStackView detaches
+        // hidden views), so only remove the ones it still owns.
+        let arranged = Set(current.map(ObjectIdentifier.init))
+        for view in desired where arranged.contains(ObjectIdentifier(view)) {
+            stack.removeArrangedSubview(view)
+        }
+        for (index, view) in desired.enumerated() {
+            stack.insertArrangedSubview(view, at: index)
+        }
+    }
+
+    private func configureActionStrip() {
+        actionStrip.translatesAutoresizingMaskIntoConstraints = false
+        refreshButton.translatesAutoresizingMaskIntoConstraints = false
+        refreshButton.isBordered = false
+        refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+        refreshButton.imagePosition = .imageLeading
+        refreshButton.font = .systemFont(ofSize: 11)
+        refreshButton.title = L10n.tr("Refresh")
+        refreshButton.target = self
+        refreshButton.action = #selector(refreshProjects)
+        refreshButton.toolTip = L10n.tr("Re-scan open documents for their Git project")
+        refreshButton.setAccessibilityLabel(L10n.tr("Refresh project groups"))
+        refreshButton.contentTintColor = styleSheet.textSecondary
+        actionStrip.addSubview(refreshButton)
+        NSLayoutConstraint.activate([
+            actionStrip.heightAnchor.constraint(equalToConstant: 32),
+            refreshButton.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 10),
+            refreshButton.trailingAnchor.constraint(lessThanOrEqualTo: actionStrip.trailingAnchor, constant: -8),
+            refreshButton.centerYAnchor.constraint(equalTo: actionStrip.centerYAnchor),
+            refreshButton.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        actionStrip.isHidden = true
+    }
+
+    @objc func refreshProjects() {
+        update(items: items)
+    }
+
+    private func layoutActionStrip() {
+        guard column.arrangedSubviews.contains(actionStrip) else { return }
+        column.removeArrangedSubview(actionStrip)
+        column.removeArrangedSubview(scrollView)
+        if actionPosition == .top {
+            column.addArrangedSubview(actionStrip)
+            column.addArrangedSubview(scrollView)
+        } else {
+            column.addArrangedSubview(scrollView)
+            column.addArrangedSubview(actionStrip)
+        }
     }
 
     private func applyStyle() {
@@ -295,6 +463,109 @@ private final class FlippedSidebarContainer: NSView {
     override var isFlipped: Bool { true }
 }
 
+/// A collapsible project header above its indented document rows.
+@MainActor
+private final class ProjectSectionHeaderView: NSView {
+    let sectionID: String
+    var styleSheet: StyleSheet { didSet { applyStyle() } }
+    var widthConstraint: NSLayoutConstraint?
+    var onToggle: ((String) -> Void)?
+
+    private let chevron = NSImageView()
+    private let iconView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let countLabel = NSTextField(labelWithString: "")
+    private var isCollapsed = false
+    private var isHovered = false { didSet { applyStyle() } }
+    private var trackingArea: NSTrackingArea?
+
+    init(sectionID: String, styleSheet: StyleSheet) {
+        self.sectionID = sectionID
+        self.styleSheet = styleSheet
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.cornerCurve = .continuous
+
+        chevron.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        chevron.imageScaling = .scaleProportionallyDown
+        iconView.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        iconView.imageScaling = .scaleProportionallyDown
+        titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        countLabel.lineBreakMode = .byClipping
+
+        for view in [chevron, iconView, titleLabel, countLabel] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 28),
+            chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            chevron.centerYAnchor.constraint(equalTo: centerYAnchor),
+            chevron.widthAnchor.constraint(equalToConstant: 10),
+            iconView.leadingAnchor.constraint(equalTo: chevron.trailingAnchor, constant: 5),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 13),
+            iconView.heightAnchor.constraint(equalToConstant: 13),
+            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 6),
+            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        applyStyle()
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func update(title: String, documentCount: Int, isCollapsed: Bool) {
+        titleLabel.stringValue = title
+        countLabel.stringValue = "\(documentCount)"
+        if self.isCollapsed != isCollapsed {
+            self.isCollapsed = isCollapsed
+            chevron.image = NSImage(
+                systemSymbolName: isCollapsed ? "chevron.right" : "chevron.down",
+                accessibilityDescription: nil
+            )
+        }
+        setAccessibilityLabel(title)
+        setAccessibilityValue(isCollapsed ? L10n.tr("Collapsed") : L10n.tr("Expanded"))
+        setAccessibilityHelp(isCollapsed ? L10n.tr("Expand project") : L10n.tr("Collapse project"))
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+    override func mouseDown(with event: NSEvent) { onToggle?(sectionID) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private func applyStyle() {
+        titleLabel.textColor = styleSheet.textSecondary
+        countLabel.textColor = styleSheet.textFaint
+        chevron.contentTintColor = styleSheet.textFaint
+        iconView.contentTintColor = styleSheet.textFaint
+        layer?.backgroundColor = isHovered
+            ? styleSheet.text.withAlphaComponent(0.05).cgColor
+            : NSColor.clear.cgColor
+    }
+}
+
 /// One document row: icon, name and folder when expanded; icon only in the
 /// rail. Selecting goes through the model so tab groups stay coherent.
 @MainActor
@@ -311,9 +582,18 @@ private final class VerticalTabRowView: NSView {
     }
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// Extra leading inset when the row is a child of a project section.
+    var indentation: CGFloat = 0 {
+        didSet {
+            guard indentation != oldValue else { return }
+            iconLeading.constant = 10 + indentation
+            needsLayout = true
+        }
+    }
 
     private(set) var item: OpenDocumentsModel.Item
     var widthConstraint: NSLayoutConstraint?
+    private var iconLeading: NSLayoutConstraint!
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
@@ -383,9 +663,10 @@ private final class VerticalTabRowView: NSView {
         addSubview(closeButton)
 
         let expandedHeight: CGFloat = 44
+        iconLeading = iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: expandedHeight),
-            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            iconLeading,
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
             iconView.widthAnchor.constraint(equalToConstant: 16),
             iconView.heightAnchor.constraint(equalToConstant: 16),
