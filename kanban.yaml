@@ -17,9 +17,9 @@ board:
         - settings-shortcut-crashes-app
         - menu-validation-crashes-on-released-surfaces
         - offer-crash-reports
-        - vscode-workspace-setup
     - name: next
-      todos: []
+      todos:
+        - vscode-workspace-setup
     - name: in-progress
       todos: []
       wip_limit: 3
