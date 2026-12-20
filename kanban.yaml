@@ -8,6 +8,7 @@ board:
         - sidebar-header-right-border-gap
         - code-block-duplicate-copy-control
         - hover-underline-above-inline-code
+        - heading-path-token-renders-as-inline-code
     - name: next
       todos: []
     - name: in-progress

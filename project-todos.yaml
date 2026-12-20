@@ -1779,3 +1779,40 @@ todos:
       - Sources/MarkdownRender/Fragments/InlineCodePill.swift
       - Tests/MarkdownRenderTests/NativeLinkActivationTests.swift
       - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
+  - id: heading-path-token-renders-as-inline-code
+    title: Stop a bare path token in a heading from rendering as inline code
+    description:
+      short: |
+        In `## flip-audio-format.swift → `~/.local/bin/flip-audio-format`` the first
+        word has no backticks, yet it is drawn with inline-code styling; only the
+        last word should look like code.
+      long: |
+        The `.pathToken` branch in DecorationEngine sets `.drInlineCode = true` and
+        merges inlineCodeFontAttributes on every recognised path, so a bare path
+        gets the same pill marker, mono face and layout air as a backticked span.
+        In a heading that reads as if the H2 itself started with code and competes
+        with the heading typography. Investigate what the path affordance actually
+        needs: keep path interactivity (existence state, hover, tooltip,
+        underline) while the inline-code marker, pill and reserved air stay owned
+        by real inline code spans. The backticked word must keep its current code
+        rendering, in headings and in body text, and Source view must stay literal.
+    status: todo
+    priority: medium
+    tags: [render, inline-code, path-token, heading, bug]
+    created:
+      date: "2026-12-20"
+      time: "19:08:37"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - In the sample H2, only the backticked word carries the inline-code pill/background/air; the bare `.swift` path shows no code pill and keeps the heading's typography (or a deliberately distinct path style if one is chosen).
+      - Bare path tokens elsewhere keep their interactivity (existence state, hover feedback, tooltip, activation) with no visual regression in body text.
+      - Real inline code still renders correctly in headings, body text, bold/italic spans and wrapped lines, and Source view is unchanged.
+      - Tests assert `.drInlineCode` is absent on a bare path token in a heading and present on the backticked span, and that the heading produces exactly one inline-code pill band.
+    related_files:
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Fragments/InlineCodePill.swift
+      - Sources/MarkdownRender/Fragments/FragmentBase.swift
+      - Sources/MarkdownCore/PathTokens.swift
+      - Tests/MarkdownRenderTests/TypingInvalidationTests.swift
+      - Tests/MarkdownCoreTests/ExtensionTests.swift
