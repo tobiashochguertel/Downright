@@ -1634,3 +1634,74 @@ todos:
       - Sources/DownrightApp/Support/Commands.swift
       - Tests/DownrightAppTests/LocalizationTests.swift
       - Tests/DownrightAppTests/KeybindingsPaneLayoutTests.swift
+  - id: sidebar-icon-action-buttons
+    title: Make the sidebar action strip icon buttons, with Refresh and project sorting
+    description:
+      short: |
+        The project-grouped sidebar's action strip shows a text Refresh button.
+        Icon-only buttons fit far more actions in the same 220 pt width, so
+        Refresh and the project sort order should both live there as glyphs.
+      long: |
+        Replace the single bordered "Refresh" text button in
+        VerticalTabsSidebarView's action strip with a horizontal row of icon-only
+        buttons (borderless, 22 pt square, tooltips and accessibility labels). Keep
+        Refresh as the first action and add a project sort control that shows the
+        current order and switches between first-opened and alphabetical without
+        opening Settings. The strip must still honour its configured top/bottom
+        position and remain hidden in the 46 pt rail, and the row has to be
+        arranged in a stack so further actions (collapse all, filter, …) can be
+        appended without touching the layout. Buttons must update their symbol and
+        tooltip when the underlying state changes.
+    status: todo
+    priority: medium
+    tags: [sidebar, vertical-tabs, project-grouping, ui, settings]
+    created:
+      date: "2026-12-20"
+      time: "18:57:46"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The action strip contains icon-only buttons (no text titles). Refresh keeps its arrow.clockwise glyph, tooltip and accessibility label, and a sort button shows the active project order and toggles first-opened ↔ alphabetical.
+      - The buttons are laid out in a horizontal stack at the strip's leading edge, with a fixed square hit target, so additional actions can be appended without changing constraints.
+      - The strip still moves between top and bottom from General, hides in the collapsed rail and when grouping is off, and its buttons update glyph/tooltip after a sort or refresh.
+      - Clicking the sort button reorders the sections immediately and persists the preference; clicking Refresh re-scans roots, with no change to document selection or active state.
+      - Tests cover the icon-only buttons, the sort toggle round-trip and the reordered sections, and zh-Hans strings exist for every new tooltip/label.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-header-right-border-gap
+    title: Close the gap between the sidebar header and its right border
+    description:
+      short: |
+        At the top of the grouped vertical sidebar there is a small gap on the
+        right between the header/action area and the sidebar's border, so the
+        surface does not read as one continuous column.
+      long: |
+        With project grouping enabled, the action strip and the project section
+        headers are laid out inside the sidebar's 6 pt stack insets (their width is
+        the stack width minus 12), while the separator and the resize handle own the
+        outer edge. On the right side this leaves a visible sliver between the
+        header content and the border, most noticeable at the top of the list. Make
+        the header/action backgrounds span the full sidebar content width (keeping
+        only the intended text inset), so the header and the document rows line up
+        with the separator with no seam. Check both left and right placements, the
+        expanded and collapsed states, and after resizing the sidebar.
+    status: todo
+    priority: low
+    tags: [sidebar, vertical-tabs, project-grouping, layout, ui]
+    created:
+      date: "2026-12-20"
+      time: "18:57:46"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - No visible gap remains on the right edge between the action strip or a project header and the sidebar separator, in both left and right placements.
+      - Header backgrounds and hit areas span the sidebar content width with only the intended text inset; document rows keep their existing alignment.
+      - The layout stays correct in the 46 pt rail, with grouping off, after a sidebar width change and after a window resize; a layout test asserts the header's trailing edge meets the content edge (minus the resize handle).
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift

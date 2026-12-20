@@ -4,6 +4,8 @@ board:
       todos:
         - cli-install-prefers-path-visible-location
         - keys-pane-fills-settings-window
+        - sidebar-icon-action-buttons
+        - sidebar-header-right-border-gap
     - name: next
       todos: []
     - name: in-progress
