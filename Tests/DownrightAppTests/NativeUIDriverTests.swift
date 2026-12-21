@@ -263,6 +263,44 @@ struct NativeUIDriverTests {
         }
     }
 
+    @Test(.enabled(if: CGDisplayIsAsleep(CGMainDisplayID()) == 0, "Requires an awake main display"))
+    func leavingInlineCodeWithARealClickKeepsThePageStill() async throws {
+        let source = (0..<80).map { index in
+            index == 20
+                ? "## Heading \(index) with `inline code` and enough trailing words to wrap near the boundary\n\nPlain paragraph \(index)."
+                : "## Heading \(index) without code and enough trailing words to wrap near the boundary\n\nPlain paragraph \(index)."
+        }.joined(separator: "\n\n")
+        try await UIDriver.withDocument(source) { ui in
+            let view = ui.textView
+            let clip = ui.controller.primaryContainer.scrollView.contentView
+            let code = try ui.range(of: "inline code")
+            view.scroll(toOffset: code.location, position: .center, animated: false)
+            ui.layout()
+
+            try ui.click(onText: "inline code")
+            try await ui.wait(until: { view.pendingResizeRequestForTesting == nil },
+                              "the caret reveal to settle")
+
+            let target = try ui.range(of: "Plain paragraph 21.")
+            let before = try #require(view.rect(forOffset: target.location))
+            let screenYBefore = before.minY - clip.bounds.minY
+            let originBefore = clip.bounds.minY
+
+            try ui.click(onText: "Plain paragraph 21.")
+
+            let after = try #require(view.rect(forOffset: target.location))
+            let screenYAfter = after.minY - clip.bounds.minY
+            ui.check(
+                abs(screenYAfter - screenYBefore) < 1,
+                "the clicked line moved \(screenYAfter - screenYBefore)pt on screen"
+            )
+            ui.check(
+                abs(clip.bounds.minY - originBefore) < 1,
+                "the click scrolled the viewport from \(originBefore) to \(clip.bounds.minY)"
+            )
+        }
+    }
+
     // Observed 2026-11-18: while the main display sleeps, wheel events reach
     // the scroll view but the viewport never moves (identical before and after
     // unrelated merges), and the test passes with the display awake. Skip
