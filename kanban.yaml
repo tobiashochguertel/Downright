@@ -16,8 +16,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - link-text-rendered-as-inline-code
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
         - list-marker-shifts-on-inline-code-hover
+        - link-text-rendered-as-inline-code
       started: true
       finished: true
