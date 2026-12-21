@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - code-block-bottom-border
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
         - list-marker-shifts-on-inline-code-hover
@@ -22,7 +21,7 @@ board:
       wip_limit: 20
     - name: in-progress
       todos:
-        - code-block-duplicate-copy-control
+        - code-block-bottom-border
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - sidebar-header-right-border-gap
         - faster-non-interrupting-tests
         - settings-shortcut-crashes-app
+        - code-block-duplicate-copy-control
       started: true
       finished: true

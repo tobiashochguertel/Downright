@@ -1763,7 +1763,7 @@ todos:
         Draw the copy control once per hovered block - on the opening chrome - and
         make the hit-testing geometry agree with what is painted, so a click never
         copies through an invisible second target.
-    status: in-progress
+    status: done
     priority: low
     tags: [render, code-block, hover, ui, bug]
     created:
@@ -1784,8 +1784,14 @@ todos:
       - Tests/MarkdownRenderTests/DecorationTests.swift
     updated:
       date: '2026-12-21'
-      time: 22:29:38
+      time: 22:37:39
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 22:37:39
+          timezone: +01:00
+        text: 'Fixed on branch fix/code-block-duplicate-copy-control (65b41c3, NOT merged yet): copyButtonInTextContainer is limited to the opening chrome and drawHoveredCodeControls draws once. CodeBlockGeometryTests now expects one control and proves the closing band is not a copy target. Full source gate: 1033 tests in 131 suites.'
   - id: hover-underline-above-inline-code
     title: Draw the link/path hover underline below the baseline, not above the code
     description:
@@ -2015,7 +2021,7 @@ todos:
         the block already ends with a rounded tinted band. Then make the treatment
         consistent and documented: either keep one deliberate edge top and bottom,
         or drop the bottom edge; no line should appear without a stated reason.
-    status: todo
+    status: in-progress
     priority: low
     tags: [render, code-block, border, ui, bug]
     created:
@@ -2033,6 +2039,10 @@ todos:
       - Sources/MarkdownRender/Engine/RenderMetrics.swift
       - Sources/MarkdownRender/Theme/StyleSheet.swift
       - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 22:37:40
+      timezone: +01:00
   - id: link-text-rendered-as-inline-code
     title: Do not style link text as inline code just because it looks like a path
     description:
