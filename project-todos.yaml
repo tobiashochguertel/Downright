@@ -1689,7 +1689,7 @@ todos:
         only the intended text inset), so the header and the document rows line up
         with the separator with no seam. Check both left and right placements, the
         expanded and collapsed states, and after resizing the sidebar.
-    status: todo
+    status: in-progress
     priority: low
     tags: [sidebar, vertical-tabs, project-grouping, layout, ui]
     created:
@@ -1705,6 +1705,10 @@ todos:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:52:56
+      timezone: +01:00
   - id: code-block-duplicate-copy-control
     title: Draw one copy control when hovering a fenced code block
     description:

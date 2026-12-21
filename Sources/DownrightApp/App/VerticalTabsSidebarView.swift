@@ -261,7 +261,10 @@ final class VerticalTabsSidebarView: NSView {
         }
         for row in nextRows where row.widthConstraint == nil {
             stack.addArrangedSubview(row)
-            let width = row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12)
+            // The stack keeps 6 pt on each side; the row fills the left inset
+            // and runs to the sidebar's inner edge, so no sliver shows
+            // between a row and the separator/resize handle.
+            let width = row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -6)
             width.isActive = true
             row.widthConstraint = width
         }
@@ -311,7 +314,7 @@ final class VerticalTabsSidebarView: NSView {
         let header = ProjectSectionHeaderView(sectionID: section.id, styleSheet: styleSheet)
         header.onToggle = { [weak self] id in self?.toggleSection(id) }
         stack.addArrangedSubview(header)
-        let width = header.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -12)
+        let width = header.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -6)
         width.isActive = true
         header.widthConstraint = width
         headers[section.id] = header

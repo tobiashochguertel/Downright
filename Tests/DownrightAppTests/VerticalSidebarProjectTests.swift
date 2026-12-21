@@ -228,6 +228,30 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.sections.first?.isProject == true)
     }
 
+    @Test func headersAndRowsReachTheSidebarEdge() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md")]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.frame = NSRect(x: 0, y: 0, width: 220, height: 400)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        sidebar.layoutSubtreeIfNeeded()
+
+        let section = try #require(sidebar.sections.first)
+        let header = try #require(sidebar.sectionHeaderViewForTesting(section.id))
+        let headerFrame = header.convert(header.bounds, to: sidebar)
+        #expect(abs(headerFrame.maxX - sidebar.bounds.maxX) < 1,
+                "a 6 pt sliver shows between the header and the sidebar border")
+
+        let row = try #require(sidebar.rowViewForTesting(items[0].id))
+        let rowFrame = row.convert(row.bounds, to: sidebar)
+        #expect(abs(rowFrame.maxX - sidebar.bounds.maxX) < 1)
+    }
+
     @Test func settingsExposeGroupingOptionsOnlyWhenEnabled() {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }
