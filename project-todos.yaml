@@ -1575,7 +1575,7 @@ todos:
         explicitly chooses it. Existing links into this bundle in other candidate
         directories should be repaired or offered for cleanup rather than left to
         shadow the new link.
-    status: in-progress
+    status: done
     priority: medium
     tags: [cli, install, system, bug]
     created:
@@ -1598,8 +1598,14 @@ todos:
       - Tests/DownrightAppTests/SystemIntegrationTests.swift
     updated:
       date: '2026-12-21'
-      time: 14:38:03
+      time: 15:03:11
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 15:03:11
+          timezone: +01:00
+        text: 'Fixed on branch fix/cli-install-path-visible (be2555d, merged as 5d1b6f4): destination selection now prefers a directory the login PATH searches, creates ~/.local/bin when needed, and never uses /opt/homebrew/bin unless the bundle lives under a Homebrew prefix. Injected decision function with 6 tests; the panel PATH warning remains honest for off-PATH choices.'
   - id: keys-pane-fills-settings-window
     title: Make the Keys tab's shortcut table use the Settings window's width and height
     description:
@@ -1619,7 +1625,7 @@ todos:
         height above the hint and footer, and make the table columns share the
         available width so resizing the Settings window resizes the table. The
         recorder, double-click, reset and search behaviour must not change.
-    status: in-progress
+    status: done
     priority: medium
     tags: [settings, keys, layout, ui, bug]
     created:
@@ -1640,8 +1646,14 @@ todos:
       - Tests/DownrightAppTests/KeybindingsPaneLayoutTests.swift
     updated:
       date: '2026-12-21'
-      time: 14:41:17
+      time: 15:03:11
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 15:03:11
+          timezone: +01:00
+        text: 'Fixed on branch fix/keys-pane-fills-settings-window (1e7162d, merged as 5d1b6f4): the pane stack is pinned to a container in both axes, table/hint/footer span the content width, columns share the width, and the 340 pt table floor is low priority. KeybindingsPaneLayoutTests cover 680/900/1200 pt.'
   - id: sidebar-icon-action-buttons
     title: Make the sidebar action strip icon buttons, with Refresh and project sorting
     description:
@@ -1660,7 +1672,7 @@ todos:
         arranged in a stack so further actions (collapse all, filter, …) can be
         appended without touching the layout. Buttons must update their symbol and
         tooltip when the underlying state changes.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, ui, settings]
     created:
@@ -1682,8 +1694,14 @@ todos:
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
       date: '2026-12-21'
-      time: 14:46:47
+      time: 15:03:12
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 15:03:12
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-icon-action-buttons (e31603a, merged as 5d1b6f4): the action strip is a horizontal row of icon-only buttons - Refresh plus a sort toggle that shows the order it switches to, reorders immediately and reports the choice for persistence. Tests cover icon titles, sorting and hidden state in rail/flat mode.'
   - id: sidebar-header-right-border-gap
     title: Close the gap between the sidebar header and its right border
     description:
@@ -1701,7 +1719,7 @@ todos:
         only the intended text inset), so the header and the document rows line up
         with the separator with no seam. Check both left and right placements, the
         expanded and collapsed states, and after resizing the sidebar.
-    status: in-progress
+    status: done
     priority: low
     tags: [sidebar, vertical-tabs, project-grouping, layout, ui]
     created:
@@ -1719,8 +1737,14 @@ todos:
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
       date: '2026-12-21'
-      time: 14:52:56
+      time: 15:03:12
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 15:03:12
+          timezone: +01:00
+        text: 'Fixed on branch fix/sidebar-header-border-gap (c5ce12f, merged as 5d1b6f4): rows and project headers now fill to the sidebar inner edge instead of stopping 6 pt short; a layout test asserts both maxX values meet the sidebar bounds.'
   - id: code-block-duplicate-copy-control
     title: Draw one copy control when hovering a fenced code block
     description:

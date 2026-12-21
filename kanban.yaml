@@ -15,11 +15,7 @@ board:
     - name: next
       todos: []
     - name: in-progress
-      todos:
-        - cli-install-prefers-path-visible-location
-        - keys-pane-fills-settings-window
-        - sidebar-icon-action-buttons
-        - sidebar-header-right-border-gap
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -66,5 +62,9 @@ board:
         - menu-validation-crashes-on-released-surfaces
         - hover-underline-above-inline-code
         - viewport-jumps-when-leaving-inline-code
+        - cli-install-prefers-path-visible-location
+        - keys-pane-fills-settings-window
+        - sidebar-icon-action-buttons
+        - sidebar-header-right-border-gap
       started: true
       finished: true
