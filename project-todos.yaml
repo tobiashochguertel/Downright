@@ -2412,7 +2412,7 @@ todos:
         the inactive-surface rebuild. Switching documents must never change
         colours, while a real light↔dark system switch must still update every
         open document.
-    status: in-progress
+    status: done
     priority: high
     tags: [theme, appearance, workspace, sidebar, bug]
     created:
@@ -2436,8 +2436,14 @@ todos:
       - Tests/MarkdownRenderTests/ThemeTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:26:08
+      time: 23:45:32
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:45:32
+          timezone: +01:00
+        text: 'Fixed on branch fix/theme-resolved-centrally (b7951f2, NOT merged yet): activation, theme changes, preference changes and accessibility changes all go through refreshThemeResolution(), which re-resolves ThemeStore + the window appearance + app-wide settings instead of keeping the sheet a document was created with. ThemeResolutionTests activate two documents with opposite stale sheets and assert they converge. Full source gate: 1035 tests in 132 suites.'
   - id: refresh-must-not-lose-open-documents
     title: Verify that refreshing project groups never drops open documents
     description:

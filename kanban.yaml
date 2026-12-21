@@ -15,8 +15,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - theme-resolved-per-document-not-central
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - inline-code-half-rendered-after-table-or-paren
         - list-marker-shifts-on-inline-code-hover
         - link-text-rendered-as-inline-code
+        - theme-resolved-per-document-not-central
       started: true
       finished: true
