@@ -566,6 +566,32 @@ private func displayText(_ source: String, hidden: [NSRange]) -> String {
     }
 }
 
+@Test func inlineCodeKeepsItsMarkersHiddenAtTheCaret() {
+    // Revealing inline-code backticks changes the paragraph's wrap for a
+    // purely visual reason, so the pill stays and the markers stay hidden.
+    // Source view is where the literal backticks are read.
+    let text = "Some **bold** and `code` here.\n"
+    let document = MarkdownParser.parse(text)
+    let policy = RenderMode.live.policy
+    let ns = text as NSString
+    let boldRange = ns.range(of: "**bold**")
+    let codeRange = ns.range(of: "`code`")
+
+    let inCode = MarkerPolicy.revealedMarkerRanges(
+        document: document, policy: policy,
+        caret: ns.range(of: "code").location + 1, selections: []
+    )
+    #expect(!inCode.contains { NSIntersectionRange($0, codeRange).length > 0 },
+            "inline-code markers must stay hidden at the caret")
+
+    let inBold = MarkerPolicy.revealedMarkerRanges(
+        document: document, policy: policy,
+        caret: ns.range(of: "bold").location + 1, selections: []
+    )
+    #expect(inBold.contains { NSIntersectionRange($0, boldRange).length > 0 },
+            "other spans still reveal")
+}
+
 @Test func allCursorRevealPolicyIncludesSecondaryInsertionCursors() {
     let text = "Some **bold** and *italic* text.\n"
     let ns = text as NSString

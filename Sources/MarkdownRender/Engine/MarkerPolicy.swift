@@ -225,7 +225,13 @@ public enum MarkerPolicy {
         anchors: [NSRange],
         into out: inout [NSRange]
     ) {
-        let revealed = span.kind.revealsMarkers && anchors.contains { touches($0, span.range) }
+        // Inline code never reveals its markers at the caret: the pill already
+        // shows the span and revealing the backticks changes the paragraph's
+        // wrap. Keep this in step with `revealedMarkerRanges`.
+        let isInlineCode: Bool
+        if case .inlineCode = span.kind { isInlineCode = true } else { isInlineCode = false }
+        let revealed = span.kind.revealsMarkers && !isInlineCode
+            && anchors.contains { touches($0, span.range) }
         if span.kind.revealsMarkers, !revealed {
             for m in span.markerRanges where m.length > 0 { out.append(m) }
         }
@@ -301,7 +307,17 @@ public enum MarkerPolicy {
         into out: inout [NSRange]
     ) {
         if span.kind.revealsMarkers, anchors.contains(where: { touches($0, span.range) }) {
-            for m in span.markerRanges where m.length > 0 { out.append(m) }
+            // Inline code keeps its pill while the caret is inside it.  Its
+            // markers are the one reveal that changes a paragraph's wrap for a
+            // purely visual reason, which shifts the page under the reader;
+            // the pill already shows where the span starts and ends, and
+            // Source view shows the literal backticks.  Other spans still
+            // reveal.
+            if case .inlineCode = span.kind {
+                // Deliberately no markers.
+            } else {
+                for m in span.markerRanges where m.length > 0 { out.append(m) }
+            }
         }
         for child in span.children { collectRevealed(child, anchors: anchors, into: &out) }
     }
