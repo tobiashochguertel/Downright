@@ -16,6 +16,7 @@ board:
         - refresh-must-not-lose-open-documents
         - refresh-action-feedback
         - header-colors-follow-window-appearance
+        - sidebar-shows-two-active-rows
     - name: next
       todos: []
     - name: in-progress

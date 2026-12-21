@@ -2483,3 +2483,39 @@ todos:
       - Sources/DownrightApp/App/AppTheme.swift
       - Sources/MarkdownRender/Theme/StyleSheet.swift
       - Tests/DownrightAppTests/AppThemeTests.swift
+  - id: sidebar-shows-two-active-rows
+    title: Keep exactly one highlighted document row in the sidebar
+    description:
+      short: |
+        The sidebar can show two rows as selected at once: the active document in
+        blue and another in light grey. After jumping to the last document the
+        first row sometimes looks selected instead.
+      long: |
+        VerticalTabRowView chooses its background from item.isActive and then
+        isHovered: the active row gets the blue fill, while a row under the pointer
+        keeps the grey hover fill even when another document is active. That makes
+        two rows read as selected after a switch. The screenshots also show the
+        wrong row (the first) greyed after jumping to the last, so it may instead be
+        a stale isActive item, a focus state, or a row-identity collision. Determine
+        which, then make the active highlight exclusive and the hover state clearly
+        transient (cleared on activation, mouse exit and scroll). Keep the in-place
+        row reuse that fixed the earlier selection hang.
+    status: todo
+    priority: medium
+    tags: [sidebar, tabs, highlight, hover, bug]
+    created:
+      date: "2026-12-21"
+      time: "17:52:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Exactly one row shows the active highlight at any time; activating a document clears the previous row's active state in place.
+      - Hover is visually distinct from active and is cleared when the pointer leaves the sidebar, when that row is activated, or when the list scrolls; no second row reads as selected after a jump.
+      - Holds in grouped and flat modes, in the rail and expanded sidebar, and after a refresh or sort.
+      - Tests assert only one row carries the active background after switching documents, and that the hover row is cleared on mouse exit/activation.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/App/DocumentActivationService.swift
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+      - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
