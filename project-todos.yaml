@@ -2075,7 +2075,7 @@ todos:
         the surfaces present, and let commands that need a document be disabled
         instead. Audit every force-unwrap of primaryContainer/splitContainer
         reachable from menu validation, scroll and window lifecycle callbacks.
-    status: todo
+    status: in-progress
     priority: high
     tags: [crash, menu, settings, workspace, bug]
     created:
@@ -2096,6 +2096,10 @@ todos:
       - Sources/DownrightApp/App/MainMenu.swift
       - Tests/DownrightAppTests/SettingsPaneTests.swift
       - Tests/DownrightAppTests/AppLayerTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 02:57:47
+      timezone: +01:00
   - id: offer-crash-reports
     title: Offer the reader a crash report instead of a silent disappearance
     description:
@@ -2190,3 +2194,69 @@ todos:
           time: 20:43:24
           timezone: +01:00
         text: 'Implemented on branch chore/vscode-workspace-setup (c8b8d6a, merged as 84b6443): added .vscode/settings.json (SwiftPM output excluded from search/watchers/index, SourceKit-LSP settings, 120-column markdown house style), extensions.json (Swift, LLDB, markdownlint, editorconfig), launch.json (SwiftPM app with Docs/sample.md, down CLI, attach) and tasks.json (build, filtered tests, full source gate, fast check, deploy). Created /Users/tobiashochgurtel/work/dev/vscode-projects/workspaces/downright.code-workspace with the workspace-scope mirrors from the central template. All five files validated as JSONC.'
+  - id: render-view-responsibility-split
+    title: Split MarkdownTextView into focused renderer collaborators
+    description:
+      short: |
+        MarkdownTextView is 4,253 lines and owns document updates, display maps,
+        hidden ranges, elision, code collapse, overlays, selection, caret reveal,
+        geometry and layout plumbing; interaction adds another 1,908 lines.
+      long: |
+        Every renderer feature edits the same two files, so invariants are
+        re-derived at each call site and change amplification is high (ADR 0002,
+        finding D). Split it by responsibility without changing behaviour:
+        selection/caret reveal, viewport anchoring, decoration/display-map
+        application, and object chrome/geometry. Keep MarkdownTextView as the
+        coordinator that owns the TextKit surface. Each extracted type gets its
+        existing tests plus focused tests for its contract; no visual change is
+        part of this todo.
+    status: todo
+    priority: medium
+    tags: [render, architecture, refactor, testing]
+    created:
+      date: "2026-12-21"
+      time: "09:00:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - At least the coordinate/geometry and the selection/caret-reveal responsibilities live in named collaborators with their own tests, and MarkdownTextView only coordinates them.
+      - No behaviour change: the full source gate passes and the rendering regression corpus is unchanged.
+      - Each collaborator documents which coordinate space it owns and never force-unwraps a released surface.
+    related_files:
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
+      - Sources/MarkdownRender/Engine/DisplayMap.swift
+      - Tests/MarkdownRenderTests/ContentResizeTests.swift
+      - Tests/MarkdownRenderTests/ClickStabilityTests.swift
+  - id: render-regression-corpus
+    title: Add a rendering regression corpus for the reported documents
+    description:
+      short: |
+        The recent render defects were each found by eye in a real document. A
+        corpus of those documents with geometry and snapshot assertions keeps them
+        fixed and gives the ADR's re-evaluation gate something measurable.
+      long: |
+        Collect the documents behind the open and recent render defects (inline
+        code in headings, links, lists and parentheses; external rewrites;
+        code-block chrome; caret/hover transitions) as small fixtures. For each,
+        assert the invariants rather than a screenshot alone: pill bands inside the
+        line box, hover underline below the baseline, one copy control per block,
+        no stale fragments after a write, viewport rects unchanged for a pure
+        caret change. Add a snapshot or geometry dump where an invariant cannot
+        express the expectation. The corpus runs in the normal source gate.
+    status: todo
+    priority: medium
+    tags: [render, testing, regression, architecture]
+    created:
+      date: "2026-12-21"
+      time: "09:00:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Each fixed render defect from the current sweep has a fixture that failed before the fix and passes after it.
+      - Assertions are geometric invariants where possible (not only pixel snapshots), and run as part of the source gate.
+      - Adding a new defect means adding one fixture plus an invariant, documented in the test file.
+    related_files:
+      - Tests/MarkdownRenderTests
+      - Tests/DownrightAppTests
+      - Docs/adr/0002-markdown-render-architecture-review.md

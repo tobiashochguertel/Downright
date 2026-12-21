@@ -15,12 +15,14 @@ board:
         - code-block-bottom-border
         - link-text-rendered-as-inline-code
         - settings-shortcut-crashes-app
-        - menu-validation-crashes-on-released-surfaces
         - offer-crash-reports
+        - render-view-responsibility-split
+        - render-regression-corpus
     - name: next
       todos: []
     - name: in-progress
-      todos: []
+      todos:
+        - menu-validation-crashes-on-released-surfaces
       wip_limit: 3
       started: true
     - name: done
