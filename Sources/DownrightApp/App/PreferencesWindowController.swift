@@ -1673,6 +1673,10 @@ final class KeybindingsPane: NSViewController, PreferenceSearchable {
         table.target = self
         table.doubleAction = #selector(beginRecordingSelectedRow)
         table.allowsEmptySelection = true
+        // The table is the pane's main surface: let its columns share the
+        // window instead of keeping the widths they were created with.
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.autoresizingMask = [.width]
 
         for (identifier, title, width) in [
             ("menu", L10n.tr("Menu"), 90.0), ("command", L10n.tr("Command"), 260.0), ("binding", L10n.tr("Shortcut"), 140.0),
@@ -1680,6 +1684,7 @@ final class KeybindingsPane: NSViewController, PreferenceSearchable {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(identifier))
             column.title = title
             column.width = width
+            column.resizingMask = .autoresizingMask
             table.addTableColumn(column)
         }
 
@@ -1688,10 +1693,13 @@ final class KeybindingsPane: NSViewController, PreferenceSearchable {
         scroll.hasVerticalScroller = true
         // Same rule as the form panes: a table that fits its window shows no bar.
         scroll.autohidesScrollers = true
+        scroll.hasHorizontalScroller = false
 
         let hint = NSTextField(labelWithString: L10n.tr("Select a command and press Record, or double-click its shortcut. ⌫ clears it, ⎋ stops recording."))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .tertiaryLabelColor
+        hint.lineBreakMode = .byWordWrapping
+        hint.maximumNumberOfLines = 0
 
         recordButton.target = self
         recordButton.action = #selector(toggleRecording)
@@ -1709,12 +1717,31 @@ final class KeybindingsPane: NSViewController, PreferenceSearchable {
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         scroll.translatesAutoresizingMaskIntoConstraints = false
+        let minimumTableHeight = scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 340)
+        minimumTableHeight.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            // Every row spans the stack's content width, so the table, the
+            // hint and the footer all follow the Settings window.
             scroll.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
-            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 340),
+            hint.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            footer.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            minimumTableHeight,
             scroll.heightAnchor.constraint(equalTo: stack.heightAnchor, constant: -86),
         ])
-        view = stack
+
+        // The tab controller sizes a pane by its own view; a bare stack keeps
+        // its fitting size. A container pinned in both axes makes the pane
+        // adopt the tab's size instead of a ~490 pt island.
+        let container = NSView()
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: container.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        view = container
         refreshButtons()
     }
 
