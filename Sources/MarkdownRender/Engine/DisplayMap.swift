@@ -790,8 +790,10 @@ public struct DisplayMap {
     /// `textKitOffset(forSource:)` always produces the second spelling, which
     /// is also the one TextKit produces — a caret past a paragraph's
     /// terminator belongs to the following element.  So the round trip
-    /// source → TextKit → source is exact everywhere, and TextKit → source →
-    /// TextKit is exact for every offset TextKit can actually report.
+    /// source → TextKit → source is exact everywhere, and TextKit → source is
+    /// stable (resolving it again does not drift).  It is deliberately not the
+    /// identity at the start of a same-length hidden run, where the resolver
+    /// steps past the marker so typing never lands inside it.
     public func sourceOffset(forTextKit textKit: Int) -> Int {
         let t = clampSource(textKit)
         let p = paragraphs.index(containing: t)
