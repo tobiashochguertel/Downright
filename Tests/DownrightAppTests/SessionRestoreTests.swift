@@ -22,7 +22,14 @@ struct SessionRestoreTests {
     }
 
     @Test func aReachableFrameKeepsItsSizeAndPosition() throws {
-        let frame = NSRect(x: 100, y: 120, width: 900, height: 600)
+        // The frame must fit whatever screen runs the test: a fixed 900x600
+        // frame is not "reachable" on a small display and would be resized.
+        let frame = NSRect(
+            x: screen.minX + 20,
+            y: screen.minY + 20,
+            width: min(900, screen.width - 40),
+            height: min(600, screen.height - 40)
+        )
 
         #expect(AppDelegate.reachableFrame(frame) == frame)
     }

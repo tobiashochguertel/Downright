@@ -90,6 +90,9 @@ extension DocumentWindowController {
     }
 
     func updateBreadcrumbAndGutter() {
+        // Scroll notifications can arrive after the inactive surfaces were
+        // released; there is no text view to measure then.
+        guard hasLoadedInterface else { return }
         refreshBreadcrumb()
         let current = visibleHeadingIndex(at: containerTextView.topVisibleOffset)
         let length = max(1, markdownDocument.parsed.length)
@@ -830,6 +833,9 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     }
 
     func commandState(_ command: Command) -> Bool {
+        // Same rule as `commandContext`: a released interface is a valid state
+        // and none of the checked commands has one to act on.
+        guard hasLoadedInterface else { return false }
         switch command {
         case .verticalTabs:
             return Preferences.shared.values.tabPlacement.isVertical

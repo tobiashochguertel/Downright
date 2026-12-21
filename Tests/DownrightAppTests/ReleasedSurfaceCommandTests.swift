@@ -1,0 +1,57 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import DownrightApp
+
+/// A restored document can be alive with its view hierarchy released. Menu
+/// validation and scroll notifications still reach that controller, so they
+/// must treat "released" as a valid state instead of unwrapping nil.
+@Suite("Released document surfaces", .serialized)
+@MainActor
+struct ReleasedSurfaceCommandTests {
+    private func makeReleasedController() throws -> (controller: DocumentWindowController, directory: URL) {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("released-surfaces-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("doc.md")
+        try "# A document\n\nProse with a `code` span.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
+            .write(to: file, atomically: true, encoding: .utf8)
+
+        let controller = DocumentWindowController()
+        try controller.open(file, mode: .live)
+        _ = controller.window
+        #expect(controller.hasLoadedInterface)
+        controller.releaseInterfaceForInactivity()
+        #expect(!controller.hasLoadedInterface, "the fixture must actually release the interface")
+        return (controller, directory)
+    }
+
+    @Test func validatingMenuItemsAfterReleaseDoesNotTrap() throws {
+        let (controller, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        // Preferences is app-level and stays valid; the rest need a text
+        // surface and must simply validate as disabled.
+        for command in [Command.preferences, .sourceMode, .zoomLevel1, .loadRemoteImages, .find] {
+            let item = MainMenu.commandItem(command)
+            _ = controller.validateMenuItem(item)
+        }
+        #expect(!controller.commandContext.hasDocument,
+                "a released interface reports no document surface to commands")
+    }
+
+    @Test func scrollChromeAfterReleaseDoesNotTrap() throws {
+        let (controller, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        controller.updateBreadcrumbAndGutter()
+        controller.refreshBreadcrumb()
+    }
+}

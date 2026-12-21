@@ -23,8 +23,16 @@ extension DocumentWindowController: CommandResponder {
     }
 
     /// The facts this window contributes to command validation.
+    ///
+    /// A restored document can be alive with its interface released (see
+    /// `releaseInterfaceForInactivity`). Menu validation still reaches this
+    /// controller then, so it must not touch `primaryContainer`: report no
+    /// document surface and let document-only commands disable themselves.
     var commandContext: CommandContext {
-        CommandContext(
+        guard hasLoadedInterface else {
+            return CommandContext(canCheckForUpdates: UpdateCoordinator.shared.canCheckForUpdates)
+        }
+        return CommandContext(
             hasDocument: true,
             documentHasFile: markdownDocument.url != nil,
             hasSelection: containerTextView.sourceSelectedRange.length > 0,
