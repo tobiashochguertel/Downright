@@ -11,6 +11,11 @@ import Testing
 @Suite("Tab surface measurement", .serialized)
 @MainActor
 struct TabSurfaceMeasurementTests {
+    /// The 1020 pt workspace width, clamped by whatever display runs the test.
+    private static var expectedWindowWidth: CGFloat {
+        min(1020, (NSScreen.main ?? NSScreen.screens[0]).visibleFrame.width)
+    }
+
     private func withWorkspace(
         placement: TabPlacement,
         documents count: Int,
@@ -58,7 +63,7 @@ struct TabSurfaceMeasurementTests {
             #expect(sidebar.rowCountForTesting == 82)
             #expect(bar.chipCountForTesting == 0, "the hidden strip carries no chips")
             #expect(bar.fittingSize.width < 100)
-            #expect(window.frame.width == 1020, "tabs must not widen the window")
+            #expect(window.frame.width == Self.expectedWindowWidth, "tabs must not widen the window")
         }
     }
 
@@ -70,7 +75,7 @@ struct TabSurfaceMeasurementTests {
 
             #expect(sidebar.rowCountForTesting == 0, "the hidden sidebar carries no rows")
             #expect(bar.chipCountForTesting == 82)
-            #expect(window.frame.width == 1020, "chips must scroll, not widen the window")
+            #expect(window.frame.width == Self.expectedWindowWidth, "chips must scroll, not widen the window")
         }
     }
 }
