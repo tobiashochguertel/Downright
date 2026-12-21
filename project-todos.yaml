@@ -2412,7 +2412,7 @@ todos:
         the inactive-surface rebuild. Switching documents must never change
         colours, while a real light↔dark system switch must still update every
         open document.
-    status: todo
+    status: in-progress
     priority: high
     tags: [theme, appearance, workspace, sidebar, bug]
     created:
@@ -2434,6 +2434,10 @@ todos:
       - Sources/DownrightApp/App/SessionSnapshot.swift
       - Tests/DownrightAppTests/AppThemeTests.swift
       - Tests/MarkdownRenderTests/ThemeTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 23:26:08
+      timezone: +01:00
   - id: refresh-must-not-lose-open-documents
     title: Verify that refreshing project groups never drops open documents
     description:
