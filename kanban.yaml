@@ -2,7 +2,6 @@ board:
   columns:
     - name: backlog
       todos:
-        - sidebar-header-right-border-gap
         - code-block-duplicate-copy-control
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
@@ -20,6 +19,7 @@ board:
         - cli-install-prefers-path-visible-location
         - keys-pane-fills-settings-window
         - sidebar-icon-action-buttons
+        - sidebar-header-right-border-gap
       wip_limit: 3
       started: true
     - name: done
