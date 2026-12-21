@@ -1067,6 +1067,14 @@ enum PreferencesForms {
                     help: L10n.tr("Re-scan Git roots periodically while the sidebar is grouped."),
                     get: { Preferences.shared.values.verticalSidebarRefreshAfterTimer },
                     set: { value in Preferences.shared.update { $0.verticalSidebarRefreshAfterTimer = value } }),
+            .toggle(L10n.tr("Show refresh feedback"),
+                    help: L10n.tr("Briefly acknowledge a manual Refresh in the sidebar."),
+                    get: { Preferences.shared.values.verticalSidebarRefreshVisualFeedback },
+                    set: { value in Preferences.shared.update { $0.verticalSidebarRefreshVisualFeedback = value } }),
+            .toggle(L10n.tr("Play a sound when refreshing"),
+                    help: L10n.tr("Use a short system sound for a manual Refresh."),
+                    get: { Preferences.shared.values.verticalSidebarRefreshSound },
+                    set: { value in Preferences.shared.update { $0.verticalSidebarRefreshSound = value } }),
         ]
         if Preferences.shared.values.verticalSidebarRefreshAfterTimer {
             rows.append(.stepper(L10n.tr("Refresh interval"),

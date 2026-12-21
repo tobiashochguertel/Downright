@@ -115,6 +115,10 @@ final class Preferences {
         var verticalSidebarRefreshAfterTimer: Bool = false
         var verticalSidebarRefreshIntervalSeconds: Int = 30
         var verticalSidebarRefreshButtonPosition: SidebarActionPosition = .top
+        /// Feedback for the manual Refresh button. Automatic refreshes stay
+        /// quiet so a timer cannot chirp at the reader.
+        var verticalSidebarRefreshVisualFeedback: Bool = true
+        var verticalSidebarRefreshSound: Bool = false
         var lastDocumentCloseBehavior: LastDocumentCloseBehavior = .showStartWindow
         var language: AppLanguage = .system
 
@@ -225,6 +229,8 @@ final class Preferences {
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)
             verticalSidebarRefreshButtonPosition = get(.verticalSidebarRefreshButtonPosition, .top)
+            verticalSidebarRefreshVisualFeedback = get(.verticalSidebarRefreshVisualFeedback, true)
+            verticalSidebarRefreshSound = get(.verticalSidebarRefreshSound, false)
             lastDocumentCloseBehavior = get(.lastDocumentCloseBehavior, .showStartWindow)
             language = get(.language, .system)
             externalEditor = get(.externalEditor, ExternalEditor.systemDefault)

@@ -1063,6 +1063,8 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.groupsByProject = Preferences.shared.values.groupVerticalTabsByProject
         verticalTabsSidebar.projectSortOrder = Preferences.shared.values.verticalSidebarProjectSort
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
+        verticalTabsSidebar.refreshVisualFeedbackEnabled = Preferences.shared.values.verticalSidebarRefreshVisualFeedback
+        verticalTabsSidebar.refreshSoundEnabled = Preferences.shared.values.verticalSidebarRefreshSound
         verticalTabsSidebar.onSortOrderChange = { order in
             Preferences.shared.update { $0.verticalSidebarProjectSort = order }
         }
@@ -1486,6 +1488,8 @@ final class DocumentWindowController: NSWindowController {
         sidebar.groupsByProject = values.groupVerticalTabsByProject
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
+        sidebar.refreshVisualFeedbackEnabled = values.verticalSidebarRefreshVisualFeedback
+        sidebar.refreshSoundEnabled = values.verticalSidebarRefreshSound
         configureProjectRefresh()
         sidebar.setExpandedWidth(
             VerticalTabsSidebarView.clampedWidth(values.verticalTabsSidebarWidth)
@@ -1527,7 +1531,7 @@ final class DocumentWindowController: NSWindowController {
         projectRefreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) {
             [weak self] _ in
             MainActor.assumeIsolated {
-                self?.verticalTabsSidebar?.refreshProjects()
+                self?.verticalTabsSidebar?.reloadProjects(withFeedback: false)
             }
         }
     }
@@ -3633,7 +3637,7 @@ extension DocumentWindowController: NSWindowDelegate {
         refreshToolbarSelectionState()
         if Preferences.shared.values.groupVerticalTabsByProject,
            Preferences.shared.values.verticalSidebarRefreshOnFocus {
-            verticalTabsSidebar?.refreshProjects()
+            verticalTabsSidebar?.reloadProjects(withFeedback: false)
         }
     }
 

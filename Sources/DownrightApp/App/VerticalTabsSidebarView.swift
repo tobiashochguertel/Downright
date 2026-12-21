@@ -88,6 +88,12 @@ final class VerticalTabsSidebarView: NSView {
     private var rows: [VerticalTabRowView] = []
     private var headers: [String: ProjectSectionHeaderView] = [:]
     private var collapsedSections: Set<String> = []
+    /// Manual-refresh feedback, set from the General settings.
+    var refreshVisualFeedbackEnabled = true
+    var refreshSoundEnabled = false
+    /// Test seam for the sound; production plays the system Pop.
+    var playRefreshSound: () -> Void = { NSSound(named: "Pop")?.play() }
+    private var refreshFeedbackWorkItem: DispatchWorkItem?
     private var groupingActive: Bool { groupsByProject && !isCollapsed }
 
     private let column = NSStackView()
@@ -145,6 +151,11 @@ final class VerticalTabsSidebarView: NSView {
     var actionButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
+    var refreshFeedbackShownForTesting: Bool { refreshFeedbackWorkItem != nil }
+    func clearRefreshFeedbackForTesting() {
+        refreshFeedbackWorkItem?.cancel()
+        refreshFeedbackWorkItem = nil
+    }
 #endif
 
     var rowOrderForTesting: [ObjectIdentifier] { rows.map(\.id) }
@@ -427,7 +438,29 @@ final class VerticalTabsSidebarView: NSView {
     }
 
     @objc func refreshProjects() {
+        reloadProjects(withFeedback: true)
+    }
+
+    /// `feedback` is for the manual button only: a focus or timer refresh must
+    /// not chirp or flash while the reader is doing something else.
+    func reloadProjects(withFeedback feedback: Bool) {
         update(items: items)
+        guard feedback else { return }
+        if refreshVisualFeedbackEnabled { showRefreshConfirmation() }
+        if refreshSoundEnabled { playRefreshSound() }
+    }
+
+    private func showRefreshConfirmation() {
+        refreshFeedbackWorkItem?.cancel()
+        refreshButton.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
+        let work = DispatchWorkItem { [weak self] in
+            self?.refreshButton.image = NSImage(
+                systemSymbolName: "arrow.clockwise", accessibilityDescription: nil
+            )
+            self?.refreshFeedbackWorkItem = nil
+        }
+        refreshFeedbackWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
     private func layoutActionStrip() {
