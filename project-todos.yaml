@@ -2616,7 +2616,7 @@ todos:
         @Tag(.interactive)), exclude them from the branch/pre-push gate, and run
         them once after merging into main (or on explicit request) so the user is
         interrupted at most once.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [testing, performance, focus, developer-experience]
     created:
@@ -2638,3 +2638,7 @@ todos:
       - Tests/DownrightAppTests/NativeUIDriverTests.swift
       - Tests/DownrightAppTests/RealWindowPerformanceTests.swift
       - Tests/NativeUITestBridge
+    updated:
+      date: '2026-12-21'
+      time: 20:12:34
+      timezone: +01:00

@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - faster-non-interrupting-tests
         - settings-shortcut-crashes-app
         - code-block-duplicate-copy-control
         - code-block-bottom-border
@@ -24,7 +23,8 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos: []
+      todos:
+        - faster-non-interrupting-tests
       wip_limit: 3
       started: true
     - name: done
