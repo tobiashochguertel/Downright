@@ -85,6 +85,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Theme and appearance resolve centrally.** Activating an open document no
+  longer re-applies the appearance it was created under, which could flip the
+  window between light and dark when switching documents in the sidebar.
+  Every document resolves the same theme and current window appearance.
 - **One copy control per code block.** Hovering a fenced code block no longer
   paints a second, smaller copy button under the closing rule; the copy target
   lives on the opening fence only, and clicking the closing band just places
