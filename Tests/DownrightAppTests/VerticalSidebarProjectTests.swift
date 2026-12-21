@@ -334,4 +334,32 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.sections.count == 1)
         #expect(sidebar.sections.first?.isProject == false)
     }
+    @Test func activatingARowClearsThePreviousRowsHoverHighlight() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md", active: true),
+            item(try writeDocument("two.md", in: project), tokens: &tokens, title: "two.md"),
+        ]
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.update(items: items)
+
+        sidebar.setRowHoveredForTesting(items[0].id, true)
+        #expect(sidebar.isRowHoveredForTesting(items[0].id))
+
+        func reactivated(_ item: OpenDocumentsModel.Item, _ active: Bool) -> OpenDocumentsModel.Item {
+            OpenDocumentsModel.Item(
+                id: item.id, title: item.title, subtitle: item.subtitle,
+                url: item.url, isActive: active
+            )
+        }
+        sidebar.update(items: [reactivated(items[0], false), reactivated(items[1], true)])
+
+        #expect(!sidebar.isRowHoveredForTesting(items[0].id),
+                "the previous row kept its grey hover fill beside the new active row")
+        sidebar.setRowHoveredForTesting(items[0].id, true)
+        #expect(sidebar.isRowHoveredForTesting(items[0].id), "hover still works after the switch")
+    }
 }

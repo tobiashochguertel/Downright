@@ -88,6 +88,9 @@ final class VerticalTabsSidebarView: NSView {
     private var rows: [VerticalTabRowView] = []
     private var headers: [String: ProjectSectionHeaderView] = [:]
     private var collapsedSections: Set<String> = []
+    /// The active document as of the last refresh, so a switch clears the
+    /// hover highlight left on the previous row.
+    private var lastActiveID: ObjectIdentifier?
     private var groupingActive: Bool { groupsByProject && !isCollapsed }
 
     private let column = NSStackView()
@@ -145,6 +148,12 @@ final class VerticalTabsSidebarView: NSView {
     var actionButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
+    func setRowHoveredForTesting(_ id: ObjectIdentifier, _ hovered: Bool) {
+        rows.first { $0.id == id }?.setHoveredForTesting(hovered)
+    }
+    func isRowHoveredForTesting(_ id: ObjectIdentifier) -> Bool {
+        rows.first { $0.id == id }?.isHoveredForTesting ?? false
+    }
 #endif
 
     var rowOrderForTesting: [ObjectIdentifier] { rows.map(\.id) }
@@ -283,6 +292,17 @@ final class VerticalTabsSidebarView: NSView {
             row.widthConstraint = width
         }
         rows = nextRows
+        if let active = nextRows.first(where: { $0.item.isActive })?.id {
+            if active != lastActiveID {
+                // The pointer may still rest over the row we just left; its
+                // grey hover fill beside the new blue active row reads as two
+                // selections. It comes back on the next mouse-enter.
+                for row in nextRows where row.id != active { row.clearHoverHighlight() }
+                lastActiveID = active
+            }
+        } else {
+            lastActiveID = nil
+        }
 
         var orderedViews: [NSView] = []
         var liveHeaderIDs: Set<String> = []
@@ -610,6 +630,13 @@ private final class ProjectSectionHeaderView: NSView {
     override func mouseDown(with event: NSEvent) { onToggle?(sectionID) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    func clearHoverHighlight() { isHovered = false }
+
+#if DEBUG
+    func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }
+    var isHoveredForTesting: Bool { isHovered }
+#endif
+
     private func applyStyle() {
         titleLabel.textColor = styleSheet.textSecondary
         countLabel.textColor = styleSheet.textFaint
@@ -825,6 +852,13 @@ private final class VerticalTabRowView: NSView {
     @objc private func closeTab(_ sender: Any?) {
         onClose?(id)
     }
+
+    func clearHoverHighlight() { isHovered = false }
+
+#if DEBUG
+    func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }
+    var isHoveredForTesting: Bool { isHovered }
+#endif
 
     private func applyStyle() {
         titleLabel.textColor = styleSheet.text
