@@ -1249,3 +1249,7 @@
 "Clicking or selecting inside a Mermaid or PlantUML diagram leaves it rendered. Typing in it still shows the source; Source view remains available." = "在 Mermaid 或 PlantUML 图表内部点击或选择时保持渲染。在其中输入时仍显示源码；“源码”视图仍然可用。";
 "Sort projects alphabetically" = "按字母顺序排列项目";
 "Sort projects by first opened" = "按首次打开顺序排列项目";
+"Show refresh feedback" = "显示刷新反馈";
+"Briefly acknowledge a manual Refresh in the sidebar." = "在侧边栏中短暂确认手动刷新。";
+"Play a sound when refreshing" = "刷新时播放声音";
+"Use a short system sound for a manual Refresh." = "手动刷新时播放简短的系统声音。";

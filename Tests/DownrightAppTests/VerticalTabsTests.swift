@@ -71,7 +71,9 @@ struct VerticalTabsTests {
         let sidebar = try #require(controller.verticalTabsSidebar)
 
         #expect(!sidebar.isHidden)
-        #expect(abs(sidebar.frame.width - 220) < 1)
+        #expect(abs(sidebar.frame.width - VerticalTabsSidebarView.clampedWidth(
+            Preferences.shared.values.verticalTabsSidebarWidth
+        )) < 1)
 
         Preferences.shared.update { $0.verticalTabsCollapsed = true }
         window.layoutIfNeeded()
@@ -157,6 +159,8 @@ struct VerticalTabsTests {
         #expect(defaults.verticalSidebarRefreshAfterTimer == false)
         #expect(defaults.verticalSidebarRefreshIntervalSeconds == 30)
         #expect(defaults.verticalSidebarRefreshButtonPosition == .top)
+        #expect(defaults.verticalSidebarRefreshVisualFeedback == true)
+        #expect(defaults.verticalSidebarRefreshSound == false)
 
         var values = Preferences.Values()
         values.groupVerticalTabsByProject = true
@@ -165,6 +169,8 @@ struct VerticalTabsTests {
         values.verticalSidebarRefreshAfterTimer = true
         values.verticalSidebarRefreshIntervalSeconds = 7
         values.verticalSidebarRefreshButtonPosition = .bottom
+        values.verticalSidebarRefreshVisualFeedback = false
+        values.verticalSidebarRefreshSound = true
         let decoded = try JSONDecoder().decode(
             Preferences.Values.self, from: JSONEncoder().encode(values)
         )
@@ -174,6 +180,8 @@ struct VerticalTabsTests {
         #expect(decoded.verticalSidebarRefreshAfterTimer)
         #expect(decoded.verticalSidebarRefreshIntervalSeconds == 7)
         #expect(decoded.verticalSidebarRefreshButtonPosition == .bottom)
+        #expect(decoded.verticalSidebarRefreshVisualFeedback == false)
+        #expect(decoded.verticalSidebarRefreshSound == true)
 
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }

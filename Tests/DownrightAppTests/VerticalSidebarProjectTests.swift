@@ -303,8 +303,9 @@ struct VerticalSidebarProjectTests {
             $0.verticalSidebarRefreshAfterTimer = true
         }
         let rows = PreferencesForms.projectGrouping()
-        // Header, opt-in, order, button position, focus, timer, interval.
-        #expect(rows.count == 7)
+        // Header, opt-in, order, button position, focus, timer, visual,
+        // sound, interval.
+        #expect(rows.count == 9)
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false
@@ -404,5 +405,29 @@ struct VerticalSidebarProjectTests {
                 "the previous row kept its grey hover fill beside the new active row")
         sidebar.setRowHoveredForTesting(items[0].id, true)
         #expect(sidebar.isRowHoveredForTesting(items[0].id), "hover still works after the switch")
+    }
+
+    @Test func refreshFeedbackIsConfigurableAndManualOnly() {
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        var sounds = 0
+        sidebar.playRefreshSound = { sounds += 1 }
+        sidebar.refreshVisualFeedbackEnabled = true
+        sidebar.refreshSoundEnabled = false
+
+        sidebar.reloadProjects(withFeedback: true)
+        #expect(sidebar.refreshFeedbackShownForTesting)
+        #expect(sounds == 0, "sound is off by default")
+
+        sidebar.refreshSoundEnabled = true
+        sidebar.reloadProjects(withFeedback: true)
+        #expect(sounds == 1)
+
+        sidebar.reloadProjects(withFeedback: false)
+        #expect(sounds == 1, "automatic refreshes stay quiet")
+
+        sidebar.clearRefreshFeedbackForTesting()
+        sidebar.refreshVisualFeedbackEnabled = false
+        sidebar.reloadProjects(withFeedback: true)
+        #expect(!sidebar.refreshFeedbackShownForTesting, "visual feedback can be turned off")
     }
 }
