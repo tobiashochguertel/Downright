@@ -2462,7 +2462,7 @@ todos:
         window focus, timer, preference change) and prove that the document set and
         order are invariant. The workspace's document list must be untouched; only
         the sidebar presentation changes.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, project-grouping, refresh, workspace, bug]
     created:
@@ -2483,8 +2483,14 @@ todos:
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:53:46
+      time: 23:55:20
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:55:20
+          timezone: +01:00
+        text: 'Verified on branch fix/refresh-keeps-open-documents (NOT merged yet): VerticalSidebarProjectTests proves the document set, order and active document survive refresh, a project losing .git moves to Non-project, and a new .git is detected. No production change was needed.'
   - id: refresh-action-feedback
     title: Give Refresh audible and visible feedback, configurable in Settings
     description:

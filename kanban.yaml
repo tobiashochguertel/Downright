@@ -12,7 +12,6 @@ board:
       wip_limit: 20
     - name: in-progress
       todos:
-        - refresh-must-not-lose-open-documents
         - header-colors-follow-window-appearance
         - sidebar-shows-two-active-rows
         - refresh-action-feedback
@@ -75,5 +74,6 @@ board:
         - list-marker-shifts-on-inline-code-hover
         - link-text-rendered-as-inline-code
         - theme-resolved-per-document-not-central
+        - refresh-must-not-lose-open-documents
       started: true
       finished: true
