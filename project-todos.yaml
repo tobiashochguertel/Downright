@@ -2083,7 +2083,7 @@ todos:
         the last window and triggers the close behaviour are the candidates. The
         shortcut must always open or focus Settings and never terminate the app or
         close a document.
-    status: in-progress
+    status: done
     priority: high
     tags: [settings, crash, keyboard, menu, bug]
     created:
@@ -2108,9 +2108,14 @@ todos:
           time: 20:12:52
           timezone: +01:00
         text: 'Confirmed from the .ips reports: the crash is containerTextView force-unwrapping a nil primaryContainer, reached from commandContext during menu validation. Tracked in detail as menu-validation-crashes-on-released-surfaces; fix both together.'
+      - date:
+          date: '2026-12-21'
+          time: 22:29:18
+          timezone: +01:00
+        text: 'Verified on branch fix/settings-shortcut-released-surfaces (fb1a31d, NOT merged yet): the crash was the containerTextView nil unwrap during menu validation, already fixed by menu-validation-crashes-on-released-surfaces. Added a regression that validates every Downright menu item twice against a released controller. Full source gate: 1034 tests in 131 suites. Branch waits for the batch merge.'
     updated:
       date: '2026-12-21'
-      time: 22:16:25
+      time: 22:29:18
       timezone: +01:00
   - id: menu-validation-crashes-on-released-surfaces
     title: Stop menu validation crashing when a document's surfaces are released

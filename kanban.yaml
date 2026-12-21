@@ -22,8 +22,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - settings-shortcut-crashes-app
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - sidebar-icon-action-buttons
         - sidebar-header-right-border-gap
         - faster-non-interrupting-tests
+        - settings-shortcut-crashes-app
       started: true
       finished: true
