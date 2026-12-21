@@ -44,8 +44,18 @@ struct ClickStabilityTests {
         return lines.joined(separator: "\n")
     }
 
-    private static func harness() -> (MarkdownContainerView, MarkdownTextView, String) {
-        let text = document()
+    /// Headings large enough that revealing their markers changes their line
+    /// count near the wrap boundary.
+    private static func headingDocument() -> String {
+        (0..<60).map { index in
+            "## Heading \(index) with `inline code` and enough trailing words to sit near the wrap boundary when the markers reveal themselves\n\nPlain paragraph \(index) after the heading."
+        }.joined(separator: "\n\n")
+    }
+
+    private static func harness(
+        text: String? = nil
+    ) -> (MarkdownContainerView, MarkdownTextView, String) {
+        let text = text ?? document()
         let storage = NSTextStorage(string: text)
         let sheet = StyleSheet(
             theme: .fallback, appearance: NSAppearance(named: .aqua) ?? .currentDrawing())
@@ -161,6 +171,42 @@ struct ClickStabilityTests {
         click(view, at: ns.range(of: "Paragraph 2 carries").location + 4)
         #expect(markerIsLaidOut(), "the marker stayed on screen after the caret left")
         #expect(markerIsHidden(), "the marker did not re-hide when the caret left")
+    }
+
+    @Test("leaving inline code keeps the clicked line still")
+    func leavingInlineCodeKeepsTheClickedLineStill() throws {
+        let (container, view, text) = Self.harness(text: Self.headingDocument())
+        let clip = container.scrollView.contentView
+        let ns = text as NSString
+
+        // Put the caret inside an inline code span above the target: leaving
+        // it re-hides the backticks and removes the code span's layout air.
+        let paragraph = ns.range(of: "Heading 20 with").location
+        let code = ns.range(
+            of: "`inline code`", options: [],
+            range: NSRange(location: paragraph, length: ns.length - paragraph)
+        )
+        click(view, at: code.location + 3)
+
+        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: 1200))
+        container.scrollView.reflectScrolledClipView(clip)
+
+        let targetHeading = ns.range(of: "Heading 30 with").location
+        let target = ns.range(
+            of: "`inline code`", options: [],
+            range: NSRange(location: targetHeading, length: ns.length - targetHeading)
+        ).location + 3
+        let before = try #require(view.rect(forOffset: target))
+        let screenYBefore = before.minY - clip.bounds.origin.y
+
+        click(view, at: target)
+
+        let after = try #require(view.rect(forOffset: target))
+        let screenYAfter = after.minY - clip.bounds.origin.y
+        #expect(
+            abs(screenYAfter - screenYBefore) < 1.0,
+            "the clicked line moved \(screenYAfter - screenYBefore)pt on screen"
+        )
     }
 
     @Test("clicking does not scroll the viewport")
