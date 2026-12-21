@@ -4,6 +4,7 @@ board:
       todos: []
     - name: next
       todos:
+        - faster-non-interrupting-tests
         - settings-shortcut-crashes-app
         - code-block-duplicate-copy-control
         - code-block-bottom-border

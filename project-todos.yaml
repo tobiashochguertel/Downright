@@ -2597,3 +2597,44 @@ todos:
       - Sources/DownrightApp/Support/Commands.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
+  - id: faster-non-interrupting-tests
+    title: Make the test suite faster and stop interrupting the user
+    description:
+      short: |
+        The full gate takes minutes, and some tests take the mouse, keyboard or
+        focus while I am working. Profile the suite, make it faster, tag the tests
+        that need the real display/focus, and defer those until after a merge.
+      long: |
+        Measure per-suite durations and identify the slowest and the
+        focus-taking tests (real-window, UI driver, session restore, performance
+        and Quick Look probes). Reduce redundant app/window setup, share fixtures,
+        parallelize suites that are safe, and replace real-display interaction with
+        headless seams where the test does not need the display. Tests must never
+        activate NSApp or make their window key - UIDriver/WindowInput already
+        assert this, so find the tests that bypass it. Introduce a tag or trait for
+        tests that genuinely need the display or system focus (for example
+        @Tag(.interactive)), exclude them from the branch/pre-push gate, and run
+        them once after merging into main (or on explicit request) so the user is
+        interrupted at most once.
+    status: todo
+    priority: medium
+    tags: [testing, performance, focus, developer-experience]
+    created:
+      date: "2026-12-21"
+      time: "18:00:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A per-suite timing report identifies the slowest suites, and the gate's wall time is recorded before and after the improvement.
+      - Tests that need the real display or system focus are tagged and excluded by default; the documented command to run them exists and a normal gate run never steals focus, mouse or keyboard.
+      - The deferred interactive set runs once after a merge (or explicitly) and its result is recorded.
+      - Coverage does not shrink silently: the default gate skips exactly the tagged interactive set.
+      - A target for the non-interactive gate (for example under two minutes on this Mac) is stated and measured.
+    related_files:
+      - Scripts/check.sh
+      - Scripts/test.sh
+      - mise.toml
+      - Tests/DownrightAppTests/UIDriver.swift
+      - Tests/DownrightAppTests/NativeUIDriverTests.swift
+      - Tests/DownrightAppTests/RealWindowPerformanceTests.swift
+      - Tests/NativeUITestBridge
