@@ -2096,7 +2096,7 @@ todos:
         wrapped in backticks is code. Keep path interactivity where it does not
         fight the link, and keep `[`code`](url)` as both code and link. Footnote
         references and other reference marks must stay as they are.
-    status: todo
+    status: in-progress
     priority: low
     tags: [render, inline-code, link, path-token, typography, bug]
     created:
@@ -2115,6 +2115,10 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView+Interaction.swift
       - Tests/MarkdownRenderTests/NativeLinkActivationTests.swift
       - Tests/MarkdownCoreTests/ExtensionTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 23:24:45
+      timezone: +01:00
   - id: settings-shortcut-crashes-app
     title: Cmd+, must open Settings instead of crashing or closing Downright
     description:
