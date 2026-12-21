@@ -2005,7 +2005,7 @@ todos:
         hovered, selected or edited. The screenshot also shows `flip-audio-format`
         not looking like proper inline code; that is the same family as
         inline-code-half-rendered-after-table-or-paren and should be checked there.
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, inline-code, list, hover, layout, bug]
     created:
@@ -2026,8 +2026,14 @@ todos:
       - Tests/MarkdownRenderTests/ListOrnamentTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:22:41
+      time: 23:24:28
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:24:28
+          timezone: +01:00
+        text: 'Verified on branch fix/list-marker-inline-code-hover (NOT merged yet): the layout-neutral reveal fixed it. ListMarkerHoverTests assert the ornament frame AND the marker drawn x are unchanged after caret reveal, hover and selection of the inline code. Focused test green; the batch run on main validates the merged state.'
   - id: code-block-bottom-border
     title: Explain and fix the unexplained bottom border under fenced code blocks
     description:
