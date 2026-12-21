@@ -2599,7 +2599,7 @@ todos:
         which, then make the active highlight exclusive and the hover state clearly
         transient (cleared on activation, mouse exit and scroll). Keep the in-place
         row reuse that fixed the earlier selection hang.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, tabs, highlight, hover, bug]
     created:
@@ -2620,8 +2620,14 @@ todos:
       - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:53:47
+      time: 23:58:06
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:58:06
+          timezone: +01:00
+        text: 'Fixed on branch fix/sidebar-single-active-row (NOT merged yet): when the active document changes the sidebar clears the hover highlight on every other row, so only the active row carries a highlight. VerticalSidebarProjectTests cover the clear and that hover works again afterwards.'
   - id: document-open-order-badge-and-sort
     title: Number documents by opening order with a sidebar badge and sort control
     description:
