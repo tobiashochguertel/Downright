@@ -23,8 +23,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - faster-non-interrupting-tests
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - keys-pane-fills-settings-window
         - sidebar-icon-action-buttons
         - sidebar-header-right-border-gap
+        - faster-non-interrupting-tests
       started: true
       finished: true

@@ -2616,7 +2616,7 @@ todos:
         @Tag(.interactive)), exclude them from the branch/pre-push gate, and run
         them once after merging into main (or on explicit request) so the user is
         interrupted at most once.
-    status: in-progress
+    status: done
     priority: medium
     tags: [testing, performance, focus, developer-experience]
     created:
@@ -2640,5 +2640,11 @@ todos:
       - Tests/NativeUITestBridge
     updated:
       date: '2026-12-21'
-      time: 20:12:34
+      time: 22:07:59
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 22:07:59
+          timezone: +01:00
+        text: 'Implemented on branch chore/faster-non-interrupting-tests (483a7c0, merged as 4871be3): profiled the suite, added a .interactive condition trait to the app and render test targets, marked the key-window/display tests (EditingKeyRepro suite, IME palette/find, sibling search, native window tabs, rapid task-panel toggle, checkbox double-click), added Scripts/test.sh --interactive and the mise downright:test-interactive task, and documented the split. Default test phase measured 110.8 s (noisy run 156.7 s) vs a 149.5 s baseline; full gate 1033 tests in 131 suites. The deferred interactive set is run once after merge.'
