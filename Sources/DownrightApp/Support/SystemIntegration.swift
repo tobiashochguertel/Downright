@@ -205,28 +205,52 @@ enum SystemIntegration {
     ///
     /// A welcome panel that opens a password box is a welcome panel people
     /// cancel, so this looks for a directory that is already writable instead
-    /// of escalating.  `/usr/local/bin` is the conventional home and is
-    /// group-writable on a Mac whose owner is an admin; the Homebrew prefix and
-    /// `~/.local/bin` cover the rest.
-    static func commandLineDestination() -> CommandLineTarget? {
-        let manager = FileManager.default
-        let onPath = loginPathDirectories()
+    /// of escalating.  It also prefers a directory the reader's login shell
+    /// actually searches: writing a link into a writable folder that is not on
+    /// PATH produces a "success" the terminal then contradicts, which is what
+    /// happened when Homebrew's bin was picked merely because it was writable
+    /// on a Mac where Downright did not come from Homebrew.
+    static func commandLineDestination(
+        searchDirectories: [URL] = commandLineSearchDirectories,
+        loginPath: Set<String> = loginPathDirectories(),
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        appBundlePath: String = Bundle.main.bundleURL.path,
+        isDirectory: (URL) -> Bool = { url in
+            var flag: ObjCBool = false
+            return FileManager.default.fileExists(atPath: url.path, isDirectory: &flag) && flag.boolValue
+        },
+        isWritable: (URL) -> Bool = { FileManager.default.isWritableFile(atPath: $0.path) },
+        createDirectory: (URL) throws -> Void = {
+            try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true)
+        }
+    ) -> CommandLineTarget? {
+        let localBin = homeDirectory.appendingPathComponent(".local/bin")
+        let onPath = { (url: URL) in loginPath.contains(url.path) }
+        // Only an app that actually lives under a Homebrew prefix may write
+        // into that prefix's bin.  A bundle dragged into /Applications has no
+        // business owning files in Homebrew's directory.
+        let homebrewPrefixes = ["/opt/homebrew", "/usr/local"]
+        let cameFromHomebrew = homebrewPrefixes.contains { appBundlePath.hasPrefix($0 + "/") }
+        func eligible(_ url: URL) -> Bool {
+            cameFromHomebrew || url.path != "/opt/homebrew/bin"
+        }
+        func usable(_ url: URL) -> Bool { isDirectory(url) && isWritable(url) && eligible(url) }
 
-        for directory in commandLineSearchDirectories {
-            var isDirectory: ObjCBool = false
-            guard manager.fileExists(atPath: directory.path, isDirectory: &isDirectory),
-                  isDirectory.boolValue,
-                  manager.isWritableFile(atPath: directory.path)
-            else { continue }
-            return CommandLineTarget(directory: directory, isOnPath: onPath.contains(directory.path))
+        var ordered = searchDirectories.filter { usable($0) && onPath($0) }
+        // `~/.local/bin` is the normal home of a non-Homebrew install and may
+        // be created on the reader's behalf when the shell already looks there.
+        if !ordered.contains(localBin), onPath(localBin),
+           isDirectory(localBin) || (try? createDirectory(localBin)) != nil {
+            ordered.append(localBin)
+        }
+        ordered += searchDirectories.filter { usable($0) && !ordered.contains($0) }
+        if ordered.isEmpty,
+           isDirectory(localBin) || (try? createDirectory(localBin)) != nil {
+            ordered.append(localBin)
         }
 
-        // Nothing that exists is writable.  `~/.local/bin` is the one place we
-        // may create on the user's behalf.
-        let fallback = manager.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
-        guard (try? manager.createDirectory(at: fallback, withIntermediateDirectories: true)) != nil
-        else { return nil }
-        return CommandLineTarget(directory: fallback, isOnPath: onPath.contains(fallback.path))
+        guard let directory = ordered.first else { return nil }
+        return CommandLineTarget(directory: directory, isOnPath: onPath(directory))
     }
 
     /// True when a `down` symlink somewhere on the search path already points

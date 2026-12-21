@@ -1063,6 +1063,9 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.groupsByProject = Preferences.shared.values.groupVerticalTabsByProject
         verticalTabsSidebar.projectSortOrder = Preferences.shared.values.verticalSidebarProjectSort
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
+        verticalTabsSidebar.onSortOrderChange = { order in
+            Preferences.shared.update { $0.verticalSidebarProjectSort = order }
+        }
         horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
         horizontalTabsBar.onSelect = { id in

@@ -228,6 +228,66 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.sections.first?.isProject == true)
     }
 
+    @Test func theActionStripIsIconOnlyAndSortsFromTheSidebar() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("b.md", in: beta), tokens: &tokens, title: "b.md"),
+            item(try writeDocument("a.md", in: alpha), tokens: &tokens, title: "a.md"),
+        ]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        #expect(sidebar.sections.map(\.title) == ["Beta", "Alpha"])
+        #expect(sidebar.actionButtonCountForTesting == 2)
+        let titles = sidebar.actionButtonTitlesForTesting
+        #expect(titles.allSatisfy { $0.isEmpty },
+                "the actions are icons, not text")
+        #expect(!sidebar.actionStripIsHiddenForTesting)
+
+        var reported: ProjectSortOrder?
+        sidebar.onSortOrderChange = { reported = $0 }
+        sidebar.toggleSortForTesting()
+        #expect(sidebar.projectSortOrder == .alphabetical)
+        #expect(reported == .alphabetical)
+        #expect(sidebar.sections.map(\.title) == ["Alpha", "Beta"])
+
+        // The rail has no room for actions and stays flat.
+        sidebar.isCollapsed = true
+        #expect(sidebar.actionStripIsHiddenForTesting)
+        sidebar.isCollapsed = false
+        sidebar.groupsByProject = false
+        #expect(sidebar.actionStripIsHiddenForTesting)
+    }
+
+    @Test func headersAndRowsReachTheSidebarEdge() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md")]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.frame = NSRect(x: 0, y: 0, width: 220, height: 400)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        sidebar.layoutSubtreeIfNeeded()
+
+        let section = try #require(sidebar.sections.first)
+        let header = try #require(sidebar.sectionHeaderViewForTesting(section.id))
+        let headerFrame = header.convert(header.bounds, to: sidebar)
+        #expect(abs(headerFrame.maxX - sidebar.bounds.maxX) < 1,
+                "a 6 pt sliver shows between the header and the sidebar border")
+
+        let row = try #require(sidebar.rowViewForTesting(items[0].id))
+        let rowFrame = row.convert(row.bounds, to: sidebar)
+        #expect(abs(rowFrame.maxX - sidebar.bounds.maxX) < 1)
+    }
+
     @Test func settingsExposeGroupingOptionsOnlyWhenEnabled() {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }

@@ -115,6 +115,80 @@ struct DefaultApplicationClaimTests {
     }
 }
 
+// MARK: - Command line install location
+
+@Suite("Command line install destination")
+struct CommandLineDestinationTests {
+    private let homebrew = URL(fileURLWithPath: "/opt/homebrew/bin")
+    private let systemBin = URL(fileURLWithPath: "/usr/local/bin")
+    private let localBin = URL(fileURLWithPath: "/Users/reader/.local/bin")
+    private let home = URL(fileURLWithPath: "/Users/reader")
+
+    private func destination(
+        onPath: [URL] = [],
+        writable: [URL] = [],
+        existing: [URL] = [],
+        creatable: Bool = true,
+        bundle: String = "/Applications/Downright.app"
+    ) -> SystemIntegration.CommandLineTarget? {
+        SystemIntegration.commandLineDestination(
+            searchDirectories: [systemBin, homebrew, localBin],
+            loginPath: Set(onPath.map(\.path)),
+            homeDirectory: home,
+            appBundlePath: bundle,
+            isDirectory: { existing.contains($0) },
+            isWritable: { writable.contains($0) },
+            createDirectory: { _ in
+                if !creatable { throw CocoaError(.fileWriteNoPermission) }
+            }
+        )
+    }
+
+    @Test func prefersAPathVisibleDirectoryOverHomebrew() throws {
+        let target = try #require(destination(
+            onPath: [localBin], writable: [homebrew, localBin], existing: [homebrew, localBin]
+        ))
+        #expect(target.directory == localBin)
+        #expect(target.isOnPath)
+    }
+
+    /// The reported bug: Downright came from a DMG, yet the link went into
+    /// Homebrew's bin because that folder happened to be writable.
+    @Test func aNonHomebrewAppNeverInstallsIntoHomebrew() throws {
+        let target = try #require(destination(
+            onPath: [], writable: [homebrew], existing: [homebrew]
+        ))
+        #expect(target.directory != homebrew)
+        #expect(target.directory == localBin)
+    }
+
+    @Test func aHomebrewAppMayUseItsOwnPrefix() throws {
+        let target = try #require(destination(
+            onPath: [homebrew], writable: [homebrew], existing: [homebrew],
+            bundle: "/opt/homebrew/Caskroom/downright/1.0/Downright.app"
+        ))
+        #expect(target.directory == homebrew)
+        #expect(target.isOnPath)
+    }
+
+    @Test func anOnPathSystemDirectoryWinsOverAnOffPathUserDirectory() throws {
+        let target = try #require(destination(
+            onPath: [systemBin], writable: [systemBin, localBin], existing: [systemBin, localBin]
+        ))
+        #expect(target.directory == systemBin)
+    }
+
+    @Test func createsTheUserDirectoryWhenNothingExists() throws {
+        let target = try #require(destination())
+        #expect(target.directory == localBin)
+        #expect(!target.isOnPath)
+    }
+
+    @Test func noWritableOrCreatableDirectoryMeansNoTarget() {
+        #expect(destination(creatable: false) == nil)
+    }
+}
+
 // MARK: - Tour retirement
 
 @Suite("Start window tour retirement")

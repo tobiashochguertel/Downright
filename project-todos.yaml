@@ -1575,7 +1575,7 @@ todos:
         explicitly chooses it. Existing links into this bundle in other candidate
         directories should be repaired or offered for cleanup rather than left to
         shadow the new link.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [cli, install, system, bug]
     created:
@@ -1596,6 +1596,10 @@ todos:
       - Sources/DownrightApp/Integrations/AgentIntegration.swift
       - Scripts/install.sh
       - Tests/DownrightAppTests/SystemIntegrationTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:38:03
+      timezone: +01:00
   - id: keys-pane-fills-settings-window
     title: Make the Keys tab's shortcut table use the Settings window's width and height
     description:
@@ -1615,7 +1619,7 @@ todos:
         height above the hint and footer, and make the table columns share the
         available width so resizing the Settings window resizes the table. The
         recorder, double-click, reset and search behaviour must not change.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [settings, keys, layout, ui, bug]
     created:
@@ -1634,6 +1638,10 @@ todos:
       - Sources/DownrightApp/Support/Commands.swift
       - Tests/DownrightAppTests/LocalizationTests.swift
       - Tests/DownrightAppTests/KeybindingsPaneLayoutTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:41:17
+      timezone: +01:00
   - id: sidebar-icon-action-buttons
     title: Make the sidebar action strip icon buttons, with Refresh and project sorting
     description:
@@ -1652,7 +1660,7 @@ todos:
         arranged in a stack so further actions (collapse all, filter, …) can be
         appended without touching the layout. Buttons must update their symbol and
         tooltip when the underlying state changes.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, ui, settings]
     created:
@@ -1672,6 +1680,10 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:46:47
+      timezone: +01:00
   - id: sidebar-header-right-border-gap
     title: Close the gap between the sidebar header and its right border
     description:
@@ -1689,7 +1701,7 @@ todos:
         only the intended text inset), so the header and the document rows line up
         with the separator with no seam. Check both left and right placements, the
         expanded and collapsed states, and after resizing the sidebar.
-    status: todo
+    status: in-progress
     priority: low
     tags: [sidebar, vertical-tabs, project-grouping, layout, ui]
     created:
@@ -1705,6 +1717,10 @@ todos:
       - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:52:56
+      timezone: +01:00
   - id: code-block-duplicate-copy-control
     title: Draw one copy control when hovering a fenced code block
     description:

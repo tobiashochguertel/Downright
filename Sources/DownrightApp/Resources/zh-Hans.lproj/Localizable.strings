@@ -1224,7 +1224,6 @@
 "Non-project" = "非项目";
 "Refresh" = "刷新";
 "Refresh project groups" = "刷新项目分组";
-"Re-scan open documents for their Git project" = "重新扫描打开的文档所属的 Git 项目";
 "Collapsed" = "已折叠";
 "Expanded" = "已展开";
 "Expand project" = "展开项目";
@@ -1248,3 +1247,5 @@
 "Seconds between automatic project re-scans." = "自动重新扫描项目之间的秒数。";
 "Keep diagrams rendered" = "图表保持渲染";
 "Clicking or selecting inside a Mermaid or PlantUML diagram leaves it rendered. Typing in it still shows the source; Source view remains available." = "在 Mermaid 或 PlantUML 图表内部点击或选择时保持渲染。在其中输入时仍显示源码；“源码”视图仍然可用。";
+"Sort projects alphabetically" = "按字母顺序排列项目";
+"Sort projects by first opened" = "按首次打开顺序排列项目";
