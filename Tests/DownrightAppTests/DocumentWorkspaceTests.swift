@@ -135,4 +135,21 @@ struct DocumentWorkspaceTests {
             #expect(emptied)
         }
     }
+    /// The source-test host must never pull the keyboard away from the user.
+    /// `Scripts/test.sh` sets DOWNRIGHT_TEST_HOST; a direct developer run may
+    /// intentionally show real windows, so the check only runs under the gate.
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["DOWNRIGHT_TEST_HOST"] == "1",
+        "Only the source-test host suppresses activation"
+    ))
+    func activatingADocumentDoesNotActivateTheApp() throws {
+        try withRoot { root in
+            let workspace = makeWorkspace()
+            defer { workspace.window?.orderOut(nil) }
+            _ = try open("One.md", in: workspace, root: root)
+            let second = try open("Two.md", in: workspace, root: root)
+            workspace.activate(second)
+            #expect(!NSApp.isActive, "the test host took the user's focus")
+        }
+    }
 }
