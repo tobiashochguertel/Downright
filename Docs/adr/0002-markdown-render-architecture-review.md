@@ -1,6 +1,6 @@
 # ADR 0002: Markdown rendering and view architecture review
 
-- **Status:** Proposed — for owner decision
+- **Status:** Accepted (2026-12-21) — Option 3: keep the architecture and harden its seams
 - **Date:** 2026-12-21
 - **Scope:** `MarkdownRender` and the document view in `DownrightApp`
 - **Question:** Is the Markdown rendering/visualisation implementation still state of the art, or is its
