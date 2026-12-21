@@ -1907,7 +1907,7 @@ todos:
         removeInlineCodeArtifacts() range is too wide, or an inline-code band that
         is computed but not painted. The blue hover underline is tracked separately
         (hover-underline-above-inline-code).
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, inline-code, decoration, table, bug]
     created:
@@ -1929,8 +1929,14 @@ todos:
       - Tests/MarkdownRenderTests/DecorationTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:14:49
+      time: 23:22:15
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:22:15
+          timezone: +01:00
+        text: 'Verified on branch fix/inline-code-half-rendered-after-table-or-paren (NOT merged yet): the layout-neutral reveal (inline code markers never shown at the caret) fixed it. InlineCodeRevealTests pin the sentence in plain prose, after a code block and after a table: code marker on the content, both backticks hidden at the caret, exactly one pill. Full source gate: 1034 tests in 131 suites.'
   - id: viewport-jumps-when-leaving-inline-code
     title: Keep the document still when the caret leaves a rendered inline code span
     description:
