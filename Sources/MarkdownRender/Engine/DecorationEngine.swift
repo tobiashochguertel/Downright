@@ -922,19 +922,17 @@ public final class DecorationEngine {
                 // §8.4: the engine marks it; only the app knows whether the
                 // file is there, so `drPathExists` starts optimistic and the
                 // view refines it through the delegate.
-                var attributes: [NSAttributedString.Key: Any] = [
+                //
+                // A path is not inline code.  It used to carry the same
+                // `.drInlineCode` marker, mono face and reserved air, so a bare
+                // `flip-audio-format.swift` in a heading read as code while the
+                // backticked span beside it was ignored.  The path keeps its
+                // own affordance (existence state, hover, activation).
+                apply([
                     .drPathToken: token,
                     .drPathExists: true,
                     .foregroundColor: styleSheet.textSecondary,
-                ]
-                if !discardsTypography {
-                    attributes[.drInlineCode] = true
-                    attributes.merge(
-                        styleSheet.inlineCodeFontAttributes(blockPointSize: blockFont.pointSize),
-                        uniquingKeysWith: { _, new in new }
-                    )
-                }
-                apply(attributes, to: span.range, state: &state)
+                ], to: span.range, state: &state)
             case .footnoteReference(let identifier):
                 // The raised baseline survives into Source — only the smaller
                 // face is overwritten — so the offset is still measured from

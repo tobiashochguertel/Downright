@@ -85,6 +85,11 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Bare paths are no longer styled as inline code.** A recognised path keeps
+  its existence state, hover and activation, but no longer borrows the inline
+  code marker, mono face or reserved air. In a heading such as
+  `## flip-audio-format.swift → `~/.local/bin/flip-audio-format`` only the
+  backticked span reads as code.
 - **External rewrites no longer draw the previous text over the new one.** When
   an agent or another editor rewrites an open file with a changed length, the
   renderer now re-lays out everything after the first change instead of keeping
