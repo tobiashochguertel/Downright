@@ -2519,3 +2519,43 @@ todos:
       - Sources/DownrightApp/App/DocumentActivationService.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
+  - id: document-open-order-badge-and-sort
+    title: Number documents by opening order with a sidebar badge and sort control
+    description:
+      short: |
+        Users cannot tell which document was opened (and then edited by an agent)
+        first. Give each document a stable opening-order number, show it as a small
+        badge in the sidebar, and let the sidebar sort documents by it.
+      long: |
+        Assign a stable ordinal when a document first joins the workspace (CLI
+        hook, manual open or session restore) and keep it with the document even
+        when tabs are reordered. Render it as a small badge on the vertical sidebar
+        row (compact in the 46 pt rail) with an accessibility label. Extend the
+        sidebar's sort controls - today only a project-order toggle exists - to
+        choose the document order inside each section (opening order ascending or
+        descending, name, ...), persisted like the project order. Investigate where
+        the ordinal belongs: OpenDocumentsModel.Item is rebuilt from the workspace
+        on every refresh, so it needs a durable owner (workspace document state or
+        the session snapshot) rather than a view-local counter.
+    status: todo
+    priority: medium
+    tags: [sidebar, documents, badge, sorting, session, feature]
+    created:
+      date: "2026-12-21"
+      time: "17:55:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Each document has one stable opening-order number, assigned when it opens, unchanged by tab reordering, and restored with the session.
+      - The vertical sidebar shows the number as a legible badge (with an accessibility label) in expanded mode and a compact form in the rail.
+      - The sidebar sort control can order documents by that number (ascending and descending) within every section, persists the choice, and leaves the workspace/session document order untouched unless the user explicitly reorders.
+      - Project header sorting and document sorting are independent and both survive relaunch.
+      - Tests cover ordinal assignment, stability across reorder, session restore, badge rendering and both sort directions.
+    related_files:
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+      - Tests/DownrightAppTests/SessionSnapshotTests.swift
