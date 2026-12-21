@@ -1652,7 +1652,7 @@ todos:
         arranged in a stack so further actions (collapse all, filter, …) can be
         appended without touching the layout. Buttons must update their symbol and
         tooltip when the underlying state changes.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, vertical-tabs, project-grouping, ui, settings]
     created:
@@ -1672,6 +1672,10 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:46:47
+      timezone: +01:00
   - id: sidebar-header-right-border-gap
     title: Close the gap between the sidebar header and its right border
     description:

@@ -228,6 +228,42 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.sections.first?.isProject == true)
     }
 
+    @Test func theActionStripIsIconOnlyAndSortsFromTheSidebar() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("b.md", in: beta), tokens: &tokens, title: "b.md"),
+            item(try writeDocument("a.md", in: alpha), tokens: &tokens, title: "a.md"),
+        ]
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+        #expect(sidebar.sections.map(\.title) == ["Beta", "Alpha"])
+        #expect(sidebar.actionButtonCountForTesting == 2)
+        let titles = sidebar.actionButtonTitlesForTesting
+        #expect(titles.allSatisfy { $0.isEmpty },
+                "the actions are icons, not text")
+        #expect(!sidebar.actionStripIsHiddenForTesting)
+
+        var reported: ProjectSortOrder?
+        sidebar.onSortOrderChange = { reported = $0 }
+        sidebar.toggleSortForTesting()
+        #expect(sidebar.projectSortOrder == .alphabetical)
+        #expect(reported == .alphabetical)
+        #expect(sidebar.sections.map(\.title) == ["Alpha", "Beta"])
+
+        // The rail has no room for actions and stays flat.
+        sidebar.isCollapsed = true
+        #expect(sidebar.actionStripIsHiddenForTesting)
+        sidebar.isCollapsed = false
+        sidebar.groupsByProject = false
+        #expect(sidebar.actionStripIsHiddenForTesting)
+    }
+
     @Test func settingsExposeGroupingOptionsOnlyWhenEnabled() {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }

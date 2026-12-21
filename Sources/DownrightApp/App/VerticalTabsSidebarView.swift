@@ -37,8 +37,11 @@ final class VerticalTabsSidebarView: NSView {
         didSet {
             guard projectSortOrder != oldValue else { return }
             update(items: items)
+            updateSortButton()
         }
     }
+    /// Reports a sort chosen from the sidebar so the host can persist it.
+    var onSortOrderChange: ((ProjectSortOrder) -> Void)?
 
     var actionPosition: SidebarActionPosition = .top {
         didSet {
@@ -89,7 +92,9 @@ final class VerticalTabsSidebarView: NSView {
 
     private let column = NSStackView()
     private let actionStrip = NSView()
+    private let actionButtons = NSStackView()
     private let refreshButton = NSButton()
+    private let sortButton = NSButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -132,6 +137,15 @@ final class VerticalTabsSidebarView: NSView {
 
     func sectionHeaderViewForTesting(_ id: String) -> NSView? { headers[id] }
     func toggleSectionForTesting(_ id: String) { toggleSection(id) }
+
+#if DEBUG
+    var actionButtonTitlesForTesting: [String] {
+        actionButtons.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
+    }
+    var actionButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
+    var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
+    func toggleSortForTesting() { toggleSortOrder() }
+#endif
 
     var rowOrderForTesting: [ObjectIdentifier] { rows.map(\.id) }
 
@@ -351,26 +365,62 @@ final class VerticalTabsSidebarView: NSView {
 
     private func configureActionStrip() {
         actionStrip.translatesAutoresizingMaskIntoConstraints = false
-        refreshButton.translatesAutoresizingMaskIntoConstraints = false
-        refreshButton.isBordered = false
-        refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
-        refreshButton.imagePosition = .imageLeading
-        refreshButton.font = .systemFont(ofSize: 11)
-        refreshButton.title = L10n.tr("Refresh")
+        actionButtons.orientation = .horizontal
+        actionButtons.spacing = 2
+        actionButtons.translatesAutoresizingMaskIntoConstraints = false
+        actionStrip.addSubview(actionButtons)
+
+        func configure(_ button: NSButton, symbol: String, tooltip: String) {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.isBordered = false
+            button.title = ""
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            button.imagePosition = .imageOnly
+            button.toolTip = tooltip
+            button.setAccessibilityLabel(tooltip)
+            button.contentTintColor = styleSheet.textSecondary
+            button.widthAnchor.constraint(equalToConstant: 24).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            actionButtons.addArrangedSubview(button)
+        }
+
+        configure(refreshButton, symbol: "arrow.clockwise", tooltip: L10n.tr("Refresh"))
         refreshButton.target = self
         refreshButton.action = #selector(refreshProjects)
-        refreshButton.toolTip = L10n.tr("Re-scan open documents for their Git project")
         refreshButton.setAccessibilityLabel(L10n.tr("Refresh project groups"))
-        refreshButton.contentTintColor = styleSheet.textSecondary
-        actionStrip.addSubview(refreshButton)
+
+        configure(sortButton, symbol: "arrow.up.arrow.down", tooltip: "")
+        sortButton.target = self
+        sortButton.action = #selector(toggleSortOrder)
+        updateSortButton()
+
         NSLayoutConstraint.activate([
             actionStrip.heightAnchor.constraint(equalToConstant: 32),
-            refreshButton.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 10),
-            refreshButton.trailingAnchor.constraint(lessThanOrEqualTo: actionStrip.trailingAnchor, constant: -8),
-            refreshButton.centerYAnchor.constraint(equalTo: actionStrip.centerYAnchor),
-            refreshButton.heightAnchor.constraint(equalToConstant: 20),
+            actionButtons.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 8),
+            actionButtons.trailingAnchor.constraint(lessThanOrEqualTo: actionStrip.trailingAnchor, constant: -8),
+            actionButtons.centerYAnchor.constraint(equalTo: actionStrip.centerYAnchor),
         ])
         actionStrip.isHidden = true
+    }
+
+    @objc private func toggleSortOrder() {
+        projectSortOrder = projectSortOrder == .openedFirst ? .alphabetical : .openedFirst
+        onSortOrderChange?(projectSortOrder)
+    }
+
+    /// The sort button shows the order it will switch *to*, so the glyph and
+    /// tooltip always describe the next action.
+    private func updateSortButton() {
+        let alphabetical = projectSortOrder == .alphabetical
+        sortButton.image = NSImage(
+            systemSymbolName: alphabetical ? "textformat.abc" : "clock.arrow.circlepath",
+            accessibilityDescription: nil
+        )
+        let tooltip = alphabetical
+            ? L10n.tr("Sort projects by first opened")
+            : L10n.tr("Sort projects alphabetically")
+        sortButton.toolTip = tooltip
+        sortButton.setAccessibilityLabel(tooltip)
     }
 
     @objc func refreshProjects() {
@@ -393,6 +443,8 @@ final class VerticalTabsSidebarView: NSView {
     private func applyStyle() {
         layer?.backgroundColor = styleSheet.surface.cgColor
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
+        refreshButton.contentTintColor = styleSheet.textSecondary
+        sortButton.contentTintColor = styleSheet.textSecondary
     }
 
     private func updateSeparatorSide() {
