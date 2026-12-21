@@ -21,8 +21,7 @@ board:
     - name: next
       todos: []
     - name: in-progress
-      todos:
-        - menu-validation-crashes-on-released-surfaces
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -66,5 +65,6 @@ board:
         - project-grouped-sidebar-verification
         - keep-diagrams-rendered
         - vscode-workspace-setup
+        - menu-validation-crashes-on-released-surfaces
       started: true
       finished: true

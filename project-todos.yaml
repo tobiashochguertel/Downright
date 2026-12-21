@@ -2075,7 +2075,7 @@ todos:
         the surfaces present, and let commands that need a document be disabled
         instead. Audit every force-unwrap of primaryContainer/splitContainer
         reachable from menu validation, scroll and window lifecycle callbacks.
-    status: in-progress
+    status: done
     priority: high
     tags: [crash, menu, settings, workspace, bug]
     created:
@@ -2098,8 +2098,14 @@ todos:
       - Tests/DownrightAppTests/AppLayerTests.swift
     updated:
       date: '2026-12-21'
-      time: 02:57:47
+      time: 03:40:31
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 03:40:31
+          timezone: +01:00
+        text: 'Fixed on branch fix/menu-validation-released-surfaces (944b4ed, merged as a6b3067): commandContext/commandState report no document surface after inactive-surface release, breadcrumb/gutter scroll paths are guarded, and ReleasedSurfaceCommandTests cover menu validation and scroll chrome after release. The same merge includes fix/small-screen-test-frames (8eb3e2c) for pre-existing display-size-dependent tests. Full source gate: 1023 tests in 129 suites passed.'
   - id: offer-crash-reports
     title: Offer the reader a crash report instead of a silent disappearance
     description:
