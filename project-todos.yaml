@@ -2507,7 +2507,7 @@ todos:
         fire for the manual button, and the automatic focus/timer refreshes should
         stay quiet unless explicitly configured otherwise. Keep it cheap: no
         animation driver left running when idle.
-    status: in-progress
+    status: done
     priority: low
     tags: [sidebar, project-grouping, refresh, feedback, settings]
     created:
@@ -2527,9 +2527,15 @@ todos:
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-21'
-      time: 23:53:48
+      date: '2026-12-22'
+      time: 00:09:33
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 00:09:33
+          timezone: +01:00
+        text: 'Implemented on branch feat/refresh-feedback (NOT merged yet): General gains "Show refresh feedback" (default on) and "Play a sound when refreshing" (default off); the manual button shows a checkmark briefly and optionally plays a system sound, while focus/timer refreshes use the quiet path. Preferences round-trip and feedback gates are tested. Full source gate: 1036 tests in 132 suites.'
   - id: header-colors-follow-window-appearance
     title: Make the window header colours follow the window's actual appearance
     description:

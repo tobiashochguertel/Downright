@@ -11,8 +11,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - refresh-action-feedback
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - refresh-must-not-lose-open-documents
         - header-colors-follow-window-appearance
         - sidebar-shows-two-active-rows
+        - refresh-action-feedback
       started: true
       finished: true
