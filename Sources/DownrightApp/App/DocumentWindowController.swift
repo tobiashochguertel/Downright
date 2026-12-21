@@ -1939,6 +1939,7 @@ final class DocumentWindowController: NSWindowController {
     }
 
     func refreshBreadcrumb() {
+        guard hasLoadedInterface else { return }
         breadcrumbView.zoomLevel = containerTextView.zoomLevel
         let offset = containerTextView.topVisibleOffset
         let headings = markdownDocument.parsed.headings
