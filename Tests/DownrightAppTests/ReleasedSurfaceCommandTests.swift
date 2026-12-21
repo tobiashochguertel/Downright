@@ -44,6 +44,27 @@ struct ReleasedSurfaceCommandTests {
                 "a released interface reports no document surface to commands")
     }
 
+    /// The Downright menu (and Cmd+, which lives in it) crashed when a document
+    /// interface had been released. Twice, because the shortcut can be
+    /// repeated while the first Settings window is opening.
+    @Test func everyDownrightMenuItemValidatesTwiceAfterRelease() throws {
+        let (controller, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let appMenu = try #require(MainMenu.build().items.first?.submenu)
+
+        for _ in 0..<2 {
+            for item in appMenu.items where !item.isSeparatorItem {
+                _ = controller.validateMenuItem(item)
+            }
+        }
+        #expect(appMenu.items.contains {
+            MainMenu.command(for: $0) == .preferences
+        }, "the Settings item must be part of the validated menu")
+    }
+
     @Test func scrollChromeAfterReleaseDoesNotTrap() throws {
         let (controller, directory) = try makeReleasedController()
         defer {
