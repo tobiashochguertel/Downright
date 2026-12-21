@@ -2326,3 +2326,46 @@ todos:
       - Tests/MarkdownRenderTests
       - Tests/DownrightAppTests
       - Docs/adr/0002-markdown-render-architecture-review.md
+  - id: theme-resolved-per-document-not-central
+    title: Resolve the theme once centrally instead of per open document
+    description:
+      short: |
+        Switching documents in the sidebar flips the whole app between dark and
+        light. Each document keeps its own resolved appearance/style sheet instead
+        of reading one central theme value.
+      long: |
+        DocumentWindowController owns `activeStyleSheet`, initialized from
+        NSApp.effectiveAppearance when that document was constructed and
+        recomputed from `window.effectiveAppearance` on theme changes. With several
+        documents (especially restored or inactive ones whose windows were created
+        under another appearance), activating a document can install its captured
+        sheet and change every colour in the app. Theme and appearance should be one
+        central value resolved at apply time from ThemeStore plus the current system
+        or explicit appearance; no document should store and re-apply its own.
+        Investigate whether the flip comes from the window's effectiveAppearance,
+        from followsSystemAppearance, from a restored window appearance, or from
+        the inactive-surface rebuild. Switching documents must never change
+        colours, while a real light↔dark system switch must still update every
+        open document.
+    status: todo
+    priority: high
+    tags: [theme, appearance, workspace, sidebar, bug]
+    created:
+      date: "2026-12-21"
+      time: "17:44:46"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Switching among open documents (including restored and inactive ones) never changes the app, window or sidebar colours.
+      - The resolved style sheet and window appearance come from one central source at apply time; no document persists and re-applies its own theme or appearance.
+      - A real system light↔dark switch still updates every open document and the sidebar immediately.
+      - A test creates two documents whose windows report different appearances, activates each and asserts the applied style sheet equals the central resolution; another test asserts a central appearance change propagates to both.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ThemedWindowAppearance.swift
+      - Sources/DownrightApp/App/AppTheme.swift
+      - Sources/MarkdownRender/Theme/ThemeStore.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Tests/DownrightAppTests/AppThemeTests.swift
+      - Tests/MarkdownRenderTests/ThemeTests.swift

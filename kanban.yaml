@@ -12,6 +12,7 @@ board:
         - offer-crash-reports
         - render-view-responsibility-split
         - render-regression-corpus
+        - theme-resolved-per-document-not-central
     - name: next
       todos: []
     - name: in-progress
