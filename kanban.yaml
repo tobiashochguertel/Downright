@@ -19,8 +19,7 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos:
-        - heading-path-token-renders-as-inline-code
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -75,5 +74,6 @@ board:
         - settings-shortcut-crashes-app
         - code-block-duplicate-copy-control
         - code-block-bottom-border
+        - heading-path-token-renders-as-inline-code
       started: true
       finished: true

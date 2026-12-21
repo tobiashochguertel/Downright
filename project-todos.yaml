@@ -1856,7 +1856,7 @@ todos:
         underline) while the inline-code marker, pill and reserved air stay owned
         by real inline code spans. The backticked word must keep its current code
         rendering, in headings and in body text, and Source view must stay literal.
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, inline-code, path-token, heading, bug]
     created:
@@ -1878,8 +1878,14 @@ todos:
       - Tests/MarkdownCoreTests/ExtensionTests.swift
     updated:
       date: '2026-12-21'
-      time: 22:49:21
+      time: 22:58:18
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 22:58:18
+          timezone: +01:00
+        text: 'Fixed on branch fix/heading-path-token-inline-code (02a9ddc, NOT merged yet): the .pathToken decoration no longer sets .drInlineCode or merges inline-code font/air; it keeps drPathToken, drPathExists, hover and activation. PathTokenPresentationTests pin that a bare heading path has no code marker/air while the backticked span does. Full source gate: 1033 tests in 131 suites.'
   - id: inline-code-half-rendered-after-table-or-paren
     title: Inline code after a table or inside parentheses renders half-styled
     description:
