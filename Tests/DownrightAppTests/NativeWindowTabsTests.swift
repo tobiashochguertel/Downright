@@ -59,7 +59,7 @@ struct NativeWindowTabsTests {
         #expect(workspace.window?.tabbingMode == .preferred, "workspaces may tab together")
     }
 
-    @Test func activatingADocumentInABackgroundTabBringsItForward() throws {
+    @Test(.interactive) func activatingADocumentInABackgroundTabBringsItForward() throws {
         let first = DocumentWorkspace(frame: NSRect(x: 0, y: 0, width: 900, height: 620))
         let second = DocumentWorkspace(frame: NSRect(x: 120, y: 80, width: 900, height: 620))
         defer {

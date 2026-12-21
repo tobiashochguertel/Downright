@@ -20,6 +20,10 @@ run = "Scripts/bundle-xcode-app.sh"
 description = "Run the Swift suites through the repository test gate"
 run = "Scripts/test.sh"
 
+[tasks."downright:test-interactive"]
+description = "Run the display/focus tests deferred from the normal gate (after a merge)"
+run = "Scripts/test.sh --interactive"
+
 [tasks."downright:check"]
 description = "Run the full source gate: tests, versions, theme contrast"
 run = "Scripts/check.sh"

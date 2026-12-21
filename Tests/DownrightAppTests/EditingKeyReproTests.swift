@@ -4,7 +4,7 @@ import MarkdownCore
 @testable import MarkdownRender
 @testable import DownrightApp
 
-@Suite(.serialized)
+@Suite(.serialized, .interactive)
 @MainActor
 struct EditingKeyReproTests {
     @Test("opening a large document keeps offscreen TextKit elements lazy")
