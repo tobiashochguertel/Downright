@@ -1763,7 +1763,7 @@ todos:
         Draw the copy control once per hovered block - on the opening chrome - and
         make the hit-testing geometry agree with what is painted, so a click never
         copies through an invisible second target.
-    status: todo
+    status: in-progress
     priority: low
     tags: [render, code-block, hover, ui, bug]
     created:
@@ -1782,6 +1782,10 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView.swift
       - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
       - Tests/MarkdownRenderTests/DecorationTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 22:29:38
+      timezone: +01:00
   - id: hover-underline-above-inline-code
     title: Draw the link/path hover underline below the baseline, not above the code
     description:
