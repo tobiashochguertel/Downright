@@ -19,8 +19,7 @@ board:
     - name: next
       todos: []
     - name: in-progress
-      todos:
-        - viewport-jumps-when-leaving-inline-code
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -66,5 +65,6 @@ board:
         - vscode-workspace-setup
         - menu-validation-crashes-on-released-surfaces
         - hover-underline-above-inline-code
+        - viewport-jumps-when-leaving-inline-code
       started: true
       finished: true

@@ -1887,7 +1887,7 @@ todos:
         line fixed under the pointer while the caret moves. This is the reading
         counterpart of the earlier click-teleport work; the goal is no visible
         movement for a pure caret change.
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, inline-code, viewport, layout, click, bug]
     created:
@@ -1908,8 +1908,14 @@ todos:
       - Tests/MarkdownRenderTests/ContentResizeTests.swift
     updated:
       date: '2026-12-21'
-      time: 14:03:29
+      time: 14:36:17
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 14:36:17
+          timezone: +01:00
+        text: 'Fixed on branch fix/viewport-jump-inline-code (79b86ef, merged as f21bb2e): reproduced with a real WindowInput click - the clicked line stayed fixed but the viewport compensated a 52 pt reflow when the inline-code paragraph re-hid its backticks. MarkerPolicy now never reveals inline-code markers at the caret (pill stays, Source view shows the literals), so the caret enter/leave is layout-neutral. UI regression test asserts the viewport origin and clicked line stay fixed; DecorationTests pins the shared hidden/revealed rule. Full source gate: 1024 tests in 129 suites passed.'
   - id: list-marker-shifts-on-inline-code-hover
     title: Keep the list marker in place while hovering inline code in a list item
     description:
