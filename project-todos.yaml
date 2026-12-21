@@ -1856,7 +1856,7 @@ todos:
         underline) while the inline-code marker, pill and reserved air stay owned
         by real inline code spans. The backticked word must keep its current code
         rendering, in headings and in body text, and Source view must stay literal.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [render, inline-code, path-token, heading, bug]
     created:
@@ -1876,6 +1876,10 @@ todos:
       - Sources/MarkdownCore/PathTokens.swift
       - Tests/MarkdownRenderTests/TypingInvalidationTests.swift
       - Tests/MarkdownCoreTests/ExtensionTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 22:49:21
+      timezone: +01:00
   - id: inline-code-half-rendered-after-table-or-paren
     title: Inline code after a table or inside parentheses renders half-styled
     description:
@@ -2021,7 +2025,7 @@ todos:
         the block already ends with a rounded tinted band. Then make the treatment
         consistent and documented: either keep one deliberate edge top and bottom,
         or drop the bottom edge; no line should appear without a stated reason.
-    status: in-progress
+    status: done
     priority: low
     tags: [render, code-block, border, ui, bug]
     created:
@@ -2041,8 +2045,14 @@ todos:
       - Tests/MarkdownRenderTests/CodeBlockGeometryTests.swift
     updated:
       date: '2026-12-21'
-      time: 22:37:40
+      time: 22:49:22
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 22:49:22
+          timezone: +01:00
+        text: 'Fixed on branch fix/code-block-bottom-border (191fca9, NOT merged yet): the closing code-block fragment no longer paints an optical edge; only the opening fence does, through one shared opticalEdgeRect. CodeBlockGeometryTests pins which roles have an edge. Full source gate: 1033 tests in 131 suites.'
   - id: link-text-rendered-as-inline-code
     title: Do not style link text as inline code just because it looks like a path
     description:
