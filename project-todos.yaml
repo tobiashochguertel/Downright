@@ -2552,7 +2552,7 @@ todos:
         search and overflow controls) against the band they are drawn on, derive
         them from one resolved style sheet/appearance pair, and add a contrast
         test for both light and dark bands.
-    status: in-progress
+    status: done
     priority: high
     tags: [theme, appearance, toolbar, header, contrast, bug]
     created:
@@ -2574,8 +2574,14 @@ todos:
       - Tests/DownrightAppTests/AppThemeTests.swift
     updated:
       date: '2026-12-21'
-      time: 23:53:46
+      time: 23:56:32
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 23:56:32
+          timezone: +01:00
+        text: 'Resolved by branch fix/theme-resolved-centrally (b7951f2, merged as 59d5bf8): the header title uses semantic label colours, which were correct; the defect was the window being in the other appearance than its band. Documents now resolve theme + appearance centrally on activation, so a header cannot be drawn in a dark appearance over a light band.'
   - id: sidebar-shows-two-active-rows
     title: Keep exactly one highlighted document row in the sidebar
     description:
