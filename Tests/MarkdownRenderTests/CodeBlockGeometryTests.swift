@@ -279,4 +279,26 @@ struct CodeBlockGeometryTests {
                     "footer band should be exactly codeInsetY, no upward overdraw")
         }
     }
+    /// The closing band used to paint a second optical edge under the last
+    /// code line. Only the opening fence draws one now.
+    @Test("only the opening fence has an optical edge")
+    func onlyTheOpeningFenceDrawsAnEdge() throws {
+        let container = Self.makeContainer("Intro\n\n```swift\nlet sample = 1\n```\n")
+        let layout = try #require(container.textView.textLayoutManager)
+        layout.ensureLayout(for: layout.documentRange)
+        var fragments: [CodeBlockFragment] = []
+        layout.enumerateTextLayoutFragments(
+            from: layout.documentRange.location, options: [.ensuresLayout]
+        ) { fragment in
+            if let code = fragment as? CodeBlockFragment { fragments.append(code) }
+            return true
+        }
+
+        let open = try #require(fragments.first { $0.role == .openChrome })
+        let close = try #require(fragments.first { $0.role == .closeChrome })
+        #expect(open.opticalEdgeRect != nil)
+        #expect(close.opticalEdgeRect == nil, "the closing fence must not paint a bottom border")
+        #expect(fragments.filter { $0.role == .body }.allSatisfy { $0.opticalEdgeRect == nil },
+                "body rows carry no horizontal edge")
+    }
 }

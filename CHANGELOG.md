@@ -89,6 +89,9 @@ every release; Sparkle orders updates by it.
   paints a second, smaller copy button under the closing rule; the copy target
   lives on the opening fence only, and clicking the closing band just places
   the caret.
+- **Code blocks end with the band, not a stray rule.** The closing fence no
+  longer paints a second horizontal edge under the last code line; the rounded
+  tinted band and the following block spacing already bound it.
 - **External rewrites no longer draw the previous text over the new one.** When
   an agent or another editor rewrites an open file with a changed length, the
   renderer now re-lays out everything after the first change instead of keeping

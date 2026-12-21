@@ -90,7 +90,7 @@ final class CodeBlockFragment: DownrightFragment {
             cg.fillRect(band, color: style.codeBackground,
                         radius: RenderMetrics.codeCornerRadius,
                         corners: [.topLeft, .topRight])
-            drawHorizontalEdge(band, atTop: true, style: style, in: cg)
+            drawTopEdge(band, style: style, in: cg)
             drawRule(band, style: style, in: cg)
             drawLanguageChip(band, style: style, in: cg)
         case .closeChrome:
@@ -99,7 +99,9 @@ final class CodeBlockFragment: DownrightFragment {
             cg.fillRect(band, color: style.codeBackground,
                         radius: RenderMetrics.codeCornerRadius,
                         corners: [.bottomLeft, .bottomRight])
-            drawHorizontalEdge(band, atTop: false, style: style, in: cg)
+            // No bottom edge: the rounded band already ends the block and the
+            // following block's spacing separates it. The line read as a
+            // stray border under the last code line.
             drawRule(band, style: style, in: cg)
         case .body:
             // AppKit paints selection beneath each fragment surface. Leave
@@ -142,26 +144,24 @@ final class CodeBlockFragment: DownrightFragment {
         return rects
     }
 
-    /// A one-pixel optical edge gives the tinted band depth against both paper
-    /// and dark canvas. Only the outer fragments draw it, so lazy TextKit
-    /// surfaces never produce seams between code rows.
-    private func drawHorizontalEdge(
-        _ band: CGRect,
-        atTop: Bool,
-        style: StyleSheet,
-        in cg: CGContext
-    ) {
-        let y = atTop ? band.minY + 0.5 : band.maxY - 1
-        let edge = atTop
-            ? style.surface.withAlphaComponent(0.72)
-            : style.text.withAlphaComponent(0.10)
-        cg.fillRect(
-            CGRect(x: band.minX + RenderMetrics.codeCornerRadius,
-                   y: y,
-                   width: max(0, band.width - RenderMetrics.codeCornerRadius * 2),
-                   height: 1),
-            color: edge
-        )
+    /// The hairline an optical edge occupies inside a band.
+    static func opticalEdgeRect(in band: CGRect) -> CGRect {
+        CGRect(x: band.minX + RenderMetrics.codeCornerRadius,
+               y: band.minY + 0.5,
+               width: max(0, band.width - RenderMetrics.codeCornerRadius * 2),
+               height: 1)
+    }
+
+    /// The edge this role paints, if any.  Only the opening fence has one: the
+    /// closing band is already bounded by its rounded bottom corners, and a
+    /// matching line there read as an unexplained border rather than depth.
+    var opticalEdgeRect: CGRect? {
+        guard role == .openChrome else { return nil }
+        return Self.opticalEdgeRect(in: bandInTextContainer)
+    }
+
+    private func drawTopEdge(_ band: CGRect, style: StyleSheet, in cg: CGContext) {
+        cg.fillRect(Self.opticalEdgeRect(in: band), color: style.surface.withAlphaComponent(0.72))
     }
 
     private func drawRule(_ band: CGRect, style: StyleSheet, in cg: CGContext) {
