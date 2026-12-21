@@ -334,4 +334,46 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.sections.count == 1)
         #expect(sidebar.sections.first?.isProject == false)
     }
+    @Test func refreshNeverLosesOrReordersOpenDocuments() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        let loose = root.appendingPathComponent("Loose")
+        try fileManager.createDirectory(at: loose, withIntermediateDirectories: true)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("a1.md", in: alpha), tokens: &tokens, title: "a1.md", active: true),
+            item(try writeDocument("loose.md", in: loose), tokens: &tokens, title: "loose.md"),
+            item(try writeDocument("b.md", in: beta), tokens: &tokens, title: "b.md"),
+            item(try writeDocument("a2.md", in: alpha), tokens: &tokens, title: "a2.md"),
+        ]
+        let expected = items.map(\.id)
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: items)
+
+        func flattenedIDs() -> [ObjectIdentifier] {
+            sidebar.sections.flatMap { $0.items.map(\.id) }
+        }
+        #expect(Set(flattenedIDs()) == Set(expected))
+        #expect(sidebar.items.map(\.id) == expected, "grouping must not touch the source list")
+        #expect(sidebar.sections.flatMap(\.items).first { $0.isActive }?.id == expected[0])
+
+        // A project that loses its marker moves to Non-project, it does not vanish.
+        try fileManager.removeItem(at: alpha.appendingPathComponent(".git"))
+        sidebar.refreshProjects()
+        #expect(Set(flattenedIDs()) == Set(expected))
+        let nonProject = try #require(sidebar.sections.first { !$0.isProject })
+        #expect(Set(nonProject.items.map(\.id)).isSuperset(of: [expected[0], expected[3]]))
+
+        // A directory that gains one is detected on the next refresh.
+        try fileManager.createDirectory(
+            at: loose.appendingPathComponent(".git"), withIntermediateDirectories: true
+        )
+        sidebar.refreshProjects()
+        #expect(Set(flattenedIDs()) == Set(expected))
+        #expect(sidebar.sections.contains { $0.isProject && $0.title == "Loose" })
+    }
 }
