@@ -1374,11 +1374,8 @@ final class DocumentWindowController: NSWindowController {
     }
 
     private func observeTheme() {
-        themeObservation = ThemeStore.shared.observe { [weak self] theme in
-            guard let self, let window = self.window else { return }
-            window.applyThemeAppearance(for: theme)
-            self.activeStyleSheet = self.makeStyleSheet(theme: theme, appearance: window.effectiveAppearance)
-            self.applyStyleSheet()
+        themeObservation = ThemeStore.shared.observe { [weak self] _ in
+            self?.refreshThemeResolution()
         }
         NotificationCenter.default.addObserver(
             self, selector: #selector(preferencesDidChange),
@@ -1390,13 +1387,27 @@ final class DocumentWindowController: NSWindowController {
         )
     }
 
-    @objc private func accessibilityDisplayOptionsDidChange() {
+    /// Re-resolves the theme from the one central source for this window's
+    /// current appearance.
+    ///
+    /// A document used to keep the style sheet it was created with, so
+    /// activating one that was opened under the other appearance flipped the
+    /// whole window between light and dark.  Nothing document-specific belongs
+    /// in this value: it is always ThemeStore + the window's appearance + the
+    /// app-wide reader settings.
+    func refreshThemeResolution() {
         guard let window else { return }
-        activeStyleSheet = makeStyleSheet(
+        window.applyThemeAppearance(for: ThemeStore.shared.current)
+        let resolved = makeStyleSheet(
             theme: ThemeStore.shared.current,
             appearance: window.effectiveAppearance
         )
+        activeStyleSheet = resolved
         applyStyleSheet()
+    }
+
+    @objc private func accessibilityDisplayOptionsDidChange() {
+        refreshThemeResolution()
     }
 
     @objc private func openDocumentsDidChange() {
@@ -1530,12 +1541,7 @@ final class DocumentWindowController: NSWindowController {
         let shouldResolvePathTokens = Preferences.shared.values.resolvePathTokens
         let pathResolutionChanged = shouldResolvePathTokens != resolvesPathTokens
         resolvesPathTokens = shouldResolvePathTokens
-        window?.applyThemeAppearance(for: ThemeStore.shared.current)
-        activeStyleSheet = makeStyleSheet(
-            theme: ThemeStore.shared.current,
-            appearance: window?.effectiveAppearance ?? NSApp.effectiveAppearance
-        )
-        applyStyleSheet()
+        refreshThemeResolution()
         applyFocusMode(Preferences.shared.values.focusMode, animated: true)
         applyStatusBarPreference()
         rebuildSiblingScannerIfFoldersChanged()
@@ -3621,6 +3627,7 @@ extension DocumentWindowController: NSWindowDelegate {
         // The switch itself is finished by DocumentActivationService, which
         // observes the same notification so both tab surfaces share one path.
         if let window { WindowTrace.shown(window) }
+        refreshThemeResolution()
         restoreInitialReadingPositionIfReady()
         restoreFloatingPanelWindow()
         refreshToolbarSelectionState()
