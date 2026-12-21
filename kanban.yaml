@@ -18,6 +18,7 @@ board:
         - header-colors-follow-window-appearance
         - sidebar-shows-two-active-rows
         - document-open-order-badge-and-sort
+        - sidebar-document-context-menu
     - name: next
       todos: []
     - name: in-progress

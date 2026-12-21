@@ -2559,3 +2559,41 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
       - Tests/DownrightAppTests/SessionSnapshotTests.swift
+  - id: sidebar-document-context-menu
+    title: Add a context menu for documents in the vertical sidebar
+    description:
+      short: |
+        Right-clicking a document row in the vertical sidebar does nothing. It
+        should offer the actions that already exist elsewhere (close, close others,
+        reveal, copy path, reorder) on the row under the pointer.
+      long: |
+        Add an NSMenu to VerticalTabRowView (or the sidebar, resolving the row at
+        the click point) with entries backed by the existing command paths rather
+        than a second implementation: Activate/Open, Close, Close Others, Close All,
+        Reveal in Finder, Copy File Path, Move Tab Left/Right, and a project-level
+        group for Collapse/Expand Project and Refresh Project Groups. The menu acts
+        on the right-clicked document even when it is not the active one (decide and
+        document whether the click also activates it), disables file actions for
+        unbacked buffers, and stays usable in grouped, flat and rail modes.
+        Keyboard and VoiceOver users need the same actions - a row custom action or
+        the existing File menu must remain the accessible route.
+    status: todo
+    priority: medium
+    tags: [sidebar, documents, context-menu, accessibility, feature]
+    created:
+      date: "2026-12-21"
+      time: "17:57:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Right-clicking a sidebar document shows a menu with activate, close, close others, close all, reveal, copy path and move left/right, and project collapse/refresh entries when grouped.
+      - Actions target the right-clicked document; Close Others keeps it open and Close All follows the existing unsaved-changes confirmation.
+      - File-backed-only entries are disabled for buffers without a URL; the menu also works in flat mode and the rail.
+      - The actions are reachable without a mouse (VoiceOver custom actions or the File menu), and tests cover the item list, the targeted document and the disabled states.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentActivationService.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+      - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
