@@ -279,7 +279,9 @@ final class CodeBlockFragment: DownrightFragment {
     static let copyControlSide: CGFloat = 28
 
     var copyButtonInTextContainer: CGRect? {
-        guard let styleSheet, role == .openChrome || role == .closeChrome else { return nil }
+        // One control per block, on the opening fence. The closing band used
+        // to host a second, smaller copy target that read as a stray button.
+        guard let styleSheet, role == .openChrome else { return nil }
         return Self.copyButtonRect(in: bandInTextContainer, style: styleSheet, language: language)
     }
 

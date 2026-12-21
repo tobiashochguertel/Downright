@@ -85,6 +85,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **One copy control per code block.** Hovering a fenced code block no longer
+  paints a second, smaller copy button under the closing rule; the copy target
+  lives on the opening fence only, and clicking the closing band just places
+  the caret.
 - **External rewrites no longer draw the previous text over the new one.** When
   an agent or another editor rewrites an open file with a changed length, the
   renderer now re-lays out everything after the first change instead of keeping

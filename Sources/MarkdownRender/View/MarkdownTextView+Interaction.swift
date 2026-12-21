@@ -729,19 +729,15 @@ extension MarkdownTextView {
               let layout = textLayoutManager,
               let viewport = layout.textViewportLayoutController.viewportRange,
               let context = NSGraphicsContext.current?.cgContext else { return }
-        let first = range.location
-        let last = max(first, range.upperBound - 1)
-        let origin = textContainerOrigin
-        for offset in [first, last] {
-            let textKit = currentDisplayMap.textKitOffset(forSource: offset)
-            guard let location = layout.location(layout.documentRange.location, offsetBy: textKit),
-                  viewport.contains(location),
-                  let code = layout.textLayoutFragment(for: location) as? CodeBlockFragment,
-                  code.payload.sourceRange == range else { continue }
-            if offset == last && offset != first && code.role != .closeChrome { continue }
-            code.drawCopyControl(at: origin, in: rect, context: context)
-            if first == last { break }
-        }
+        // The copy control belongs to the opening fence only. Probing both
+        // ends of the block drew a second, smaller control on the closing band.
+        let textKit = currentDisplayMap.textKitOffset(forSource: range.location)
+        guard let location = layout.location(layout.documentRange.location, offsetBy: textKit),
+              viewport.contains(location),
+              let code = layout.textLayoutFragment(for: location) as? CodeBlockFragment,
+              code.payload.sourceRange == range,
+              code.role == .openChrome else { return }
+        code.drawCopyControl(at: textContainerOrigin, in: rect, context: context)
     }
 
     func copyCodeBlockForAccessibility(pasteboard: NSPasteboard = .general) -> Bool {
