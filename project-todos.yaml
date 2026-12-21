@@ -2782,7 +2782,7 @@ todos:
         Scripts/test.sh sets (never in production), and audit the remaining
         activation paths for the same pattern. The interactive run stays the only
         place that may really take focus.
-    status: in-progress
+    status: done
     priority: high
     tags: [testing, focus, windows, developer-experience, bug]
     created:
@@ -2802,5 +2802,11 @@ todos:
       - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
     updated:
       date: '2026-12-22'
-      time: 00:33:19
+      time: 00:52:59
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 00:52:59
+          timezone: +01:00
+        text: 'Fixed on branch fix/test-host-does-not-activate (NOT merged yet): DOWNRIGHT_TEST_HOST=1 is exported by Scripts/test.sh and DocumentWorkspace presents windows with becomeKey + orderBack instead of makeKeyAndOrderFront, so workspace tests no longer activate the test process. DocumentWorkspaceTests assert NSApp stays inactive under the gate. Full source gate: 1039 tests in 132 suites.'
