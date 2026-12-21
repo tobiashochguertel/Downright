@@ -4,10 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - header-colors-follow-window-appearance
-        - sidebar-shows-two-active-rows
-        - refresh-must-not-lose-open-documents
-        - refresh-action-feedback
         - document-open-order-badge-and-sort
         - sidebar-document-context-menu
         - offer-crash-reports
@@ -15,7 +11,11 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos: []
+      todos:
+        - refresh-must-not-lose-open-documents
+        - header-colors-follow-window-appearance
+        - sidebar-shows-two-active-rows
+        - refresh-action-feedback
       wip_limit: 3
       started: true
     - name: done
