@@ -289,7 +289,7 @@ struct LocalizationTests {
         }
     }
 
-    @Test func chineseIMECompositionDoesNotFilterOrCommitInPaletteFindAndSettings() throws {
+    @Test(.interactive) func chineseIMECompositionDoesNotFilterOrCommitInPaletteFindAndSettings() throws {
         _ = NSApplication.shared
 
         // 1. Command Palette / Quick Open

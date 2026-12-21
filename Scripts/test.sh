@@ -5,17 +5,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 SCRATCH="${SCRATCH:-.build-main}"
 TEST_SELECTION=()
-case "$#" in
-    0) ;;
-    2)
-        if [ "$1" != "--filter" ] || [ -z "$2" ]; then
-            echo "Usage: Scripts/test.sh [--filter REGEX]" >&2
-            exit 2
-        fi
-        TEST_SELECTION=(--filter "$2")
-        ;;
-    *) echo "Usage: Scripts/test.sh [--filter REGEX]" >&2; exit 2 ;;
-esac
+INTERACTIVE=0
+usage() { echo "Usage: Scripts/test.sh [--filter REGEX] [--interactive]" >&2; }
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --filter)
+            [ -n "${2:-}" ] || { usage; exit 2; }
+            TEST_SELECTION=(--filter "$2")
+            shift 2
+            ;;
+        --interactive)
+            INTERACTIVE=1
+            shift
+            ;;
+        *) usage; exit 2 ;;
+    esac
+done
+# Tests that need the display or system focus are excluded by default; the
+# post-merge run enables them once instead of interrupting work per branch.
+if [ "$INTERACTIVE" = 1 ]; then
+    export DOWNRIGHT_INTERACTIVE_TESTS=1
+fi
 
 # Never inherit a development or installed app's support state.
 # Pin the default test locale to English so localized host machines run the

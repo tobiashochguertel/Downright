@@ -287,7 +287,7 @@ struct ClickStabilityTests {
         #expect(view.attribute(.drLink, at: point) == nil)
     }
 
-    @Test("a checkbox double-click toggles only once")
+    @Test("a checkbox double-click toggles only once", .interactive)
     func checkboxDoubleClickDoesNotToggleTwice() throws {
         let text = "- [ ] First task\n- [x] Second task\n"
         let storage = NSTextStorage(string: text)

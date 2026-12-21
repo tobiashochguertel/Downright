@@ -345,6 +345,8 @@ put that directory on your `PATH`):
 BIN_DEST="$HOME/.local/bin" APP_SOURCE=.build-xcode/Build/Products/Release/Downright.app Scripts/install.sh
 ```
 
+Tests that need the real display or system focus are marked `.interactive` and skipped by the normal gate, so working in another app is not interrupted. Run them once after merging with `mise run downright:test-interactive`.
+
 For a faster SwiftPM development build without Finder extensions:
 
 ```bash

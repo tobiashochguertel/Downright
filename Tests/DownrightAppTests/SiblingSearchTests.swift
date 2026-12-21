@@ -326,7 +326,7 @@ struct SiblingSearchTests {
         #expect(controller.markdownDocument.text == "new outside\n\nold new in another file\n")
     }
 
-    @Test
+    @Test(.interactive)
     func removingContextReactivatesTheRetainedSearch() async throws {
         let fixture = try Fixture(files: [
             "CURRENT.md": "# Current\n",

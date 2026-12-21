@@ -674,7 +674,7 @@ struct FloatingTaskPanelTests {
         #expect(!controller.progressRing.isActive)
     }
 
-    @Test("A rapid open-close reversal lands cleanly and remains reusable")
+    @Test("A rapid open-close reversal lands cleanly and remains reusable", .interactive)
     func rapidTaskPanelToggleRetargetsOneSurface() throws {
         let (_, cleanup, controller) = try makeDocument()
         defer { cleanup(); controller.close() }
