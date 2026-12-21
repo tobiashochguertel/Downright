@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - inline-code-half-rendered-after-table-or-paren
         - list-marker-shifts-on-inline-code-hover
         - link-text-rendered-as-inline-code
         - theme-resolved-per-document-not-central
@@ -19,7 +18,8 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos: []
+      todos:
+        - inline-code-half-rendered-after-table-or-paren
       wip_limit: 3
       started: true
     - name: done

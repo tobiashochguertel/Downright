@@ -1907,7 +1907,7 @@ todos:
         removeInlineCodeArtifacts() range is too wide, or an inline-code band that
         is computed but not painted. The blue hover underline is tracked separately
         (hover-underline-above-inline-code).
-    status: todo
+    status: in-progress
     priority: medium
     tags: [render, inline-code, decoration, table, bug]
     created:
@@ -1927,6 +1927,10 @@ todos:
       - Sources/MarkdownRender/View/MarkdownTextView.swift
       - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
       - Tests/MarkdownRenderTests/DecorationTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 23:14:49
+      timezone: +01:00
   - id: viewport-jumps-when-leaving-inline-code
     title: Keep the document still when the caret leaves a rendered inline code span
     description:
