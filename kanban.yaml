@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - settings-shortcut-crashes-app
         - code-block-duplicate-copy-control
         - code-block-bottom-border
         - heading-path-token-renders-as-inline-code
@@ -23,7 +22,8 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos: []
+      todos:
+        - settings-shortcut-crashes-app
       wip_limit: 3
       started: true
     - name: done
