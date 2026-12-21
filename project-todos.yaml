@@ -1760,7 +1760,7 @@ todos:
         baseline value) plus a small descent gap, or the line fragment's descent,
         and keep it inside the segment so descenders stay legible. It must stay a
         per-segment underline for wrapped or multi-line ranges.
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, inline-code, link, hover, layout, bug]
     created:
@@ -1781,8 +1781,14 @@ todos:
       - Tests/MarkdownRenderTests/InlineCodeSpacingTests.swift
     updated:
       date: '2026-12-21'
-      time: 03:42:23
+      time: 14:03:28
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-21'
+          time: 14:03:28
+          timezone: +01:00
+        text: 'Fixed on branch fix/hover-underline-baseline (9e179ec, merged as b27ee72): the hover underline now uses TextKit baselinePosition through HoverUnderlineGeometry.lineY, clamped inside the segment, instead of segmentRect.minY in a flipped view. Added seeded DisplayMap property tests (bounds, monotonicity, source round-trip, stability) and corrected the exactness comment for same-length hidden runs. Full source gate: 1023 tests in 129 suites passed.'
   - id: heading-path-token-renders-as-inline-code
     title: Stop a bare path token in a heading from rendering as inline code
     description:
@@ -1881,7 +1887,7 @@ todos:
         line fixed under the pointer while the caret moves. This is the reading
         counterpart of the earlier click-teleport work; the goal is no visible
         movement for a pure caret change.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [render, inline-code, viewport, layout, click, bug]
     created:
@@ -1900,6 +1906,10 @@ todos:
       - Sources/MarkdownRender/Fragments/InlineCodePill.swift
       - Tests/MarkdownRenderTests/ClickStabilityTests.swift
       - Tests/MarkdownRenderTests/ContentResizeTests.swift
+    updated:
+      date: '2026-12-21'
+      time: 14:03:29
+      timezone: +01:00
   - id: list-marker-shifts-on-inline-code-hover
     title: Keep the list marker in place while hovering inline code in a list item
     description:

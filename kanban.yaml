@@ -9,7 +9,6 @@ board:
         - code-block-duplicate-copy-control
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
-        - viewport-jumps-when-leaving-inline-code
         - list-marker-shifts-on-inline-code-hover
         - code-block-bottom-border
         - link-text-rendered-as-inline-code
@@ -21,7 +20,7 @@ board:
       todos: []
     - name: in-progress
       todos:
-        - hover-underline-above-inline-code
+        - viewport-jumps-when-leaving-inline-code
       wip_limit: 3
       started: true
     - name: done
@@ -66,5 +65,6 @@ board:
         - keep-diagrams-rendered
         - vscode-workspace-setup
         - menu-validation-crashes-on-released-surfaces
+        - hover-underline-above-inline-code
       started: true
       finished: true
