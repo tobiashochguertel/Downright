@@ -85,6 +85,9 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **One highlighted sidebar row.** Switching documents clears the grey hover
+  fill left on the previous row, so only the active document reads as
+  selected.
 - **Theme and appearance resolve centrally.** Activating an open document no
   longer re-applies the appearance it was created under, which could flip the
   window between light and dark when switching documents in the sidebar.
