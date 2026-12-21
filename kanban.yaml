@@ -1,26 +1,27 @@
 board:
   columns:
     - name: backlog
+      todos: []
+    - name: next
       todos:
+        - settings-shortcut-crashes-app
         - code-block-duplicate-copy-control
+        - code-block-bottom-border
         - heading-path-token-renders-as-inline-code
         - inline-code-half-rendered-after-table-or-paren
         - list-marker-shifts-on-inline-code-hover
-        - code-block-bottom-border
         - link-text-rendered-as-inline-code
-        - settings-shortcut-crashes-app
-        - offer-crash-reports
-        - render-view-responsibility-split
-        - render-regression-corpus
         - theme-resolved-per-document-not-central
-        - refresh-must-not-lose-open-documents
-        - refresh-action-feedback
         - header-colors-follow-window-appearance
         - sidebar-shows-two-active-rows
+        - refresh-must-not-lose-open-documents
+        - refresh-action-feedback
         - document-open-order-badge-and-sort
         - sidebar-document-context-menu
-    - name: next
-      todos: []
+        - offer-crash-reports
+        - render-regression-corpus
+        - render-view-responsibility-split
+      wip_limit: 20
     - name: in-progress
       todos: []
       wip_limit: 3
