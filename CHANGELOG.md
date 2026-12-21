@@ -85,6 +85,9 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Code blocks end with the band, not a stray rule.** The closing fence no
+  longer paints a second horizontal edge under the last code line; the rounded
+  tinted band and the following block spacing already bound it.
 - **External rewrites no longer draw the previous text over the new one.** When
   an agent or another editor rewrites an open file with a changed length, the
   renderer now re-lays out everything after the first change instead of keeping
