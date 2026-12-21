@@ -2763,3 +2763,44 @@ todos:
           time: 22:07:59
           timezone: +01:00
         text: 'Implemented on branch chore/faster-non-interrupting-tests (483a7c0, merged as 4871be3): profiled the suite, added a .interactive condition trait to the app and render test targets, marked the key-window/display tests (EditingKeyRepro suite, IME palette/find, sibling search, native window tabs, rapid task-panel toggle, checkbox double-click), added Scripts/test.sh --interactive and the mise downright:test-interactive task, and documented the split. Default test phase measured 110.8 s (noisy run 156.7 s) vs a 149.5 s baseline; full gate 1033 tests in 131 suites. The deferred interactive set is run once after merge.'
+  - id: remaining-focus-stealing-tests
+    title: Stop the source-test host from activating windows and stealing focus
+    description:
+      short: |
+        Scripts/check.sh still takes the keyboard while it runs, so typing in
+        another editor is interrupted. Workspace activation orders real windows
+        front even though the test host has no running app.
+      long: |
+        The interactive trait covers tests that explicitly call
+        makeKeyAndOrderFront or NSApp.activate, but production code they exercise
+        does it too: DocumentWorkspace.add(activate:) and activate() (and its empty
+        surface) call window.makeKeyAndOrderFront, which asks the WindowServer to
+        focus the test process. Tests using a workspace therefore steal the
+        keyboard without naming a window API themselves. The native UI driver
+        already avoids this with window.becomeKey() + orderBack. Make the source
+        test host use the same pair, selected by an environment flag that
+        Scripts/test.sh sets (never in production), and audit the remaining
+        activation paths for the same pattern. The interactive run stays the only
+        place that may really take focus.
+    status: in-progress
+    priority: high
+    tags: [testing, focus, windows, developer-experience, bug]
+    created:
+      date: "2026-12-22"
+      time: "17:00:00"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Running Scripts/check.sh no longer makes the test process active or key in the user's session; the keyboard stays with the editor they are using.
+      - Tests that need a key window still get one inside the process (becomeKey + orderBack), and the workspace tests pass unchanged.
+      - The suppression is selected only by Scripts/test.sh's environment, not in a normal app launch, and the explicit makeKey tests remain tagged interactive.
+      - A test asserts the test-host window presentation path does not call the activating API.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Tests/NativeUITestSupport/WindowInput.swift
+      - Scripts/test.sh
+      - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
+    updated:
+      date: '2026-12-22'
+      time: 00:33:19
+      timezone: +01:00

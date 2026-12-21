@@ -11,7 +11,8 @@ board:
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
-      todos: []
+      todos:
+        - remaining-focus-stealing-tests
       wip_limit: 3
       started: true
     - name: done
