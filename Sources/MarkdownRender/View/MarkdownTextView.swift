@@ -99,6 +99,16 @@ struct CaretRevealedObject: Equatable {
 ///  * **Read mode has no insertion caret but every pointer interaction stays
 ///    live** (§3.2, §5): clicking, selecting, dragging, folding, following
 ///    links, ticking checkboxes.
+/// Geometry for the hover underline, kept pure so the flipped-coordinate
+/// mistake that put it above the text cannot come back unnoticed.
+enum HoverUnderlineGeometry {
+    /// One hair below the baseline, never past the segment's bottom edge.
+    /// `baseline` is TextKit's baseline position measured from the segment top.
+    static func lineY(segment: CGRect, baseline: CGFloat) -> CGFloat {
+        min(segment.maxY - 0.5, segment.minY + baseline + 2)
+    }
+}
+
 public final class MarkdownTextView: NSTextView {
 
     // MARK: - Public surface
@@ -3899,9 +3909,11 @@ public final class MarkdownTextView: NSTextView {
         let path = NSBezierPath()
         path.lineWidth = 1
         markdownLayoutManager.enumerateTextSegments(in: textRange, type: .standard, options: []) {
-            _, segmentRect, _, _ in
+            _, segmentRect, baseline, _ in
             let origin = self.textContainerOrigin
-            let y = segmentRect.minY + origin.y - 1.5
+            // `baseline` is measured from the top of the segment. Using
+            // `minY` alone put the line above the glyphs in this flipped view.
+            let y = HoverUnderlineGeometry.lineY(segment: segmentRect, baseline: baseline) + origin.y
             path.move(to: NSPoint(x: segmentRect.minX + origin.x, y: y))
             path.line(to: NSPoint(x: segmentRect.maxX + origin.x, y: y))
             return true
