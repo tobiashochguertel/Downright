@@ -13,6 +13,9 @@ board:
         - render-view-responsibility-split
         - render-regression-corpus
         - theme-resolved-per-document-not-central
+        - refresh-must-not-lose-open-documents
+        - refresh-action-feedback
+        - header-colors-follow-window-appearance
     - name: next
       todos: []
     - name: in-progress

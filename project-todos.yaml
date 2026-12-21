@@ -2369,3 +2369,117 @@ todos:
       - Sources/DownrightApp/App/SessionSnapshot.swift
       - Tests/DownrightAppTests/AppThemeTests.swift
       - Tests/MarkdownRenderTests/ThemeTests.swift
+  - id: refresh-must-not-lose-open-documents
+    title: Verify that refreshing project groups never drops open documents
+    description:
+      short: |
+        A refresh re-scans Git roots and rebuilds the grouped list. It must only
+        change grouping, never the set or order of open documents - but that is
+        not pinned by a test.
+      long: |
+        VerticalTabsSidebarView.refreshProjects() calls update(items:) again with
+        the items it already holds, and the focus/timer refresh paths do the same.
+        The section rebuild reuses rows by document id and removes rows that are
+        no longer in the new sections, so a resolver or reconciliation mistake (a
+        document whose .git disappears, two sections collapsing to the same id, a
+        refresh racing a close) could drop a row from the sidebar even though the
+        document is still open. Investigate every refresh path (manual button,
+        window focus, timer, preference change) and prove that the document set and
+        order are invariant. The workspace's document list must be untouched; only
+        the sidebar presentation changes.
+    status: todo
+    priority: medium
+    tags: [sidebar, project-grouping, refresh, workspace, bug]
+    created:
+      date: "2026-12-21"
+      time: "17:48:32"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Refreshing (button, focus, timer or a sort/grouping preference change) leaves the set and order of open documents identical; only section membership may change.
+      - A document whose Git root disappears moves to Non-project instead of vanishing, and a document in a project that is newly detected moves into it.
+      - The workspace's own document list and active document are untouched by a refresh.
+      - Tests compare the document identities before and after each refresh path, including a refresh while a document is closed and a project with two documents.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: refresh-action-feedback
+    title: Give Refresh audible and visible feedback, configurable in Settings
+    description:
+      short: |
+        Pressing Refresh re-scans project roots silently. A short visual
+        acknowledgement and an optional sound should say the action ran, and both
+        should be configurable.
+      long: |
+        Add feedback to the sidebar's Refresh action: a brief visual state on the
+        button (for example a rotating arrow or a checkmark that settles) and an
+        optional system sound. Expose the choices in Settings → General under the
+        project-grouping options - sound on/off and visual feedback on/off at
+        minimum, with a sensible default (visual on, sound off). The feedback must
+        fire for the manual button, and the automatic focus/timer refreshes should
+        stay quiet unless explicitly configured otherwise. Keep it cheap: no
+        animation driver left running when idle.
+    status: todo
+    priority: low
+    tags: [sidebar, project-grouping, refresh, feedback, settings]
+    created:
+      date: "2026-12-21"
+      time: "17:48:32"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The manual Refresh shows a brief visual acknowledgement and honours the sound setting; defaults are visual on, sound off.
+      - Settings → General exposes the feedback options with zh-Hans copy, and they persist across launches.
+      - Automatic focus/timer refreshes do not play the sound unless configured to.
+      - Tests cover the preference round-trip and that a refresh invokes the configured feedback (injected sound/animation seam), with no idle animation left running.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: header-colors-follow-window-appearance
+    title: Make the window header colours follow the window's actual appearance
+    description:
+      short: |
+        After activating a document that was opened while the light theme was on,
+        the window is light but the header filename is white and the status text is
+        hard to read. Header colours and the window appearance disagree.
+      long: |
+        ToolbarControls sets the document title colour from
+        `hostWindow?.isKeyWindow == true ? .labelColor : .secondaryLabelColor`,
+        which resolves through the window's effective appearance, while the
+        toolbar background and other header surfaces are painted from the style
+        sheet. When the two disagree - the reported case is a light window created
+        under a dark-theme document or the reverse - the filename becomes white on
+        a light band, the "Changed externally" status loses contrast and the
+        subtitle all but disappears. This is the header-level symptom of the
+        per-document theme defect (theme-resolved-per-document-not-central), but
+        the header must be legible whatever the appearance pair is. Audit every
+        colour in the header (title, subtitle, status, model/source buttons, the
+        search and overflow controls) against the band they are drawn on, derive
+        them from one resolved style sheet/appearance pair, and add a contrast
+        test for both light and dark bands.
+    status: todo
+    priority: high
+    tags: [theme, appearance, toolbar, header, contrast, bug]
+    created:
+      date: "2026-12-21"
+      time: "17:48:32"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The header title, subtitle, status text and controls meet a readable contrast ratio against their actual band in both light and dark windows, including the mismatched case that produced white-on-light.
+      - Header colours come from one resolved style sheet/appearance pair rather than independently reading isKeyWindow and effectiveAppearance.
+      - Activating any open document does not change the header's legibility (this pairs with theme-resolved-per-document-not-central).
+      - A test resolves the header colours for a light band and a dark band and asserts the contrast ratios.
+    related_files:
+      - Sources/DownrightApp/App/ToolbarControls.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ThemedWindowAppearance.swift
+      - Sources/DownrightApp/App/AppTheme.swift
+      - Sources/MarkdownRender/Theme/StyleSheet.swift
+      - Tests/DownrightAppTests/AppThemeTests.swift
