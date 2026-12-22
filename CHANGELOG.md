@@ -37,6 +37,10 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Crash reports are offered, not lost.** After a crash the next launch can
+  show the newest macOS crash report with Copy Report, Reveal in Finder and a
+  prefilled GitHub issue; Help → Report a Crash… reaches it any time. Nothing
+  is uploaded without the reader choosing it.
 - **Keep diagrams rendered.** Settings → Editor gains an opt-out for Mermaid
   and PlantUML diagrams, mirroring *Keep tables rendered*: clicking or
   selecting inside a diagram keeps the picture, while typing inside its fence

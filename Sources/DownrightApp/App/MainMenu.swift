@@ -328,6 +328,10 @@ enum MainMenu {
                         selector: #selector(AppDelegate.takeTour(_:))
                     ),
                     StandardItem(
+                        title: L10n.tr("Report a Crash…"),
+                        selector: #selector(AppDelegate.showCrashReport(_:))
+                    ),
+                    StandardItem(
                         title: L10n.tr("Downright Help"),
                         selector: #selector(HelpLinkTarget.openLink(_:)),
                         keyEquivalent: "?",
