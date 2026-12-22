@@ -2351,7 +2351,7 @@ todos:
         coordinator that owns the TextKit surface. Each extracted type gets its
         existing tests plus focused tests for its contract; no visual change is
         part of this todo.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [render, architecture, refactor, testing]
     created:
@@ -2369,6 +2369,10 @@ todos:
       - Sources/MarkdownRender/Engine/DisplayMap.swift
       - Tests/MarkdownRenderTests/ContentResizeTests.swift
       - Tests/MarkdownRenderTests/ClickStabilityTests.swift
+    updated:
+      date: '2026-12-22'
+      time: 02:01:32
+      timezone: +01:00
   - id: render-regression-corpus
     title: Add a rendering regression corpus for the reported documents
     description:
