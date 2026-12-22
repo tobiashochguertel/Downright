@@ -243,7 +243,7 @@ struct VerticalSidebarProjectTests {
         sidebar.groupsByProject = true
         sidebar.update(items: items)
         #expect(sidebar.sections.map(\.title) == ["Beta", "Alpha"])
-        #expect(sidebar.actionButtonCountForTesting == 2)
+        #expect(sidebar.actionButtonCountForTesting == 3)
         let titles = sidebar.actionButtonTitlesForTesting
         #expect(titles.allSatisfy { $0.isEmpty },
                 "the actions are icons, not text")
@@ -303,9 +303,9 @@ struct VerticalSidebarProjectTests {
             $0.verticalSidebarRefreshAfterTimer = true
         }
         let rows = PreferencesForms.projectGrouping()
-        // Header, opt-in, order, button position, focus, timer, visual,
-        // sound, interval.
-        #expect(rows.count == 9)
+        // Header, opt-in, project order, document order, button position,
+        // focus, timer, visual, sound, interval.
+        #expect(rows.count == 10)
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false
@@ -429,5 +429,38 @@ struct VerticalSidebarProjectTests {
         sidebar.refreshVisualFeedbackEnabled = false
         sidebar.reloadProjects(withFeedback: true)
         #expect(!sidebar.refreshFeedbackShownForTesting, "visual feedback can be turned off")
+    }
+    @Test func theOpeningOrderBadgeAndDocumentSortFollowTheStableOrdinal() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        func document(_ name: String, order: Int) throws -> OpenDocumentsModel.Item {
+            let base = item(try writeDocument(name, in: project), tokens: &tokens, title: name)
+            return OpenDocumentsModel.Item(
+                id: base.id, title: base.title, subtitle: base.subtitle,
+                url: base.url, isActive: base.isActive, openOrder: order
+            )
+        }
+        let first = try document("first.md", order: 1)
+        let second = try document("second.md", order: 2)
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.update(items: [second, first])
+        #expect(sidebar.rowBadgeTextForTesting(second.id) == "2")
+
+        sidebar.documentSortOrder = .openOrder
+        #expect(sidebar.sections.first?.items.map(\.title) == ["first.md", "second.md"])
+        sidebar.documentSortOrder = .openOrderDescending
+        #expect(sidebar.sections.first?.items.map(\.title) == ["second.md", "first.md"])
+        sidebar.documentSortOrder = .title
+        #expect(sidebar.sections.first?.items.map(\.title) == ["first.md", "second.md"])
+
+        var reported: DocumentSortOrder?
+        sidebar.onDocumentSortOrderChange = { reported = $0 }
+        sidebar.documentSortOrder = .workspace
+        sidebar.cycleDocumentSortForTesting()
+        #expect(reported == .openOrder)
     }
 }

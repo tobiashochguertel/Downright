@@ -37,6 +37,13 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Documents are numbered by opening order.** The vertical sidebar shows a
+  stable opening-order badge on each row (assigned once, kept across tab
+  reordering and session restore), and its sort control can order documents by
+  that number, ascending or descending, without changing the workspace order.
+- **Refresh feedback.** The sidebar's Refresh can briefly settle to a
+  checkmark and optionally play a short system sound. Both are in General
+  (visual on, sound off by default), and focus/timer refreshes stay quiet.
 - **Keep diagrams rendered.** Settings → Editor gains an opt-out for Mermaid
   and PlantUML diagrams, mirroring *Keep tables rendered*: clicking or
   selecting inside a diagram keeps the picture, while typing inside its fence

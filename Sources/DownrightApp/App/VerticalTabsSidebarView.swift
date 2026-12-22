@@ -43,6 +43,16 @@ final class VerticalTabsSidebarView: NSView {
     /// Reports a sort chosen from the sidebar so the host can persist it.
     var onSortOrderChange: ((ProjectSortOrder) -> Void)?
 
+    var documentSortOrder: DocumentSortOrder = .workspace {
+        didSet {
+            guard documentSortOrder != oldValue else { return }
+            update(items: items)
+            updateDocumentSortButton()
+        }
+    }
+    /// Reports a document order chosen in the sidebar so the host persists it.
+    var onDocumentSortOrderChange: ((DocumentSortOrder) -> Void)?
+
     var actionPosition: SidebarActionPosition = .top {
         didSet {
             guard actionPosition != oldValue else { return }
@@ -104,6 +114,7 @@ final class VerticalTabsSidebarView: NSView {
     private let actionButtons = NSStackView()
     private let refreshButton = NSButton()
     private let sortButton = NSButton()
+    private let documentSortButton = NSButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -154,8 +165,13 @@ final class VerticalTabsSidebarView: NSView {
     var actionButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
+    func cycleDocumentSortForTesting() { cycleDocumentSort() }
+    var documentSortButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     func setRowHoveredForTesting(_ id: ObjectIdentifier, _ hovered: Bool) {
         rows.first { $0.id == id }?.setHoveredForTesting(hovered)
+    }
+    func rowBadgeTextForTesting(_ id: ObjectIdentifier) -> String? {
+        rows.first { $0.id == id }?.badgeTextForTesting
     }
     func isRowHoveredForTesting(_ id: ObjectIdentifier) -> Bool {
         rows.first { $0.id == id }?.isHoveredForTesting ?? false
@@ -265,6 +281,7 @@ final class VerticalTabsSidebarView: NSView {
         let sections = VerticalSidebarTree.sections(
             items: items,
             sortOrder: projectSortOrder,
+            documentSort: documentSortOrder,
             grouping: groupingActive
         )
         self.sections = sections
@@ -428,6 +445,11 @@ final class VerticalTabsSidebarView: NSView {
         sortButton.action = #selector(toggleSortOrder)
         updateSortButton()
 
+        configure(documentSortButton, symbol: "list.bullet", tooltip: "")
+        documentSortButton.target = self
+        documentSortButton.action = #selector(cycleDocumentSort)
+        updateDocumentSortButton()
+
         NSLayoutConstraint.activate([
             actionStrip.heightAnchor.constraint(equalToConstant: 32),
             actionButtons.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 8),
@@ -440,6 +462,27 @@ final class VerticalTabsSidebarView: NSView {
     @objc private func toggleSortOrder() {
         projectSortOrder = projectSortOrder == .openedFirst ? .alphabetical : .openedFirst
         onSortOrderChange?(projectSortOrder)
+    }
+
+    @objc private func cycleDocumentSort() {
+        let all = DocumentSortOrder.allCases
+        let index = all.firstIndex(of: documentSortOrder) ?? 0
+        documentSortOrder = all[(index + 1) % all.count]
+        onDocumentSortOrderChange?(documentSortOrder)
+    }
+
+    private func updateDocumentSortButton() {
+        let symbol: String
+        switch documentSortOrder {
+        case .workspace: symbol = "list.bullet"
+        case .openOrder: symbol = "arrow.up"
+        case .openOrderDescending: symbol = "arrow.down"
+        case .title: symbol = "textformat.abc"
+        }
+        documentSortButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let tooltip = L10n.tr("Document order: %@", documentSortOrder.localizedTitle)
+        documentSortButton.toolTip = tooltip
+        documentSortButton.setAccessibilityLabel(tooltip)
     }
 
     /// The sort button shows the order it will switch *to*, so the glyph and
@@ -692,6 +735,8 @@ private final class VerticalTabRowView: NSView {
             guard isCollapsed != oldValue else { return }
             textStack.isHidden = isCollapsed
             closeButton.isHidden = isCollapsed || !isHovered
+            badgeTrailingExpanded.isActive = !isCollapsed
+            badgeTrailingCollapsed.isActive = isCollapsed
             needsLayout = true
         }
     }
@@ -713,6 +758,9 @@ private final class VerticalTabRowView: NSView {
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
     private let textStack = NSStackView()
+    private let orderBadge = NSTextField(labelWithString: "")
+    private var badgeTrailingExpanded: NSLayoutConstraint!
+    private var badgeTrailingCollapsed: NSLayoutConstraint!
     private let closeButton: NSButton
     private var trackingArea: NSTrackingArea?
     private var isHovered = false {
@@ -773,8 +821,16 @@ private final class VerticalTabRowView: NSView {
         closeButton.translatesAutoresizingMaskIntoConstraints = false
         closeButton.isHidden = true
 
+        orderBadge.font = .monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+        orderBadge.alignment = .center
+        orderBadge.wantsLayer = true
+        orderBadge.layer?.cornerRadius = 3
+        orderBadge.translatesAutoresizingMaskIntoConstraints = false
+        orderBadge.setAccessibilityElement(false)
+
         addSubview(iconView)
         addSubview(textStack)
+        addSubview(orderBadge)
         addSubview(closeButton)
 
         let expandedHeight: CGFloat = 44
@@ -788,21 +844,41 @@ private final class VerticalTabRowView: NSView {
 
             textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 9),
             textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            textStack.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -4),
+            textStack.trailingAnchor.constraint(lessThanOrEqualTo: orderBadge.leadingAnchor, constant: -4),
+
+            orderBadge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            orderBadge.widthAnchor.constraint(equalToConstant: 16),
+            orderBadge.heightAnchor.constraint(equalToConstant: 13),
 
             closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             closeButton.widthAnchor.constraint(equalToConstant: 18),
             closeButton.heightAnchor.constraint(equalToConstant: 18),
         ])
+        badgeTrailingExpanded = orderBadge.trailingAnchor.constraint(
+            equalTo: closeButton.leadingAnchor, constant: -2
+        )
+        badgeTrailingCollapsed = orderBadge.trailingAnchor.constraint(
+            equalTo: trailingAnchor, constant: -3
+        )
+        badgeTrailingExpanded.isActive = true
 
         isCollapsed = collapsed
         applyStyle()
         setAccessibilityRole(.button)
-        setAccessibilityLabel(
-            item.subtitle.isEmpty ? item.title : "\(item.title), \(item.subtitle)"
-        )
+        orderBadge.stringValue = item.openOrder > 0 ? "\(item.openOrder)" : ""
+        orderBadge.isHidden = item.openOrder <= 0
+        setAccessibilityLabel(accessibilityText)
         toolTip = item.url?.path ?? item.title
+    }
+
+    private var accessibilityText: String {
+        var parts = [item.title]
+        if !item.subtitle.isEmpty { parts.append(item.subtitle) }
+        if item.openOrder > 0 {
+            parts.append(L10n.tr("opened #%lld", item.openOrder))
+        }
+        return parts.joined(separator: ", ")
     }
 
     required init?(coder: NSCoder) { nil }
@@ -819,15 +895,13 @@ private final class VerticalTabRowView: NSView {
         }
         subtitleLabel.stringValue = newItem.subtitle
         subtitleLabel.isHidden = newItem.subtitle.isEmpty
+        orderBadge.stringValue = newItem.openOrder > 0 ? "\(newItem.openOrder)" : ""
+        orderBadge.isHidden = newItem.openOrder <= 0
         if previous.url != newItem.url {
             iconView.image = newItem.url.map { NSWorkspace.shared.icon(forFile: $0.path) }
                 ?? NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
         }
-        setAccessibilityLabel(
-            newItem.subtitle.isEmpty
-                ? newItem.title
-                : "\(newItem.title), \(newItem.subtitle)"
-        )
+        setAccessibilityLabel(accessibilityText)
         toolTip = newItem.url?.path ?? newItem.title
         if previous.isActive != newItem.isActive { applyStyle() }
     }
@@ -887,6 +961,7 @@ private final class VerticalTabRowView: NSView {
     }
 
     func clearHoverHighlight() { isHovered = false }
+    var badgeTextForTesting: String { orderBadge.stringValue }
 
 #if DEBUG
     func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }
@@ -896,6 +971,8 @@ private final class VerticalTabRowView: NSView {
     private func applyStyle() {
         titleLabel.textColor = styleSheet.text
         subtitleLabel.textColor = styleSheet.textFaint
+        orderBadge.textColor = styleSheet.textFaint
+        orderBadge.layer?.backgroundColor = styleSheet.text.withAlphaComponent(0.08).cgColor
         closeButton.contentTintColor = styleSheet.textSecondary
         if item.isActive {
             layer?.backgroundColor = styleSheet.accent.withAlphaComponent(0.16).cgColor

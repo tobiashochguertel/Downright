@@ -451,6 +451,9 @@ final class DocumentWindowController: NSWindowController {
 
     /// The document's file, whether it has been opened yet or not.
     var documentURL: URL? { markdownDocument.url ?? pendingOpen?.url }
+    /// Stable opening order within the workspace. Assigned when the document
+    /// joins it, kept across tab reorders, and restored with the session.
+    var openOrder: Int?
 
     /// Builds a restored or released document's interface the first time it
     /// is shown again. Pending documents open from disk; released documents
@@ -1062,11 +1065,15 @@ final class DocumentWindowController: NSWindowController {
         }
         verticalTabsSidebar.groupsByProject = Preferences.shared.values.groupVerticalTabsByProject
         verticalTabsSidebar.projectSortOrder = Preferences.shared.values.verticalSidebarProjectSort
+        verticalTabsSidebar.documentSortOrder = Preferences.shared.values.verticalSidebarDocumentSort
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
         verticalTabsSidebar.refreshVisualFeedbackEnabled = Preferences.shared.values.verticalSidebarRefreshVisualFeedback
         verticalTabsSidebar.refreshSoundEnabled = Preferences.shared.values.verticalSidebarRefreshSound
         verticalTabsSidebar.onSortOrderChange = { order in
             Preferences.shared.update { $0.verticalSidebarProjectSort = order }
+        }
+        verticalTabsSidebar.onDocumentSortOrderChange = { order in
+            Preferences.shared.update { $0.verticalSidebarDocumentSort = order }
         }
         horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
@@ -1487,6 +1494,7 @@ final class DocumentWindowController: NSWindowController {
         sidebar.isHidden = !vertical
         sidebar.groupsByProject = values.groupVerticalTabsByProject
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
+        sidebar.documentSortOrder = values.verticalSidebarDocumentSort
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
         sidebar.refreshVisualFeedbackEnabled = values.verticalSidebarRefreshVisualFeedback
         sidebar.refreshSoundEnabled = values.verticalSidebarRefreshSound

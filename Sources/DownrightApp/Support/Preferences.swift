@@ -110,6 +110,7 @@ final class Preferences {
         /// placement only; horizontal tabs and document order stay flat.
         var groupVerticalTabsByProject: Bool = false
         var verticalSidebarProjectSort: ProjectSortOrder = .openedFirst
+        var verticalSidebarDocumentSort: DocumentSortOrder = .workspace
         /// Optional automatic project re-scans beside the manual Refresh button.
         var verticalSidebarRefreshOnFocus: Bool = false
         var verticalSidebarRefreshAfterTimer: Bool = false
@@ -225,6 +226,7 @@ final class Preferences {
             verticalTabsSidebarWidth = get(.verticalTabsSidebarWidth, 220)
             groupVerticalTabsByProject = get(.groupVerticalTabsByProject, false)
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
+            verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
             verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)

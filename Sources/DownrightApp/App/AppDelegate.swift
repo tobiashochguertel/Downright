@@ -807,7 +807,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // A document that was never saved to disk has no path to restore.
             let documents = workspace.documents.compactMap { document -> SessionDocument? in
                 guard let url = document.documentURL else { return nil }
-                return SessionDocument(path: url.path, mode: document.mode.rawValue)
+                return SessionDocument(
+                    path: url.path, mode: document.mode.rawValue, openOrder: document.openOrder
+                )
             }
             // An empty workspace is a real state: New Window leaves one, and
             // quitting with it open must reopen it.
@@ -1047,6 +1049,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     url: url,
                     mode: RenderMode(rawValue: document.mode) ?? .live
                 )
+                controller.openOrder = document.openOrder ?? index + 1
                 wire(controller)
                 workspace.add(controller, activate: false)
                 if entry.activeIndex == index { selected = controller }

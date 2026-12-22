@@ -19,6 +19,9 @@ struct SessionWorkspace: Codable, Equatable {
 struct SessionDocument: Codable, Equatable {
     var path: String
     var mode: String
+    /// Stable opening order. Optional so sessions written before it existed
+    /// still decode; restore then falls back to the document list order.
+    var openOrder: Int?
 }
 
 /// Written before documents lived inside a workspace, when every document was

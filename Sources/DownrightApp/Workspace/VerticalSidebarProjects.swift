@@ -56,6 +56,27 @@ enum ProjectSortOrder: String, Codable, CaseIterable, Equatable, Sendable {
     }
 }
 
+/// Order of the documents inside a sidebar section.
+enum DocumentSortOrder: String, Codable, CaseIterable, Equatable, Sendable {
+    /// The workspace's own order (the default; reordering tabs changes it).
+    case workspace
+    /// The stable opening ordinal, ascending.
+    case openOrder
+    /// The stable opening ordinal, descending.
+    case openOrderDescending
+    /// Locale-aware display title.
+    case title
+
+    var localizedTitle: String {
+        switch self {
+        case .workspace: return L10n.tr("Workspace order")
+        case .openOrder: return L10n.tr("Opening order")
+        case .openOrderDescending: return L10n.tr("Opening order (reversed)")
+        case .title: return L10n.tr("Name")
+        }
+    }
+}
+
 /// Where the sidebar's action strip (Refresh) sits.
 enum SidebarActionPosition: String, Codable, CaseIterable, Equatable, Sendable {
     case top
@@ -91,6 +112,7 @@ enum VerticalSidebarTree {
         items: [OpenDocumentsModel.Item],
         resolver: GitProjectResolver = GitProjectResolver(),
         sortOrder: ProjectSortOrder = .openedFirst,
+        documentSort: DocumentSortOrder = .workspace,
         grouping: Bool = true
     ) -> [VerticalSidebarSection] {
         guard grouping else {
@@ -98,7 +120,7 @@ enum VerticalSidebarTree {
                 id: VerticalSidebarSection.nonProjectID,
                 title: "Documents",
                 isProject: false,
-                items: items
+                items: sorted(items, by: documentSort)
             )]
         }
 
@@ -120,6 +142,11 @@ enum VerticalSidebarTree {
         }
 
         var sections = projectOrder.compactMap { projects[$0] }
+        sections = sections.map { section in
+            var section = section
+            section.items = sorted(section.items, by: documentSort)
+            return section
+        }
         if sortOrder == .alphabetical {
             sections.sort { lhs, rhs in
                 let comparison = lhs.title.localizedStandardCompare(rhs.title)
@@ -137,5 +164,33 @@ enum VerticalSidebarTree {
             ))
         }
         return sections
+    }
+
+    /// Stable within equal keys: the original index breaks ties so a fixture
+    /// with the default ordinal never shuffles between refreshes.
+    private static func sorted(
+        _ items: [OpenDocumentsModel.Item], by order: DocumentSortOrder
+    ) -> [OpenDocumentsModel.Item] {
+        guard order != .workspace else { return items }
+        let indexed = Array(items.enumerated())
+        let sorted: [(offset: Int, element: OpenDocumentsModel.Item)]
+        switch order {
+        case .workspace:
+            return items
+        case .openOrder:
+            sorted = indexed.sorted {
+                ($0.element.openOrder, $0.offset) < ($1.element.openOrder, $1.offset)
+            }
+        case .openOrderDescending:
+            sorted = indexed.sorted {
+                ($1.element.openOrder, $0.offset) < ($0.element.openOrder, $1.offset)
+            }
+        case .title:
+            sorted = indexed.sorted {
+                let comparison = $0.element.title.localizedStandardCompare($1.element.title)
+                return comparison == .orderedSame ? $0.offset < $1.offset : comparison == .orderedAscending
+            }
+        }
+        return sorted.map(\.element)
     }
 }
