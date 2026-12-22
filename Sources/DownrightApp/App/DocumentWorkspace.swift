@@ -88,8 +88,15 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
 
     // MARK: - Documents
 
+    /// Monotonic opening ordinal; a restored document brings its own.
+    private var nextOpenOrder = 1
+
     @discardableResult
     func add(_ document: DocumentWindowController, activate: Bool = true) -> DocumentWindowController {
+        if document.openOrder == nil {
+            document.openOrder = nextOpenOrder
+        }
+        nextOpenOrder = max(nextOpenOrder, (document.openOrder ?? 0) + 1)
         hasEverHeldDocument = true
         emptyView?.removeFromSuperview()
         emptyView = nil

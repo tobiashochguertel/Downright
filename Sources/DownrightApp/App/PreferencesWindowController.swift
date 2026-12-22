@@ -1045,6 +1045,20 @@ enum PreferencesForms {
                             $0.verticalSidebarProjectSort = ProjectSortOrder.allCases[index]
                         }
                     }),
+            .choice(L10n.tr("Document order"),
+                    help: L10n.tr("Orders documents inside each project. Opening order uses the stable number shown on the row; the workspace order is the tab order."),
+                    options: DocumentSortOrder.allCases.map(\.localizedTitle),
+                    get: {
+                        .index(DocumentSortOrder.allCases.firstIndex(
+                            of: Preferences.shared.values.verticalSidebarDocumentSort
+                        ) ?? 0)
+                    },
+                    set: { index in
+                        guard DocumentSortOrder.allCases.indices.contains(index) else { return }
+                        Preferences.shared.update {
+                            $0.verticalSidebarDocumentSort = DocumentSortOrder.allCases[index]
+                        }
+                    }),
             .choice(L10n.tr("Refresh button position"),
                     help: L10n.tr("Where the Refresh control sits in the vertical sidebar."),
                     options: SidebarActionPosition.allCases.map(SidebarActionPositionTitles.title),

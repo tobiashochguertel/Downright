@@ -14,8 +14,8 @@ struct SessionSnapshotTests {
                 fullScreen: false,
                 activeIndex: 1,
                 documents: [
-                    SessionDocument(path: "/tmp/one.md", mode: "live"),
-                    SessionDocument(path: "/tmp/two.md", mode: "source"),
+                    SessionDocument(path: "/tmp/one.md", mode: "live", openOrder: 1),
+                    SessionDocument(path: "/tmp/two.md", mode: "source", openOrder: 2),
                 ]
             )
         ]
@@ -26,6 +26,17 @@ struct SessionSnapshotTests {
         )
 
         #expect(decoded == saved)
+        #expect(decoded[0].documents.map(\.openOrder) == [1, 2])
+    }
+
+    @Test func anOlderSessionWithoutOpeningOrderStillDecodes() throws {
+        let old = Data("""
+        [{"frame":"{{0, 0}, {900, 700}}","documents":[
+          {"path":"/tmp/one.md","mode":"live"}
+        ]}]
+        """.utf8)
+        let decoded = try JSONDecoder().decode([SessionWorkspace].self, from: old)
+        #expect(decoded.first?.documents.first?.openOrder == nil)
     }
 
     @Test func aLegacySessionBecomesOneWorkspacePerTabGroup() {

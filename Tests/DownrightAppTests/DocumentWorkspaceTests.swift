@@ -152,4 +152,18 @@ struct DocumentWorkspaceTests {
             #expect(!NSApp.isActive, "the test host took the user's focus")
         }
     }
+    @Test func openingOrderIsStableAcrossTabReordering() throws {
+        try withRoot { root in
+            let workspace = makeWorkspace()
+            defer { workspace.window?.orderOut(nil) }
+            let first = try open("One.md", in: workspace, root: root)
+            let second = try open("Two.md", in: workspace, root: root)
+            #expect(first.openOrder == 1)
+            #expect(second.openOrder == 2)
+
+            workspace.move(second, to: 0)
+            #expect(second.openOrder == 2, "reordering tabs is not opening again")
+            #expect(first.openOrder == 1)
+        }
+    }
 }

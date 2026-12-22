@@ -15,6 +15,21 @@ final class OpenDocumentsModel {
         let subtitle: String
         let url: URL?
         let isActive: Bool
+        /// Stable opening order, shown as the sidebar badge and available to
+        /// the document sort. Zero for a fixture that does not care.
+        let openOrder: Int
+
+        init(
+            id: ObjectIdentifier, title: String, subtitle: String,
+            url: URL?, isActive: Bool, openOrder: Int = 0
+        ) {
+            self.id = id
+            self.title = title
+            self.subtitle = subtitle
+            self.url = url
+            self.isActive = isActive
+            self.openOrder = openOrder
+        }
     }
 
     static let shared = OpenDocumentsModel()
@@ -39,7 +54,8 @@ final class OpenDocumentsModel {
                 title: controller.displayTitle,
                 subtitle: controller.displaySubtitle,
                 url: controller.documentURL,
-                isActive: controller.isActiveDocument
+                isActive: controller.isActiveDocument,
+                openOrder: controller.openOrder ?? 0
             )
         }
         controllers = nextControllers
@@ -59,5 +75,6 @@ extension OpenDocumentsModel.Item: Equatable {
             && lhs.subtitle == rhs.subtitle
             && lhs.url == rhs.url
             && lhs.isActive == rhs.isActive
+            && lhs.openOrder == rhs.openOrder
     }
 }

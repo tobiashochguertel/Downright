@@ -1253,3 +1253,11 @@
 "Briefly acknowledge a manual Refresh in the sidebar." = "在侧边栏中短暂确认手动刷新。";
 "Play a sound when refreshing" = "刷新时播放声音";
 "Use a short system sound for a manual Refresh." = "手动刷新时播放简短的系统声音。";
+"Workspace order" = "工作区顺序";
+"Opening order" = "打开顺序";
+"Opening order (reversed)" = "打开顺序（倒序）";
+"Name" = "名称";
+"Document order" = "文档顺序";
+"Orders documents inside each project. Opening order uses the stable number shown on the row; the workspace order is the tab order." = "对每个项目内的文档排序。“打开顺序”使用行上显示的稳定编号；“工作区顺序”即标签顺序。";
+"Document order: %@" = "文档顺序：%@";
+"opened #%lld" = "打开顺序 #%lld";
