@@ -277,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hasCompletedInitialSessionRestore = true
             drainPendingSessionRequests()
             flushWarnings()
+            offerCrashReportIfNeeded()
             // Restored documents and the start window each order themselves
             // front as they appear, so the panel is re-raised once the rest of
             // the launch has settled rather than when it was created.
@@ -1212,6 +1213,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         starPrompt.retire()
         guard let url = URL(string: "https://github.com/ezzy1630/Downright") else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    /// The Help menu's crash action: the newest report, or a plain explanation
+    /// when macOS has none.
+    @objc func showCrashReport(_ sender: Any?) {
+        guard let report = CrashReportStore.shared.reports(limit: 1).first else {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("No Crash Reports")
+            alert.informativeText = L10n.tr("Downright has no crash reports in ~/Library/Logs/DiagnosticReports.")
+            alert.runModal()
+            return
+        }
+        CrashReportPresenter.present(report)
+    }
+
+    /// Offers the newest unacknowledged report once, after launch has settled.
+    /// The source-test host never runs it: tests have no crash to report and
+    /// must not put a modal in front of the suite.
+    private func offerCrashReportIfNeeded() {
+        guard ProcessInfo.processInfo.environment["DOWNRIGHT_TEST_HOST"] != "1",
+              let report = CrashReportStore.shared.unacknowledgedReport()
+        else { return }
+        DispatchQueue.main.async {
+            CrashReportPresenter.present(report)
+        }
     }
 
     @objc func showPreferences(_ sender: Any?) {

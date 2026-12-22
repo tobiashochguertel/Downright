@@ -1262,3 +1262,10 @@
 "Close" = "关闭";
 "Reveal in Finder" = "在访达中显示";
 "Copy File Path" = "拷贝文件路径";
+"Report a Crash…" = "报告崩溃…";
+"Downright crashed" = "Downright 崩溃了";
+"Copy Report" = "拷贝报告";
+"Report on GitHub" = "在 GitHub 上报告";
+"Not Now" = "暂不";
+"No Crash Reports" = "没有崩溃报告";
+"Downright has no crash reports in ~/Library/Logs/DiagnosticReports." = "~/Library/Logs/DiagnosticReports 中没有 Downright 的崩溃报告。";
