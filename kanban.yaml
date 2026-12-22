@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - render-regression-corpus
         - render-view-responsibility-split
       wip_limit: 20
     - name: in-progress
@@ -76,5 +75,6 @@ board:
         - document-open-order-badge-and-sort
         - sidebar-document-context-menu
         - offer-crash-reports
+        - render-regression-corpus
       started: true
       finished: true
