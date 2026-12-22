@@ -2702,7 +2702,7 @@ todos:
         unbacked buffers, and stays usable in grouped, flat and rail modes.
         Keyboard and VoiceOver users need the same actions - a row custom action or
         the existing File menu must remain the accessible route.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, documents, context-menu, accessibility, feature]
     created:
@@ -2722,6 +2722,16 @@ todos:
       - Sources/DownrightApp/Support/Commands.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/DocumentActivationServiceTests.swift
+    updated:
+      date: '2026-12-22'
+      time: 01:34:44
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 01:34:44
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-document-context-menu (NOT merged yet): row right-click menu with open, close, close others/all, reveal, copy path (disabled for unbacked), move left/right (edge-disabled), refresh project groups and collapse/expand project. Menu targets the clicked document without activating it; SidebarDocumentContextMenuTests cover the items and states. Full source gate: 1040 tests in 133 suites.'
   - id: faster-non-interrupting-tests
     title: Make the test suite faster and stop interrupting the user
     description:
