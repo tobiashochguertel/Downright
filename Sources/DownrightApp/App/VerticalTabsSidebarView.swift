@@ -80,6 +80,8 @@ final class VerticalTabsSidebarView: NSView {
     /// A row was dropped on another position: (document id, target index).
     var onReorder: ((ObjectIdentifier, Int) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// Builds the right-click menu for a document row.
+    var contextMenuProvider: ((ObjectIdentifier) -> NSMenu?)?
 
     private(set) var items: [OpenDocumentsModel.Item] = []
     /// The sections currently rendered (one flat pseudo-section when grouping
@@ -146,6 +148,12 @@ final class VerticalTabsSidebarView: NSView {
 
     func sectionHeaderViewForTesting(_ id: String) -> NSView? { headers[id] }
     func toggleSectionForTesting(_ id: String) { toggleSection(id) }
+    func isSectionCollapsed(_ id: String) -> Bool { collapsedSections.contains(id) }
+    func toggleProjectSection(_ id: String) { toggleSection(id) }
+    /// The project section holding a document, when grouping is on.
+    func projectSectionID(containing documentID: ObjectIdentifier) -> String? {
+        sections.first { $0.isProject && $0.items.contains { $0.id == documentID } }?.id
+    }
 
 #if DEBUG
     var actionButtonTitlesForTesting: [String] {
@@ -284,6 +292,7 @@ final class VerticalTabsSidebarView: NSView {
                     self?.finishDrag(of: row, at: windowPoint)
                 }
                 row.onClose = { [weak self] id in self?.onClose?(id) }
+                row.contextMenuProvider = { [weak self] id in self?.contextMenuProvider?(id) }
             }
             row.indentation = groupingActive ? 14 : 0
             nextRows.append(row)
@@ -697,6 +706,7 @@ private final class VerticalTabRowView: NSView {
     }
     var onSelect: ((ObjectIdentifier) -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
+    var contextMenuProvider: ((ObjectIdentifier) -> NSMenu?)?
     /// Extra leading inset when the row is a child of a project section.
     var indentation: CGFloat = 0 {
         didSet {
@@ -853,6 +863,10 @@ private final class VerticalTabRowView: NSView {
     private var dragOrigin: NSPoint?
     private var isDraggingTab = false
     var onDragEnded: ((NSPoint) -> Void)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        contextMenuProvider?(id)
+    }
 
     override func mouseDown(with event: NSEvent) {
         // The click is the start of a switch measurement; the service finishes

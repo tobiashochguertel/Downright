@@ -858,3 +858,56 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         }
     }
 }
+
+private var contextMenuHandlerKey: UInt8 = 0
+
+extension DocumentWindowController {
+    /// Right-click menu for a row in the vertical sidebar. It targets the
+    /// clicked document, not the active one; "Open" is the explicit switch.
+    func documentContextMenu(for id: ObjectIdentifier) -> NSMenu? {
+        guard let workspace,
+              let document = workspace.documents.first(where: { ObjectIdentifier($0) == id })
+        else { return nil }
+        let menu = NSMenu()
+        func add(_ title: String, enabled: Bool = true, _ action: @escaping () -> Void) {
+            let item = NSMenuItem(title: title, action: #selector(ActionHandler.run), keyEquivalent: "")
+            let handler = ActionHandler(action)
+            objc_setAssociatedObject(item, &contextMenuHandlerKey, handler, .OBJC_ASSOCIATION_RETAIN)
+            item.target = handler
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+
+        let index = workspace.documents.firstIndex(of: document) ?? 0
+        add(L10n.tr("Open")) { workspace.activate(document) }
+        add(L10n.tr("Close")) { _ = workspace.closeDocument(document) }
+        add(L10n.tr("Close Others")) { _ = workspace.closeOtherDocuments(than: document) }
+        add(L10n.tr("Close All")) { _ = workspace.closeAllDocuments() }
+        menu.addItem(.separator())
+
+        if let url = document.documentURL {
+            add(L10n.tr("Reveal in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            add(L10n.tr("Copy File Path")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(url.path, forType: .string)
+            }
+        } else {
+            add(L10n.tr("Reveal in Finder"), enabled: false) {}
+            add(L10n.tr("Copy File Path"), enabled: false) {}
+        }
+        menu.addItem(.separator())
+        add(L10n.tr("Move Tab Left"), enabled: index > 0) { _ = workspace.move(document, by: -1) }
+        add(L10n.tr("Move Tab Right"), enabled: index < workspace.documents.count - 1) {
+            _ = workspace.move(document, by: 1)
+        }
+        menu.addItem(.separator())
+        add(L10n.tr("Refresh Project Groups")) { [weak self] in self?.verticalTabsSidebar?.refreshProjects() }
+        if let section = verticalTabsSidebar?.projectSectionID(containing: id) {
+            let collapsed = verticalTabsSidebar?.isSectionCollapsed(section) == true
+            add(collapsed ? L10n.tr("Expand project") : L10n.tr("Collapse project")) {
+                [weak self] in self?.verticalTabsSidebar?.toggleProjectSection(section)
+            }
+        }
+        return menu
+    }
+}

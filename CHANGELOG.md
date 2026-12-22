@@ -37,6 +37,10 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Sidebar document context menu.** Right-clicking a document row offers
+  open, close, close others/all, reveal in Finder, copy file path, move tab
+  left/right, refresh project groups and collapse/expand project. It acts on
+  the clicked document without switching to it.
 - **Keep diagrams rendered.** Settings → Editor gains an opt-out for Mermaid
   and PlantUML diagrams, mirroring *Keep tables rendered*: clicking or
   selecting inside a diagram keeps the picture, while typing inside its fence

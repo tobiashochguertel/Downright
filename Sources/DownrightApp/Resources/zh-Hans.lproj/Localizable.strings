@@ -223,7 +223,6 @@
 "Clear Menu" = "清除菜单";
 "Clear Recent Files…" = "清除最近使用的文件…";
 "Clear unread change marks" = "清除未读变更标记";
-"Close" = "关闭";
 "Close find bar" = "关闭查找栏";
 "Close inspector" = "关闭检查器";
 "Close the reader profile picker" = "关闭阅读配置选择器";
@@ -272,7 +271,6 @@
 "Copy Diagnostics" = "拷贝诊断信息";
 "Copy Link to Section" = "拷贝章节链接";
 "Copy File Name" = "拷贝文件名";
-"Copy File Path" = "拷贝文件路径";
 "Copy Path" = "拷贝路径";
 "Copied file name" = "已拷贝文件名";
 "Copied file path" = "已拷贝文件路径";
@@ -850,7 +848,6 @@
 "Retry" = "重试";
 "Retry Quit" = "重试退出";
 "Reveal Themes Folder" = "在访达中显示主题文件夹";
-"Reveal in Finder" = "在访达中显示";
 "Reveal syntax at every cursor" = "在所有光标处显示语法标记";
 "Revert" = "还原";
 "Revert to the profile that was active" = "恢复到之前的阅读配置";
@@ -1253,3 +1250,7 @@
 "Briefly acknowledge a manual Refresh in the sidebar." = "在侧边栏中短暂确认手动刷新。";
 "Play a sound when refreshing" = "刷新时播放声音";
 "Use a short system sound for a manual Refresh." = "手动刷新时播放简短的系统声音。";
+"Close" = "关闭";
+"Reveal in Finder" = "在访达中显示";
+"Copy File Path" = "拷贝文件路径";
+"Refresh Project Groups" = "刷新项目分组";
