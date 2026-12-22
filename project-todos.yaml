@@ -2249,7 +2249,7 @@ todos:
         reports. Include version/build, macOS version and a bounded excerpt of the
         diagnostic log. Nothing may be uploaded automatically (the no-telemetry
         invariant): the reader chooses.
-    status: todo
+    status: done
     priority: medium
     tags: [crash, diagnostics, help, feature, privacy]
     created:
@@ -2269,6 +2269,16 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
       - Sources/DownrightApp/Debugging/AppLog.swift
       - Tests/DownrightAppTests/CrashReportTests.swift
+    updated:
+      date: '2026-12-22'
+      time: 01:44:11
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 01:44:11
+          timezone: +01:00
+        text: 'Implemented on branch feat/offer-crash-reports (NOT merged yet): CrashReportStore reads/sorts ~/Library/Logs/DiagnosticReports/Downright-*.ips, skips malformed files and tracks the acknowledged one; the next launch offers it once and Help → Report a Crash… reaches it later. The alert offers Copy Report, Reveal in Finder and a prefilled GitHub issue; nothing is uploaded. Tests cover parsing/order, once-only and the issue URL. Full source gate: 1042 tests in 133 suites.'
   - id: vscode-workspace-setup
     title: Prepare a VS Code workspace and .vscode config for inspecting and fixing Downright
     description:
