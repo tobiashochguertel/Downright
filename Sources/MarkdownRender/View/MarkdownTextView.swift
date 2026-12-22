@@ -698,14 +698,6 @@ public final class MarkdownTextView: NSTextView {
     private var explicitSourceSelection: (source: [NSRange], textKit: [NSValue])?
     private var isApplyingSelection = false
     private var isPerformingSourceEdit = false
-    /// The object (table or diagram) the reader has typed into while its
-    /// keep-rendered option is on. Clicking and selecting leave it rendered; an
-    /// edit proves intent to change it, so its source is shown until the caret
-    /// leaves the block.
-    private var typedObjectReveal: NSRange?
-    /// The local character edit that may have earned that reveal. Consumed by
-    /// the next `revealedObject` pass, so a programmatic edit cannot arm it.
-    private var pendingObjectEditRange: NSRange?
     /// Human-scale provenance for the source mutation most recently reported
     /// through `didEdit`. The app reads this synchronously in that callback.
     public internal(set) var lastMutationProvenance = "Edit"
@@ -741,9 +733,9 @@ public final class MarkdownTextView: NSTextView {
     /// Paragraph currently carrying the §6.1c anchor shift, so it can be put
     /// back when the caret leaves.
     private var anchoredParagraph: NSRange?
-    /// Paragraph the last reveal applied to, so the next one knows exactly
-    /// which range's substitutions changed.
-    private var revealParagraph: NSRange?
+    /// Paragraph the last reveal applied to, typed object reveals and the
+    /// pending local edit, all in source coordinates (see `CaretRevealState`).
+    private var caretReveal = CaretRevealState()
     /// Whether the previous elision plan was the identity, so a document with
     /// no zoom and no folds never pays for an attribute sweep.
     private var elisionWasIdentity = true
@@ -995,7 +987,7 @@ public final class MarkdownTextView: NSTextView {
         // object its source reveal. Programmatic writes (external changes,
         // document replacement) do not: they arrive outside `beginSourceEdit`.
         if isPerformingSourceEdit {
-            pendingObjectEditRange = NSRange(location: start, length: max(edited.length, 0))
+            caretReveal.noteSourceEdit(NSRange(location: start, length: max(edited.length, 0)))
         }
         // NSTextStorage reports the post-edit range. Only source outside its
         // original extent can still belong to an existing occurrence.
@@ -1038,7 +1030,7 @@ public final class MarkdownTextView: NSTextView {
         baseDisplayMap = source.baseDisplayMap
         baseLayoutMap = source.baseLayoutMap
         displayMap = source.displayMap
-        revealParagraph = source.revealParagraph
+        caretReveal = source.caretReveal
         appliedSourceFocus = source.appliedSourceFocus
         elision = source.elision
         elisionWasIdentity = source.elisionWasIdentity
@@ -2276,7 +2268,7 @@ public final class MarkdownTextView: NSTextView {
         // Physical fallback still collapses markers; layout map keeps TextKit
         // selection arithmetic aligned with content storage.
         substitution.displayMap = baseDisplayMap
-        revealParagraph = nil
+        caretReveal.setRevealedParagraph(nil)
 
         guard let storage = textStorage, storage.length > 0 else { return }
         let insertedEnd = min(storage.length, edit.location + insertedLength)
@@ -2448,7 +2440,7 @@ public final class MarkdownTextView: NSTextView {
                 // how an agent's write left the blocks it touched claiming
                 // nothing was hidden in them.
                 if !fullRefresh, additionalScopes.isEmpty {
-                    let affected = [paragraph, revealParagraph].compactMap { $0 }
+                    let affected = [paragraph, caretReveal.revealedParagraph].compactMap { $0 }
                     hidden = RangeSet.normalized(affected.flatMap {
                         baseDisplayMap.hiddenRanges(inParagraphContaining: $0.location)
                     })
@@ -2490,14 +2482,14 @@ public final class MarkdownTextView: NSTextView {
         // Keep them separate.  `normalized` still fuses the two into one range
         // when the caret only moved to a neighbouring paragraph, so the common
         // case costs exactly what it did before.
-        let paragraphs = isFullRefresh ? [] : [revealParagraph, current].compactMap { $0 }
+        let paragraphs = isFullRefresh ? [] : [caretReveal.revealedParagraph, current].compactMap { $0 }
         if !isFullRefresh, additionalScopes.isEmpty, shiftedLayoutStart == nil,
            let current,
            baseDisplayMap.substitutions(inParagraphContaining: current.location).isEmpty,
-           revealParagraph.map({
+           caretReveal.revealedParagraph.map({
                baseDisplayMap.substitutions(inParagraphContaining: $0.location).isEmpty
            }) ?? true {
-            revealParagraph = current
+            caretReveal.setRevealedParagraph(current)
             return
         }
         if !isFullRefresh, additionalScopes.isEmpty, shiftedLayoutStart == nil,
@@ -2507,7 +2499,7 @@ public final class MarkdownTextView: NSTextView {
             // anyway makes TextKit replace settled geometry with estimates;
             // the next rectangle query then corrects a line at a time and the
             // page appears to twitch even though no marker changed visibility.
-            revealParagraph = current
+            caretReveal.setRevealedParagraph(current)
             return
         }
         let touched: [NSRange]
@@ -2518,7 +2510,7 @@ public final class MarkdownTextView: NSTextView {
             // be repopulated in full and stays correct.
             touched = [paragraphs[0].union(paragraphs[1])]
         }
-        revealParagraph = current
+        caretReveal.setRevealedParagraph(current)
         let invalidatedScopes = RangeSet.normalized(additionalScopes + touched)
         let shiftedLayout: [NSRange] = shiftedLayoutStart.map { offset in
             let start = paragraphIndex.paragraphRange(containing: offset).location
@@ -2589,9 +2581,7 @@ public final class MarkdownTextView: NSTextView {
         caret: Int?, selection: NSRange?, previous: CaretRevealedObject?
     ) -> CaretRevealedObject? {
         // A typed-in table keeps its source only while the caret stays in it.
-        if let typed = typedObjectReveal, caret.map({ !typed.contains(offset: $0) }) ?? true {
-            typedObjectReveal = nil
-        }
+        caretReveal.retireTypedObjectReveal(caret: caret)
         guard let caret else {
             // A selection is observation, not edit intent: it never reveals
             // an object, and never hides the one it was made inside.
@@ -2618,15 +2608,13 @@ public final class MarkdownTextView: NSTextView {
         if keepsObjectRendered {
             // Clicking or selecting a kept object leaves it rendered; only a
             // local edit inside it turns the source back on.
-            if let pending = pendingObjectEditRange,
-               NSIntersectionRange(pending, payload.sourceRange).length > 0 {
-                typedObjectReveal = payload.sourceRange
+            if caretReveal.consumeEdit(intersecting: payload.sourceRange) {
+                caretReveal.revealTypedObject(payload.sourceRange)
             }
-            pendingObjectEditRange = nil
-            guard let typed = typedObjectReveal,
+            guard let typed = caretReveal.typedObjectReveal,
                   NSIntersectionRange(typed, payload.sourceRange).length > 0 else { return nil }
         } else {
-            pendingObjectEditRange = nil
+            caretReveal.clearPendingEdit()
         }
         let object = CaretRevealedObject(kind: payload.kind, range: payload.sourceRange)
         guard object.keepsReveal(for: NSRange(location: caret, length: 0)) else { return nil }
