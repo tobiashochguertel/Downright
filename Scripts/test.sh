@@ -32,6 +32,8 @@ fi
 # existing English UI assertions deterministically; LocalizationTests explicitly
 # exercises other locales via `L10n.withLanguage`.
 export DOWNRIGHT_LANGUAGE="${DOWNRIGHT_LANGUAGE:-en}"
+# The source-test host must never activate windows in the user's session.
+export DOWNRIGHT_TEST_HOST=1
 if ! TEST_SUPPORT_DIRECTORY="$(mktemp -d "${TMPDIR:-/tmp}/downright-test-support.XXXXXX")"; then
     echo "test: could not create an isolated Application Support directory" >&2
     exit 1

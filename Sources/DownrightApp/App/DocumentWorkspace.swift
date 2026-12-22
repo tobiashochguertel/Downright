@@ -129,7 +129,7 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         }
         document.didBecomeActiveDocument()
         window.delegate = self
-        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+        if !window.isKeyWindow { Self.present(window) }
         previous?.didResignActiveDocument()
         OpenDocumentsModel.shared.refresh()
         onDocumentsChanged?()
@@ -185,7 +185,22 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
             window.toolbar = nil
             emptyView = view
         }
-        window.makeKeyAndOrderFront(nil)
+        Self.present(window)
+    }
+
+    /// Shows a workspace window without taking the user's focus in a test host.
+    ///
+    /// `WindowInput` uses the same pair: become key inside this process, order
+    /// behind, never ask the WindowServer to activate. A source-test host does
+    /// not run `NSApplication.run()`, so `makeKeyAndOrderFront` only succeeds in
+    /// pulling the keyboard away from whatever the user is doing.
+    private static func present(_ window: NSWindow) {
+        if ProcessInfo.processInfo.environment["DOWNRIGHT_TEST_HOST"] == "1" {
+            window.becomeKey()
+            window.orderBack(nil)
+        } else {
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 
     /// Asks the app to run its open flow for this workspace.
