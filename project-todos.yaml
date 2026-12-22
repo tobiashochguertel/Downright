@@ -2351,7 +2351,7 @@ todos:
         coordinator that owns the TextKit surface. Each extracted type gets its
         existing tests plus focused tests for its contract; no visual change is
         part of this todo.
-    status: in-progress
+    status: done
     priority: medium
     tags: [render, architecture, refactor, testing]
     created:
@@ -2371,8 +2371,14 @@ todos:
       - Tests/MarkdownRenderTests/ClickStabilityTests.swift
     updated:
       date: '2026-12-22'
-      time: 02:01:32
+      time: 02:11:30
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 02:11:30
+          timezone: +01:00
+        text: 'Implemented on branch refactor/render-view-responsibility-split (NOT merged yet): geometry already lives in HoverUnderlineGeometry; this extracts the caret-reveal bookkeeping (revealed paragraph, typed-object reveal, pending local edit) into CaretRevealState with unit tests, documenting that it owns source UTF-16 coordinates. No behaviour change; the regression corpus and full source gate pass (1046 tests in 134 suites).'
   - id: render-regression-corpus
     title: Add a rendering regression corpus for the reported documents
     description:

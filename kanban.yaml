@@ -6,8 +6,7 @@ board:
       todos: []
       wip_limit: 20
     - name: in-progress
-      todos:
-        - render-view-responsibility-split
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -76,5 +75,6 @@ board:
         - sidebar-document-context-menu
         - offer-crash-reports
         - render-regression-corpus
+        - render-view-responsibility-split
       started: true
       finished: true
