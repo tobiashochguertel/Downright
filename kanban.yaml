@@ -4,7 +4,6 @@ board:
       todos: []
     - name: next
       todos:
-        - document-open-order-badge-and-sort
         - sidebar-document-context-menu
         - offer-crash-reports
         - render-regression-corpus
@@ -76,5 +75,6 @@ board:
         - sidebar-shows-two-active-rows
         - refresh-action-feedback
         - remaining-focus-stealing-tests
+        - document-open-order-badge-and-sort
       started: true
       finished: true

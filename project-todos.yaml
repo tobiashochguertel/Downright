@@ -2652,7 +2652,7 @@ todos:
         the ordinal belongs: OpenDocumentsModel.Item is rebuilt from the workspace
         on every refresh, so it needs a durable owner (workspace document state or
         the session snapshot) rather than a view-local counter.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, documents, badge, sorting, session, feature]
     created:
@@ -2674,6 +2674,16 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
       - Tests/DownrightAppTests/SessionSnapshotTests.swift
+    updated:
+      date: '2026-12-22'
+      time: 01:24:11
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-22'
+          time: 01:24:11
+          timezone: +01:00
+        text: 'Implemented on branch feat/document-open-order-badge-and-sort (NOT merged yet): DocumentWorkspace assigns a monotonic openOrder, restored from SessionDocument.openOrder (optional for old sessions), OpenDocumentsModel.Item carries it, the sidebar row shows a badge and a fourth document sort mode, and General exposes Document order. Tests cover reorder stability, session round-trip, badge, all sort modes and preference sync. Full source gate: 1042 tests in 132 suites.'
   - id: sidebar-document-context-menu
     title: Add a context menu for documents in the vertical sidebar
     description:
