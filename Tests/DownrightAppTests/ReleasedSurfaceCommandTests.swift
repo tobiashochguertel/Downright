@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MarkdownRender
 import Testing
 
 @testable import DownrightApp
@@ -10,7 +11,12 @@ import Testing
 @Suite("Released document surfaces", .serialized)
 @MainActor
 struct ReleasedSurfaceCommandTests {
-    private func makeReleasedController() throws -> (controller: DocumentWindowController, directory: URL) {
+    private func makeReleasedController() throws -> (
+        controller: DocumentWindowController,
+        view: MarkdownTextView,
+        scrollView: NSScrollView,
+        directory: URL
+    ) {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("released-surfaces-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -22,13 +28,15 @@ struct ReleasedSurfaceCommandTests {
         try controller.open(file, mode: .live)
         _ = controller.window
         #expect(controller.hasLoadedInterface)
+        let view = try #require(controller.primaryContainer?.textView)
+        let scrollView = try #require(view.enclosingScrollView)
         controller.releaseInterfaceForInactivity()
         #expect(!controller.hasLoadedInterface, "the fixture must actually release the interface")
-        return (controller, directory)
+        return (controller, view, scrollView, directory)
     }
 
     @Test func validatingMenuItemsAfterReleaseDoesNotTrap() throws {
-        let (controller, directory) = try makeReleasedController()
+        let (controller, _, _, directory) = try makeReleasedController()
         defer {
             controller.close()
             try? FileManager.default.removeItem(at: directory)
@@ -48,7 +56,7 @@ struct ReleasedSurfaceCommandTests {
     /// interface had been released. Twice, because the shortcut can be
     /// repeated while the first Settings window is opening.
     @Test func everyDownrightMenuItemValidatesTwiceAfterRelease() throws {
-        let (controller, directory) = try makeReleasedController()
+        let (controller, _, _, directory) = try makeReleasedController()
         defer {
             controller.close()
             try? FileManager.default.removeItem(at: directory)
@@ -66,7 +74,7 @@ struct ReleasedSurfaceCommandTests {
     }
 
     @Test func scrollChromeAfterReleaseDoesNotTrap() throws {
-        let (controller, directory) = try makeReleasedController()
+        let (controller, _, _, directory) = try makeReleasedController()
         defer {
             controller.close()
             try? FileManager.default.removeItem(at: directory)
@@ -74,5 +82,49 @@ struct ReleasedSurfaceCommandTests {
 
         controller.updateBreadcrumbAndGutter()
         controller.refreshBreadcrumb()
+    }
+
+    /// The coalesced scroll callback arrives from the text view after the
+    /// inactive document released its interface. It must be dropped instead
+    /// of unwrapping the nil primaryContainer from noteVisibleChangeMarks().
+    @Test func scrollCallbackAfterReleaseDoesNotTrap() throws {
+        let (controller, view, _, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        controller.markdownTextViewDidScroll(view)
+        #expect(!controller.hasLoadedInterface)
+        #expect(!controller.commandContext.hasDocument)
+    }
+
+    /// A bounds change queued before release must not deliver the scroll
+    /// callback after the detached text view lost its window.
+    @Test func queuedScrollNotificationAfterReleaseIsDropped() async throws {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("released-surfaces-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("doc.md")
+        try "# A document\n\nParagraph.\n".write(to: file, atomically: true, encoding: .utf8)
+        let controller = DocumentWindowController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try controller.open(file, mode: .live)
+        _ = controller.window
+        let view = try #require(controller.primaryContainer?.textView)
+        let scrollView = try #require(view.enclosingScrollView)
+
+        NotificationCenter.default.post(
+            name: NSView.boundsDidChangeNotification, object: scrollView.contentView
+        )
+        controller.releaseInterfaceForInactivity()
+        #expect(!controller.hasLoadedInterface)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(!controller.hasLoadedInterface)
     }
 }

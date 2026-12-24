@@ -1917,6 +1917,7 @@ final class DocumentWindowController: NSWindowController {
     /// arrival — see `jumpChange`.  Driven from the scroll path so "left the
     /// viewport" is something the reader actually did.
     func noteVisibleChangeMarks() {
+        guard hasLoadedInterface else { return }
         let view = containerTextView
         let visible = view.enclosingScrollView?.documentVisibleRect ?? view.visibleRect
         let origin = view.textContainerOrigin
