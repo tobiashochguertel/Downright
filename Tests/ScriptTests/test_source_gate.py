@@ -57,6 +57,9 @@ sys.exit(int(os.environ.get(command.upper() + "_STATUS", "0")))
         if ripgrep := shutil.which("rg"):
             (self.root / "bin/rg").symlink_to(ripgrep)
         self.environment = dict(os.environ)
+        # A user's non-interactive bash startup file would prepend real tools
+        # to the controlled PATH below and bypass the fake commands.
+        self.environment.pop("BASH_ENV", None)
         for key in ("TEST_SCRATCH", "BENCH_SCRATCH", "DOWNRIGHT_SUPPORT_DIRECTORY", "RUN_DRBENCH", "MISSING_TEST_SUMMARY",
                     "ABANDONED_SECOND_RUN", "CHECK_VERBOSE_BUILD"):
             self.environment.pop(key, None)
@@ -88,6 +91,9 @@ sys.exit(int(os.environ.get(command.upper() + "_STATUS", "0")))
         calls_path = Path(self.environment["SWIFT_CALLS"])
         calls = [json.loads(line) for line in calls_path.read_text().splitlines()] if calls_path.exists() else []
         return result, calls
+
+    def test_host_bash_startup_file_is_not_inherited_by_the_gate(self):
+        self.assertNotIn("BASH_ENV", self.environment)
 
     def test_debug_build_and_tests_share_modules_and_run_one_benchmark(self):
         result, calls = self.run_gate()

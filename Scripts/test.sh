@@ -1,6 +1,9 @@
 #!/bin/bash
 # Run Swift tests through the same toolchain and isolation as the source gate.
 set -uo pipefail
+# A user's non-interactive bash startup file must not alter the PATH or shell
+# state of the test host and helpers below.
+unset BASH_ENV
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 SCRATCH="${SCRATCH:-.build-main}"
