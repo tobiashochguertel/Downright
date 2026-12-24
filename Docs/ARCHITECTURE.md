@@ -46,8 +46,17 @@ handler alone. Three existing stores cover the distinct pieces:
 - **Session snapshot:** `DocumentWorkspace` reports frame, resize, screen and
   full-screen changes through `onGeometryChanged`; `AppDelegate.scheduleSessionSave`
   debounces them (0.25 s) into an atomic `session.json` write. Workspace and
-  document-list changes keep the same path. The snapshot records window frames,
-  document order, the active document and native tab-group membership.
+  document-list changes (open, close, activate, reorder) write immediately. The
+  snapshot records window frames, document order, the active document and native
+  tab-group membership. Writes are suppressed while a restore is in flight and
+  the completed restore persists what actually came back, so a crash mid-restore
+  cannot replace a good session with a partial one.
+- **Crash-recovery marker:** `active-run` in the support directory is written at
+  launch and removed after the session save and document close of a clean quit or
+  `SIGTERM`. When the marker is still there at launch, the previous run ended
+  without cleanup; if the restore-session preference is on, the saved session is
+  restored before any pending file or command-line open, and those files then
+  open into the restored workspace instead of replacing it.
 - **Per-document reading state:** scroll, selection, folds and split changes call
   `MarkdownDocument.stateDidChange()`, which flushes an atomic
   `DocumentStateStore` write after 0.35 s. Structural zoom stays transient on

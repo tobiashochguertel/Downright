@@ -100,6 +100,11 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **The previous session comes back after a crash.** Downright marks each run
+  while it is active and clears the mark on a clean quit or SIGTERM; if the
+  last exit was a crash or SIGKILL, the next launch restores the saved windows
+  and documents instead of starting empty, even when it is opened with a file.
+  The "Restore windows from the last session" preference is still respected.
 - **Scrolling after an inactive document released its surfaces no longer
   crashes.** A coalesced scroll callback from the released document is now
   dropped instead of unwrapping the missing text surface.

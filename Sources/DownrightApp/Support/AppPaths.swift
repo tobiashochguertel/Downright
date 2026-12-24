@@ -54,6 +54,13 @@ enum AppPaths {
         supportDirectory.appendingPathComponent("session.json")
     }
 
+    /// Present while a run owns the support directory. A clean quit removes
+    /// it; a crash or SIGKILL leaves it so the next launch can restore the
+    /// session that was open at the crash.
+    static var activeRunMarkerFile: URL {
+        supportDirectory.appendingPathComponent("active-run")
+    }
+
     /// Where the opt-in diagnostic log lives. `~/Library/Logs/Downright` is the
     /// place Console and `tail -f` look; an overridden support directory (tests,
     /// scripted runs) keeps its log next to the rest of its disposable state.
