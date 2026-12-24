@@ -100,6 +100,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **The transient change notice no longer crashes when dismissing after a
+  document released its surfaces.** The notice's dismissal completion now
+  ignores a released or replaced notice instead of unwrapping the missing root
+  view.
 - **One highlighted sidebar row.** Switching documents clears the grey hover
   fill left on the previous row, so only the active document reads as
   selected.

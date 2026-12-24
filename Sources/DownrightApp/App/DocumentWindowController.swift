@@ -500,7 +500,7 @@ final class DocumentWindowController: NSWindowController {
         tidySheetWindow = nil
         tableEditorWindow?.close()
         tableEditorWindow = nil
-        changeSummaryDismissWorkItem?.cancel()
+        dismissChangeSummary()
         derivedUIRefreshWorkItem?.cancel()
         findRefreshWorkItem?.cancel()
         findQueryWorkItem?.cancel()
@@ -2162,7 +2162,8 @@ final class DocumentWindowController: NSWindowController {
             changeSummaryBar.removeFromSuperview()
         }
         changeSummaryBar = nil
-        rootView.needsLayout = true
+        changeSummaryTopConstraint = nil
+        rootView?.needsLayout = true
     }
 
     private func scheduleChangeSummaryDismissal() {
@@ -2208,8 +2209,11 @@ final class DocumentWindowController: NSWindowController {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.16
                 bar.animator().alphaValue = 0
-            } completionHandler: { [weak self] in
-                Task { @MainActor in self?.dismissChangeSummary() }
+            } completionHandler: { [weak self, weak bar] in
+                Task { @MainActor in
+                    guard let self, let bar, self.changeSummaryBar === bar else { return }
+                    self.dismissChangeSummary()
+                }
             }
             return
         }
@@ -2231,7 +2235,10 @@ final class DocumentWindowController: NSWindowController {
         group.isRemovedOnCompletion = false
         group.fillMode = .forwards
         CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in self?.dismissChangeSummary() }
+        CATransaction.setCompletionBlock { [weak self, weak bar] in
+            guard let self, let bar, self.changeSummaryBar === bar else { return }
+            self.dismissChangeSummary()
+        }
         layer.add(group, forKey: "change-toast-dematerialize")
         CATransaction.commit()
     }
