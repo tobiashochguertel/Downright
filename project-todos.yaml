@@ -2988,7 +2988,7 @@ todos:
         Expected outcome: `Scripts/check.sh --source-only` runs its Python script
         regression suite green both with `BASH_ENV` set to a startup file and with
         `BASH_ENV` unset.
-    status: in-progress
+    status: done
     priority: high
     tags: [testing, scripts, ci, environment, bug]
     created:
@@ -3007,8 +3007,14 @@ todos:
       - Scripts/test.sh
     updated:
       date: '2026-12-24'
-      time: 02:24:53
+      time: 02:38:08
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-24'
+          time: 02:38:07
+          timezone: +01:00
+        text: 'Fixed on branch fix/script-gate-bash-env (59cc6cb, merged as 845d085): script tests drop BASH_ENV from child environments so controlled PATH and fake commands win, check.sh/test.sh unset BASH_ENV for child scripts, and tests cover the sanitization. Full source gate with host BASH_ENV still set: 95 script tests OK, 1943 Swift tests passed; fast gate passed.'
   - id: recover-session-after-crash
     title: Recover the previous session after a crash instead of starting empty
     description:
@@ -3029,7 +3035,7 @@ todos:
         reading state and dirty-buffer recovery, respect the "Restore windows from
         the last session" preference, and never overwrite a good session with a
         partial restore.
-    status: in-progress
+    status: done
     priority: high
     tags: [session, crash, recovery, workspace, feature]
     created:
@@ -3052,5 +3058,11 @@ todos:
       - Tests/DownrightAppTests/SessionReportAndReorderTests.swift
     updated:
       date: '2026-12-24'
-      time: 02:24:54
+      time: 02:38:11
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-24'
+          time: 02:38:10
+          timezone: +01:00
+        text: 'Implemented on branch feat/recover-session-after-crash (df7735a, merged as ef04c01): active-run marker written at launch and cleared after clean quit or SIGTERM; crash launch restores the saved session before pending file/command-line opens and merges those files; document-list changes save immediately; restores suppress writes while in flight; restoreSession preference respected. CrashSessionRecoveryTests (6) plus focused session suites. Full Swift suite: 1943 tests passed; fast gate passed.'

@@ -6,9 +6,7 @@ board:
       todos: []
       wip_limit: 20
     - name: in-progress
-      todos:
-        - fix-script-gate-bash-env
-        - recover-session-after-crash
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -80,5 +78,7 @@ board:
         - render-view-responsibility-split
         - fix-scroll-callback-released-surface-crash
         - fix-change-summary-dismissal-released-surface-crash
+        - fix-script-gate-bash-env
+        - recover-session-after-crash
       started: true
       finished: true
