@@ -2,6 +2,9 @@
 # Build everything and run every source suite. CI splits out the unchanged
 # release benchmark so its independent toolchain graph can run in parallel.
 set -uo pipefail
+# A user's non-interactive bash startup file must not alter the PATH or shell
+# state of the gate's child scripts.
+unset BASH_ENV
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export SCRATCH="${SCRATCH:-.build-main}"

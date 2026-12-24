@@ -46,6 +46,9 @@ class InstallTests(unittest.TestCase):
     def environment(self, **overrides):
         environment = dict(os.environ)
         environment.pop("STAGED_APP", None)
+        # A user's non-interactive bash startup file would prepend the host's
+        # ~/.local/bin and hide the controlled PATH/fake commands below.
+        environment.pop("BASH_ENV", None)
         for key in ("BIN_DEST", "CLI_SCOPE", "GLOBAL_BIN_DEST"):
             environment.pop(key, None)
         environment.update(
@@ -69,6 +72,17 @@ class InstallTests(unittest.TestCase):
 
     def assert_no_staging_directories(self):
         self.assertEqual(list(self.destination.parent.glob(".downright-*")), [])
+
+    def test_environment_drops_a_host_bash_startup_file(self):
+        previous = os.environ.get("BASH_ENV")
+        os.environ["BASH_ENV"] = str(self.root / "bash-env")
+        try:
+            self.assertNotIn("BASH_ENV", self.environment())
+        finally:
+            if previous is None:
+                os.environ.pop("BASH_ENV", None)
+            else:
+                os.environ["BASH_ENV"] = previous
 
     def test_installs_the_verified_candidate_and_links_its_cli(self):
         result = self.install()
