@@ -2966,3 +2966,83 @@ todos:
           time: 02:03:11
           timezone: +01:00
         text: 'Fixed on branch fix/change-summary-dismissal-released-surface-crash (3745030, NOT merged yet): dismissChangeSummary tolerates a missing rootView and clears its top constraint, releaseInterfaceForInactivity tears the notice down through dismissal, and the animated/Reduce Motion completions dismiss only the notice they belong to. ReleasedSurfaceCommandTests cover dismissing after release and releasing with the notice visible. Full Swift suite: 1935 tests passed; fast gate passed.'
+  - id: fix-script-gate-bash-env
+    title: Make the source-gate Scripts tests pass when BASH_ENV alters PATH
+    description:
+      short: |
+        Running `Scripts/check.sh --source-only` on a host with `BASH_ENV` pointing
+        to a shell startup file fails the Python ScriptTests because child bash
+        processes overwrite the test's controlled PATH.
+      long: |
+        On this MacBook the non-interactive bash startup file sets
+        `BASH_ENV=~/.bashenv`, which prepends `~/.local/bin` to PATH. The script
+        tests in `Tests/ScriptTests` pass a hermetic PATH with fake commands
+        (`bin/python3`, `fake-bin/pgrep`, ...), but child bash processes source
+        `BASH_ENV` and bypass the fakes: `test_source_gate.py`'s copied `check.sh`
+        runs the host `python3` and misses the temp root's helper scripts, and
+        `test_install.py` finds the host's `~/.local/bin/md` so it skips creating
+        the expected `md` link. The source gate should pass on such a host without
+        the caller stripping `BASH_ENV` manually. Isolate the script-test
+        subprocess environments (and keep the gate scripts from leaking a user
+        `BASH_ENV` into their child shells) so the controlled PATH is authoritative.
+        Expected outcome: `Scripts/check.sh --source-only` runs its Python script
+        regression suite green both with `BASH_ENV` set to a startup file and with
+        `BASH_ENV` unset.
+    status: todo
+    priority: high
+    tags: [testing, scripts, ci, environment, bug]
+    created:
+      date: "2026-12-24"
+      time: "02:24:14"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - With BASH_ENV pointing at a startup file that prepends to PATH, the Python ScriptTests suite and Scripts/check.sh --source-only complete their script-test stage successfully.
+      - test_source_gate and test_install subprocess environments drop BASH_ENV (and any equivalent shell startup variable) so the controlled PATH and fake commands are honored.
+      - The fix is covered by a regression check exercised under a poisoned BASH_ENV, and behavior is unchanged when BASH_ENV is unset.
+    related_files:
+      - Tests/ScriptTests/test_source_gate.py
+      - Tests/ScriptTests/test_install.py
+      - Scripts/check.sh
+      - Scripts/test.sh
+  - id: recover-session-after-crash
+    title: Recover the previous session after a crash instead of starting empty
+    description:
+      short: |
+        After Downright crashes or is killed without a clean quit, the next launch
+        starts with an empty or single-file session instead of reopening the
+        windows and documents that were open when it crashed.
+      long: |
+        macOS leaves the last `session.json` on disk after a crash, but the app has
+        no way to distinguish a clean quit from an unclean exit, and a cold launch
+        that also receives a file (Finder, command line, `down`) opens that file
+        alone without restoring the saved session. Add crash-run detection based
+        on a clean-quit marker (written at launch, cleared on a normal quit and
+        SIGTERM), restore the saved workspaces on the next launch after an unclean
+        exit — even alongside an incoming file request — and keep the saved session
+        current when the document list changes so the recovery snapshot is fresh.
+        The recovered session must keep windows, tab groups, the active document,
+        reading state and dirty-buffer recovery, respect the "Restore windows from
+        the last session" preference, and never overwrite a good session with a
+        partial restore.
+    status: todo
+    priority: high
+    tags: [session, crash, recovery, workspace, feature]
+    created:
+      date: "2026-12-24"
+      time: "02:24:14"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A run leaves a clean-quit marker; normal quit and SIGTERM clear it, while a crash or SIGKILL leaves it so the next launch knows the previous run ended uncleanly.
+      - On a launch after an unclean exit the saved session is restored automatically, including when the launch also opens a file from Finder, the command line or `down`; those files open into/after the restored session instead of replacing it.
+      - Session snapshots are written when document lists change and are not overwritten with partial state while a restore is in progress, so a crash does not lose the last known window/document layout.
+      - Workspaces, tab groups, the active document, per-document reading state and recovered dirty buffers come back; the existing restoreSession preference still turns restoration off.
+      - Tests simulate a crash marker and prove the next launch restores the saved session and merges an incoming file, and that a clean quit does not trigger crash recovery.
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Tests/DownrightAppTests/CrashSafePersistenceTests.swift
+      - Tests/DownrightAppTests/SessionReportAndReorderTests.swift

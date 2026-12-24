@@ -3,7 +3,9 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos: []
+      todos:
+        - fix-script-gate-bash-env
+        - recover-session-after-crash
       wip_limit: 20
     - name: in-progress
       todos: []
