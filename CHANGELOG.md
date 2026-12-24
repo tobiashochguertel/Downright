@@ -100,6 +100,9 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Scrolling after an inactive document released its surfaces no longer
+  crashes.** A coalesced scroll callback from the released document is now
+  dropped instead of unwrapping the missing text surface.
 - **One highlighted sidebar row.** Switching documents clears the grey hover
   fill left on the previous row, so only the active document reads as
   selected.

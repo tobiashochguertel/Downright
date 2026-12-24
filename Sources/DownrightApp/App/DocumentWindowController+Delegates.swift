@@ -242,6 +242,12 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
     }
 
     func markdownTextViewDidScroll(_ view: MarkdownTextView) {
+        // A coalesced scroll callback can outlive the document's interface
+        // after inactive-surface release; a detached or stale text view must
+        // not reach the released chrome.
+        guard hasLoadedInterface,
+              documentPanes.contains(where: { $0.textView === view })
+        else { return }
         synchronizePanes(from: view)
         notePresentationStateChanged()
         updateBreadcrumbAndGutter()

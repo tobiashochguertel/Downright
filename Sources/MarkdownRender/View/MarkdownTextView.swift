@@ -4142,6 +4142,11 @@ public final class MarkdownTextView: NSTextView {
             // Detached views must not keep driving a clip that may belong to
             // a recycled scroll view — ground the trip with the window.
             interruptAnimatedScroll()
+            // A coalesced scroll callback queued in the old window belongs to
+            // a surface that is being released; invalidate it with the window.
+            scrollCoalesceGeneration &+= 1
+            scrollCoalesceWorkItem?.cancel()
+            scrollCoalesceWorkItem = nil
         }
         if let scrollObserver {
             NotificationCenter.default.removeObserver(scrollObserver)
@@ -4163,15 +4168,13 @@ public final class MarkdownTextView: NSTextView {
                 MainActor.assumeIsolated { self?.clearHoverState() }
             }
         }
-        if let scrollView = enclosingScrollView {
-            if window != nil {
-                // Unlike bounds changes, AppKit reports this only for user
-                // scrolling, including a wheel over the margin or a scroller drag.
-                NotificationCenter.default.addObserver(
-                    self, selector: #selector(userDidScroll(_:)),
-                    name: NSScrollView.didLiveScrollNotification, object: scrollView
-                )
-            }
+        if let scrollView = enclosingScrollView, window != nil {
+            // Unlike bounds changes, AppKit reports this only for user
+            // scrolling, including a wheel over the margin or a scroller drag.
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(userDidScroll(_:)),
+                name: NSScrollView.didLiveScrollNotification, object: scrollView
+            )
             scrollView.contentView.postsBoundsChangedNotifications = true
             scrollObserver = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification,
