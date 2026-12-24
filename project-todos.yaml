@@ -2988,7 +2988,7 @@ todos:
         Expected outcome: `Scripts/check.sh --source-only` runs its Python script
         regression suite green both with `BASH_ENV` set to a startup file and with
         `BASH_ENV` unset.
-    status: todo
+    status: in-progress
     priority: high
     tags: [testing, scripts, ci, environment, bug]
     created:
@@ -3005,6 +3005,10 @@ todos:
       - Tests/ScriptTests/test_install.py
       - Scripts/check.sh
       - Scripts/test.sh
+    updated:
+      date: '2026-12-24'
+      time: 02:24:53
+      timezone: +01:00
   - id: recover-session-after-crash
     title: Recover the previous session after a crash instead of starting empty
     description:
@@ -3025,7 +3029,7 @@ todos:
         reading state and dirty-buffer recovery, respect the "Restore windows from
         the last session" preference, and never overwrite a good session with a
         partial restore.
-    status: todo
+    status: in-progress
     priority: high
     tags: [session, crash, recovery, workspace, feature]
     created:
@@ -3046,3 +3050,7 @@ todos:
       - Sources/DownrightApp/App/DocumentWorkspace.swift
       - Tests/DownrightAppTests/CrashSafePersistenceTests.swift
       - Tests/DownrightAppTests/SessionReportAndReorderTests.swift
+    updated:
+      date: '2026-12-24'
+      time: 02:24:54
+      timezone: +01:00
