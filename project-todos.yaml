@@ -2883,7 +2883,7 @@ todos:
         outcome: a scroll callback that arrives after
         releaseInterfaceForInactivity() is a harmless no-op and no crash report is
         written.
-    status: todo
+    status: in-progress
     priority: high
     tags: [crash, scroll, surfaces, change-marks, bug]
     created:
@@ -2908,6 +2908,10 @@ todos:
         kind: todo
         relation: relates-to
         title: Earlier guards for released surfaces on validation and breadcrumb scroll
+    updated:
+      date: '2026-12-24'
+      time: 01:43:34
+      timezone: +01:00
   - id: fix-change-summary-dismissal-released-surface-crash
     title: Stop the transient change notice crashing when dismissing after surface release
     description:
@@ -2927,7 +2931,7 @@ todos:
         rootView. Expected outcome: a stale dismissal completion after release is a
         no-op, and showing/dismissing the notice on a live document still behaves
         as before.
-    status: todo
+    status: in-progress
     priority: high
     tags: [crash, change-summary, surfaces, animation, bug]
     created:
@@ -2946,3 +2950,7 @@ todos:
       - Sources/DownrightApp/Panels/ChangeSummaryBarView.swift
       - Tests/DownrightAppTests/ReleasedSurfaceCommandTests.swift
       - Tests/DownrightAppTests/ChangeReviewTests.swift
+    updated:
+      date: '2026-12-24'
+      time: 01:43:33
+      timezone: +01:00

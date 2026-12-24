@@ -3,12 +3,12 @@ board:
     - name: backlog
       todos: []
     - name: next
+      todos: []
+      wip_limit: 20
+    - name: in-progress
       todos:
         - fix-change-summary-dismissal-released-surface-crash
         - fix-scroll-callback-released-surface-crash
-      wip_limit: 20
-    - name: in-progress
-      todos: []
       wip_limit: 3
       started: true
     - name: done
