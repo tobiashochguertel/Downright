@@ -2860,3 +2860,89 @@ todos:
           time: 00:52:59
           timezone: +01:00
         text: 'Fixed on branch fix/test-host-does-not-activate (NOT merged yet): DOWNRIGHT_TEST_HOST=1 is exported by Scripts/test.sh and DocumentWorkspace presents windows with becomeKey + orderBack instead of makeKeyAndOrderFront, so workspace tests no longer activate the test process. DocumentWorkspaceTests assert NSApp stays inactive under the gate. Full source gate: 1039 tests in 132 suites.'
+  - id: fix-scroll-callback-released-surface-crash
+    title: Stop scroll callbacks crashing after a document's surfaces are released
+    description:
+      short: |
+        Downright crashes on the scroll path after an inactive document's view
+        hierarchy has been released: noteVisibleChangeMarks() reads
+        containerTextView, whose force-unwrap of primaryContainer is nil.
+      long: |
+        Three reports from the installed 2.10.0 build 830
+        (Downright-2026-12-23-205916.ips, -2026-12-23-223908.ips and
+        -2026-12-24-004135.ips) show EXC_BREAKPOINT / "Unexpectedly found nil while
+        implicitly unwrapping an Optional value" at
+        DocumentWindowController.containerTextView.getter
+        (DocumentWindowController+Support.swift:13), called from
+        noteVisibleChangeMarks() (DocumentWindowController.swift:1920) via
+        markdownTextViewDidScroll(_:) (DocumentWindowController+Delegates.swift:248)
+        on the main thread's queued scroll-coalescing callback from
+        MarkdownTextView. updateBreadcrumbAndGutter() returns early once the
+        interface is released, but the following noteVisibleChangeMarks() call (and
+        the rest of the scroll callback) still reads containerTextView. Expected
+        outcome: a scroll callback that arrives after
+        releaseInterfaceForInactivity() is a harmless no-op and no crash report is
+        written.
+    status: todo
+    priority: high
+    tags: [crash, scroll, surfaces, change-marks, bug]
+    created:
+      date: "2026-12-24"
+      time: "01:39:11"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A queued scroll/bounds-change callback arriving after the document interface is released never crashes and does not touch released chrome or view state.
+      - Every call site reached from markdownTextViewDidScroll(_:) is safe when hasLoadedInterface is false (breadcrumb, density gutter, change marks, pane sync, current-heading lookup), and released documents do not leave a scroll callback able to reach the controller.
+      - A regression test drives markdownTextViewDidScroll and the queued scroll coalescing against a controller whose interface has been released, extending ReleasedSurfaceCommandTests.scrollChromeAfterReleaseDoesNotTrap.
+      - New Downright .ips reports no longer contain the noteVisibleChangeMarks / markdownTextViewDidScroll crash signature.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Support.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Actions.swift
+      - Sources/MarkdownRender/View/MarkdownTextView.swift
+      - Tests/DownrightAppTests/ReleasedSurfaceCommandTests.swift
+    references:
+      - target: menu-validation-crashes-on-released-surfaces
+        kind: todo
+        relation: relates-to
+        title: Earlier guards for released surfaces on validation and breadcrumb scroll
+  - id: fix-change-summary-dismissal-released-surface-crash
+    title: Stop the transient change notice crashing when dismissing after surface release
+    description:
+      short: |
+        Downright-2026-12-23-093017.ips (2.10.0 build 830) crashes in
+        dismissChangeSummary() at rootView.needsLayout when the change notice's
+        dismiss animation completes after the document interface was released.
+      long: |
+        The main-thread EXC_BREAKPOINT / "Unexpectedly found nil while implicitly
+        unwrapping an Optional value" comes from dismissChangeSummary()
+        (DocumentWindowController.swift:2165, rootView) through a completion of
+        animateChangeSummaryOut(), after the show/dismiss sequence started.
+        releaseInterfaceForInactivity() cancels the pending dismissal work item and
+        sets changeSummaryBar and rootView to nil, but an in-flight
+        NSAnimationContext / CATransaction completion (or the Reduce Motion async
+        path) still calls dismissChangeSummary() and force-unwraps the released
+        rootView. Expected outcome: a stale dismissal completion after release is a
+        no-op, and showing/dismissing the notice on a live document still behaves
+        as before.
+    status: todo
+    priority: high
+    tags: [crash, change-summary, surfaces, animation, bug]
+    created:
+      date: "2026-12-24"
+      time: "01:39:11"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - dismissChangeSummary() and the animateChangeSummaryOut() completions are safe after releaseInterfaceForInactivity(), in both the animated CA transaction path and the Reduce Motion NSAnimationContext path, with no force-unwrapped nil access to rootView or the bar.
+      - Releasing a document while the change notice is visible, animating in/out, or awaiting its 3.5 s dismissal leaves no completion that touches released views or chrome; a later materialization still shows and dismisses the notice normally.
+      - Regression tests cover release during the notice's displayed, animating-out and completion states and assert no crash.
+      - New Downright .ips reports no longer contain the dismissChangeSummary crash signature.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/Panels/ChangeSummaryBarView.swift
+      - Tests/DownrightAppTests/ReleasedSurfaceCommandTests.swift
+      - Tests/DownrightAppTests/ChangeReviewTests.swift

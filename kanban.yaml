@@ -1,7 +1,9 @@
 board:
   columns:
     - name: backlog
-      todos: []
+      todos:
+        - fix-change-summary-dismissal-released-surface-crash
+        - fix-scroll-callback-released-surface-crash
     - name: next
       todos: []
       wip_limit: 20
