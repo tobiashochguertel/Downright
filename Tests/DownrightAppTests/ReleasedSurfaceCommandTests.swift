@@ -127,4 +127,41 @@ struct ReleasedSurfaceCommandTests {
         }
         #expect(!controller.hasLoadedInterface)
     }
+
+    /// dismissChangeSummary() is reached from the change notice's animation
+    /// completion; after releaseInterfaceForInactivity() the root view is nil
+    /// and dismissing must be a no-op.
+    @Test func dismissingChangeSummaryAfterReleaseDoesNotTrap() throws {
+        let (controller, _, _, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        controller.dismissChangeSummary()
+        #expect(!controller.hasLoadedInterface)
+        #expect(controller.changeSummaryBar == nil)
+    }
+
+    @Test func releasingWithVisibleChangeSummaryLeavesNoPendingNotice() throws {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("released-surfaces-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("doc.md")
+        try "# A document\n\nParagraph.\n".write(to: file, atomically: true, encoding: .utf8)
+        let controller = DocumentWindowController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try controller.open(file, mode: .live)
+        _ = controller.window
+        controller.showChangeSummary("Updated on disk")
+        #expect(controller.changeSummaryBar != nil)
+
+        controller.releaseInterfaceForInactivity()
+        #expect(!controller.hasLoadedInterface)
+        #expect(controller.changeSummaryBar == nil)
+        controller.dismissChangeSummary()
+    }
 }
