@@ -1,11 +1,11 @@
 board:
   columns:
     - name: backlog
+      todos: []
+    - name: next
       todos:
         - fix-change-summary-dismissal-released-surface-crash
         - fix-scroll-callback-released-surface-crash
-    - name: next
-      todos: []
       wip_limit: 20
     - name: in-progress
       todos: []
