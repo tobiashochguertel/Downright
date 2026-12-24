@@ -2883,7 +2883,7 @@ todos:
         outcome: a scroll callback that arrives after
         releaseInterfaceForInactivity() is a harmless no-op and no crash report is
         written.
-    status: in-progress
+    status: done
     priority: high
     tags: [crash, scroll, surfaces, change-marks, bug]
     created:
@@ -2910,8 +2910,14 @@ todos:
         title: Earlier guards for released surfaces on validation and breadcrumb scroll
     updated:
       date: '2026-12-24'
-      time: 01:43:34
+      time: 02:03:10
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-24'
+          time: 02:03:09
+          timezone: +01:00
+        text: 'Fixed on branch fix/scroll-callback-released-surface-crash (27f42a8, NOT merged yet): markdownTextViewDidScroll drops callbacks from a released or stale text view, noteVisibleChangeMarks guards hasLoadedInterface, and MarkdownTextView invalidates queued scroll coalescing and stops observing scroll bounds when it leaves its window. ReleasedSurfaceCommandTests cover the direct callback and a queued bounds notification after release. Full Swift suite: 1935 tests passed (one display-sleep scroll flake passed on rerun); fast gate passed.'
   - id: fix-change-summary-dismissal-released-surface-crash
     title: Stop the transient change notice crashing when dismissing after surface release
     description:
@@ -2931,7 +2937,7 @@ todos:
         rootView. Expected outcome: a stale dismissal completion after release is a
         no-op, and showing/dismissing the notice on a live document still behaves
         as before.
-    status: in-progress
+    status: done
     priority: high
     tags: [crash, change-summary, surfaces, animation, bug]
     created:
@@ -2952,5 +2958,11 @@ todos:
       - Tests/DownrightAppTests/ChangeReviewTests.swift
     updated:
       date: '2026-12-24'
-      time: 01:43:33
+      time: 02:03:12
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-24'
+          time: 02:03:11
+          timezone: +01:00
+        text: 'Fixed on branch fix/change-summary-dismissal-released-surface-crash (3745030, NOT merged yet): dismissChangeSummary tolerates a missing rootView and clears its top constraint, releaseInterfaceForInactivity tears the notice down through dismissal, and the animated/Reduce Motion completions dismiss only the notice they belong to. ReleasedSurfaceCommandTests cover dismissing after release and releasing with the notice visible. Full Swift suite: 1935 tests passed; fast gate passed.'

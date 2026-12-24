@@ -6,9 +6,7 @@ board:
       todos: []
       wip_limit: 20
     - name: in-progress
-      todos:
-        - fix-change-summary-dismissal-released-surface-crash
-        - fix-scroll-callback-released-surface-crash
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -78,5 +76,7 @@ board:
         - offer-crash-reports
         - render-regression-corpus
         - render-view-responsibility-split
+        - fix-scroll-callback-released-surface-crash
+        - fix-change-summary-dismissal-released-surface-crash
       started: true
       finished: true
