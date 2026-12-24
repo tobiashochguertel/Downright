@@ -86,6 +86,10 @@ protocol OpenDocumentProviding: AnyObject {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaces: [DocumentWorkspace] = []
     private var isReplacingSession = false
+    private var isRestoringSession = false
+    /// True when the previous process left the active-run marker behind: the
+    /// last launch ended with a crash or SIGKILL, not a clean quit.
+    private(set) var launchedAfterCrash = false
     private var hasCompletedInitialSessionRestore = false
     private var pendingSessionRequests: [CommandLineSessionRequest] = []
 
@@ -180,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hasFinishedLaunching = false
         installTerminationSignalHandler()
         reportUnavailableStorage(AppPaths.prepareAll())
+        markRunStarted()
         // Counted before anything can read it, so first-run affordances all
         // agree about which launch this is.
         Preferences.shared.update { $0.launchCount += 1 }
@@ -196,7 +201,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // First line of the diagnostic log: which build is running, and
         // whether the file sink is on. Logging is read live from defaults, so
         // this is the only place that has to state the starting point.
-        AppLog.write(.info, "app", "launch version=\(Self.runningVersion) logging=\(AppLog.level.rawValue) fileLog=\(DebugLogging.isEnabled)")
+        AppLog.write(
+            .info,
+            "app",
+            "launch version=\(Self.runningVersion) logging=\(AppLog.level.rawValue)"
+                + " fileLog=\(DebugLogging.isEnabled) uncleanExit=\(launchedAfterCrash)"
+        )
         // Start the Sparkle updater after launch, as the spec requires.  Dev
         // bundles without the Sparkle Info.plist block make this a no-op.
         UpdateCoordinator.shared.start()
@@ -283,21 +293,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // the launch has settled rather than when it was created.
             if showingSetup { setupWindow?.window?.makeKeyAndOrderFront(nil) }
         }
-        if drainPendingOpenURLs() { return }
-        guard documentControllers.isEmpty else { return }
-        // Paths on the command line, for running straight out of `.build`
-        // during development.  Launch Services never routes these through
-        // `application(_:open:)`, so without this the binary silently falls
-        // through to the open panel.
-        if openCommandLineFiles() { return }
-        if Preferences.shared.values.restoreSession, restoreSession() { return }
+        if openInitialSession() { return }
         showStartWindow()
     }
 
+    /// The launch-time open decision. After an unclean exit the saved session
+    /// takes priority even when macOS or the command line also delivered a
+    /// file; that file then opens into the restored workspace instead of
+    /// replacing it. Without a crash the old precedence is unchanged: pending
+    /// URLs, then command-line paths, then the saved session, then start.
+    ///
+    /// `commandLineFiles` is injectable so tests exercise the same decision
+    /// without reading the test runner's own arguments.
     @discardableResult
-    private func openCommandLineFiles() -> Bool {
-        var opened = 0
+    func openInitialSession(commandLineFiles: [URL]? = nil) -> Bool {
+        let commandLineFiles = commandLineFiles ?? commandLineFileURLs()
+        if launchedAfterCrash,
+           Preferences.shared.values.restoreSession,
+           restoreSession() {
+            if drainPendingOpenURLs() { return true }
+            _ = openURLsFromCommandLine(commandLineFiles)
+            AppLog.write(.info, "session", "unclean previous run restored")
+            return true
+        }
+        if drainPendingOpenURLs() { return true }
+        guard documentControllers.isEmpty else { return true }
+        if openURLsFromCommandLine(commandLineFiles) { return true }
+        if Preferences.shared.values.restoreSession, restoreSession() { return true }
+        return false
+    }
+
+    /// Paths on the command line, for running straight out of `.build`
+    /// during development. Launch Services never routes these through
+    /// `application(_:open:)`, so without this the binary silently falls
+    /// through to the open panel.
+    private func commandLineFileURLs() -> [URL] {
         let arguments = Array(ProcessInfo.processInfo.arguments.dropFirst())
+        var urls: [URL] = []
         var index = 0
         while index < arguments.count {
             let argument = arguments[index]
@@ -311,12 +343,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 continue
             }
             let url = URL(fileURLWithPath: argument).standardizedFileURL
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                index += 1
-                continue
-            }
-            if open(url, mode: launchMode, line: launchLine, review: launchReview) != nil { opened += 1 }
+            if FileManager.default.fileExists(atPath: url.path) { urls.append(url) }
             index += 1
+        }
+        return urls
+    }
+
+    @discardableResult
+    private func openURLsFromCommandLine(_ urls: [URL]) -> Bool {
+        var opened = 0
+        for url in urls {
+            if open(url, mode: launchMode, line: launchLine, review: launchReview) != nil { opened += 1 }
         }
         return opened > 0
     }
@@ -354,6 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSUnregisterServicesProvider("Downright")
         saveSession()
         for controller in documentControllers { _ = controller.documentWillClose() }
+        markRunEndedCleanly()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -567,7 +605,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspaces.append(workspace)
         workspace.onDocumentsChanged = { [weak self] in
             OpenDocumentsModel.shared.refresh()
-            self?.scheduleSessionSave()
+            guard let self, !self.isRestoringSession else { return }
+            // Document lists and active-document order are cheap to snapshot
+            // and are exactly what a crash recovery must not lose; geometry
+            // stays on the debounced path.
+            self.saveSession()
         }
         workspace.onGeometryChanged = { [weak self] in
             self?.scheduleSessionSave()
@@ -783,10 +825,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             self.saveSession()
             for controller in self.documentControllers { _ = controller.documentWillClose() }
+            self.markRunEndedCleanly()
             exit(0)
         }
         source.resume()
         terminationSignalSource = source
+    }
+
+    /// Marks this run active and reports whether the previous run left the
+    /// marker behind (a crash or SIGKILL). Internal so tests can simulate the
+    /// transition without launching the whole application.
+    @discardableResult
+    func markRunStarted() -> Bool {
+        let file = AppPaths.activeRunMarkerFile
+        let previousRunCrashed = FileManager.default.fileExists(atPath: file.path)
+        AppPaths.ensure(AppPaths.supportDirectory)
+        try? Data().write(to: file, options: .atomic)
+        launchedAfterCrash = previousRunCrashed
+        return previousRunCrashed
+    }
+
+    /// Clears the active-run marker after session save and document close on a
+    /// clean termination (normal quit or SIGTERM). A crash never reaches this,
+    /// so its marker survives for crash recovery on the next launch.
+    func markRunEndedCleanly() {
+        try? FileManager.default.removeItem(at: AppPaths.activeRunMarkerFile)
     }
 
     /// The current live workspaces in session snapshot form. Shared by the
@@ -1019,11 +1082,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func restore(_ saved: [SessionWorkspace]) -> Bool {
         let start = ContinuousClock.now
+        let wasRestoring = isRestoringSession
+        isRestoringSession = true
         var restored = 0
         var restoredWorkspaces = 0
         var restoredOrder: [DocumentWorkspace] = []
         var missing: [String] = []
         defer {
+            isRestoringSession = wasRestoring
+            // Keep a good session file intact while the restore is in flight;
+            // after it lands, persist only what actually came back.
+            if restoredWorkspaces > 0 { saveSession() }
             AppLog.timing(
                 "session",
                 "restore workspaces=\(saved.count)/\(restoredWorkspaces) documents=\(restored)"
