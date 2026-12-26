@@ -1076,6 +1076,15 @@ final class DocumentWindowController: NSWindowController {
             Preferences.shared.values.verticalSidebarAutoExpandProjectOnOpen
         verticalTabsSidebar.showsProjectActivityBadges =
             Preferences.shared.values.verticalSidebarProjectActivityBadges
+        verticalTabsSidebar.onClearOpeningOrder = { [weak self] in
+            guard let self else { return }
+            if let workspace = self.workspace {
+                workspace.clearOpeningOrders()
+            } else {
+                self.openOrder = nil
+                OpenDocumentsModel.shared.refresh()
+            }
+        }
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
         verticalTabsSidebar.refreshVisualFeedbackEnabled = Preferences.shared.values.verticalSidebarRefreshVisualFeedback
         verticalTabsSidebar.refreshSoundEnabled = Preferences.shared.values.verticalSidebarRefreshSound

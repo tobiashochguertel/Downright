@@ -100,6 +100,8 @@ final class VerticalTabsSidebarView: NSView {
     var onSelect: ((ObjectIdentifier) -> Void)?
     /// A row was dropped on another position: (document id, target index).
     var onReorder: ((ObjectIdentifier, Int) -> Void)?
+    /// Requests clearing all opening-order numbers from the sidebar action.
+    var onClearOpeningOrder: (() -> Void)?
     var onClose: ((ObjectIdentifier) -> Void)?
     /// Builds the right-click menu for a document row.
     var contextMenuProvider: ((ObjectIdentifier) -> NSMenu?)?
@@ -142,6 +144,7 @@ final class VerticalTabsSidebarView: NSView {
     private let documentSortButton = NSButton()
     private let collapseAllButton = NSButton()
     private let expandAllButton = NSButton()
+    private let clearOrderButton = NSButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -207,6 +210,8 @@ final class VerticalTabsSidebarView: NSView {
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
     func collapseAllSectionsForTesting() { collapseAllSections() }
     func expandAllSectionsForTesting() { expandAllSections() }
+    func clearOpeningOrderForTesting() { clearOpeningOrder() }
+    var clearOrderButtonIsEnabledForTesting: Bool { clearOrderButton.isEnabled }
     var documentSortButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     func setRowHoveredForTesting(_ id: ObjectIdentifier, _ hovered: Bool) {
         rows.first { $0.id == id }?.setHoveredForTesting(hovered)
@@ -461,7 +466,11 @@ final class VerticalTabsSidebarView: NSView {
             headers[id] = nil
         }
         reconcileOrder(orderedViews)
-        actionStrip.isHidden = !groupingActive
+        actionStrip.isHidden = isCollapsed
+        for button in [refreshButton, sortButton, documentSortButton, collapseAllButton, expandAllButton] {
+            button.isHidden = !groupingActive
+        }
+        clearOrderButton.isEnabled = items.contains { $0.openOrder > 0 }
         collapseAllButton.isEnabled = !sections.isEmpty
         expandAllButton.isEnabled = !collapsedSections.isEmpty
         needsLayout = true
@@ -573,6 +582,14 @@ final class VerticalTabsSidebarView: NSView {
         expandAllButton.target = self
         expandAllButton.action = #selector(expandAllSections)
 
+        configure(
+            clearOrderButton,
+            symbol: "number.circle",
+            tooltip: L10n.tr("Clear opening-order numbers")
+        )
+        clearOrderButton.target = self
+        clearOrderButton.action = #selector(clearOpeningOrder)
+
         NSLayoutConstraint.activate([
             actionStrip.heightAnchor.constraint(equalToConstant: 32),
             actionButtons.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 8),
@@ -580,6 +597,10 @@ final class VerticalTabsSidebarView: NSView {
             actionButtons.centerYAnchor.constraint(equalTo: actionStrip.centerYAnchor),
         ])
         actionStrip.isHidden = true
+    }
+
+    @objc func clearOpeningOrder() {
+        onClearOpeningOrder?()
     }
 
     /// Folds every rendered project and the Non-project section at once.
@@ -685,6 +706,10 @@ final class VerticalTabsSidebarView: NSView {
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
         refreshButton.contentTintColor = styleSheet.textSecondary
         sortButton.contentTintColor = styleSheet.textSecondary
+        documentSortButton.contentTintColor = styleSheet.textSecondary
+        collapseAllButton.contentTintColor = styleSheet.textSecondary
+        expandAllButton.contentTintColor = styleSheet.textSecondary
+        clearOrderButton.contentTintColor = styleSheet.textSecondary
     }
 
     private func updateSeparatorSide() {

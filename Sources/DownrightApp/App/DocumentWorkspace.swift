@@ -106,6 +106,15 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         return document
     }
 
+    /// Clears every document's opening-order badge and restarts ordinals at 1
+    /// for the next opened document.
+    func clearOpeningOrders() {
+        nextOpenOrder = 1
+        for document in documents { document.openOrder = nil }
+        OpenDocumentsModel.shared.refresh()
+        onDocumentsChanged?()
+    }
+
     /// Installs one document into the window. Both tab surfaces call this; it
     /// is the only place a document becomes visible.
     func activate(_ document: DocumentWindowController) {

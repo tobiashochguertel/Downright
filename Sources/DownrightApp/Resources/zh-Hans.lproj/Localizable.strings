@@ -1226,6 +1226,7 @@
 "Expand projects when a document opens" = "打开文档时展开项目";
 "When a document opens in a folded project, unfold that project section in the vertical sidebar." = "当文档在已折叠的项目中打开时，在垂直侧边栏中展开该项目分区。";
 "Show project activity badges" = "显示项目活动标记";
+"Clear opening-order numbers" = "清除打开顺序编号";
 "Show a red count badge on sidebar projects for new documents and unread updates." = "在侧边栏项目中显示新文档和未读更新的红色计数标记。";
 "%lld new or updated documents" = "%lld 个新增或更新的文档";
 "Collapsed" = "已折叠";
