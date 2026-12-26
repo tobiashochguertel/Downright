@@ -100,6 +100,9 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Collapse All and Expand All for sidebar projects.** The sidebar action strip
+  now has one-click controls to fold or unfold every project and the
+  Non-project section, with the resulting state persisted for later opens.
 - **Collapsed sidebar projects stay collapsed.** The vertical sidebar now
   remembers which project and Non-project sections the reader folded and keeps
   them folded across document opens, window rebuilds, crashes and relaunches,

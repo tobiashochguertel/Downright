@@ -1221,6 +1221,8 @@
 "Non-project" = "非项目";
 "Refresh" = "刷新";
 "Refresh project groups" = "刷新项目分组";
+"Collapse all projects" = "折叠所有项目";
+"Expand all projects" = "展开所有项目";
 "Collapsed" = "已折叠";
 "Expanded" = "已展开";
 "Expand project" = "展开项目";

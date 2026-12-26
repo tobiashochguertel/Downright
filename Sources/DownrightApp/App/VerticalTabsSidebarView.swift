@@ -119,6 +119,8 @@ final class VerticalTabsSidebarView: NSView {
     private let refreshButton = NSButton()
     private let sortButton = NSButton()
     private let documentSortButton = NSButton()
+    private let collapseAllButton = NSButton()
+    private let expandAllButton = NSButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -178,6 +180,8 @@ final class VerticalTabsSidebarView: NSView {
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
+    func collapseAllSectionsForTesting() { collapseAllSections() }
+    func expandAllSectionsForTesting() { expandAllSections() }
     var documentSortButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     func setRowHoveredForTesting(_ id: ObjectIdentifier, _ hovered: Bool) {
         rows.first { $0.id == id }?.setHoveredForTesting(hovered)
@@ -382,6 +386,8 @@ final class VerticalTabsSidebarView: NSView {
         }
         reconcileOrder(orderedViews)
         actionStrip.isHidden = !groupingActive
+        collapseAllButton.isEnabled = !sections.isEmpty
+        expandAllButton.isEnabled = !collapsedSections.isEmpty
         needsLayout = true
     }
 
@@ -472,6 +478,22 @@ final class VerticalTabsSidebarView: NSView {
         documentSortButton.action = #selector(cycleDocumentSort)
         updateDocumentSortButton()
 
+        configure(
+            collapseAllButton,
+            symbol: "chevron.up.square",
+            tooltip: L10n.tr("Collapse all projects")
+        )
+        collapseAllButton.target = self
+        collapseAllButton.action = #selector(collapseAllSections)
+
+        configure(
+            expandAllButton,
+            symbol: "chevron.down.square",
+            tooltip: L10n.tr("Expand all projects")
+        )
+        expandAllButton.target = self
+        expandAllButton.action = #selector(expandAllSections)
+
         NSLayoutConstraint.activate([
             actionStrip.heightAnchor.constraint(equalToConstant: 32),
             actionButtons.leadingAnchor.constraint(equalTo: actionStrip.leadingAnchor, constant: 8),
@@ -479,6 +501,24 @@ final class VerticalTabsSidebarView: NSView {
             actionButtons.centerYAnchor.constraint(equalTo: actionStrip.centerYAnchor),
         ])
         actionStrip.isHidden = true
+    }
+
+    /// Folds every rendered project and the Non-project section at once.
+    @objc func collapseAllSections() {
+        let ids = Set(sections.map(\.id))
+        guard !ids.isEmpty else { return }
+        collapsedSections.formUnion(ids)
+        onCollapsedSectionsChange?(collapsedSections)
+        update(items: items)
+    }
+
+    /// Unfolds every section, including any persisted folded project that is
+    /// not currently rendered.
+    @objc func expandAllSections() {
+        guard !collapsedSections.isEmpty else { return }
+        collapsedSections.removeAll()
+        onCollapsedSectionsChange?(collapsedSections)
+        update(items: items)
     }
 
     @objc private func toggleSortOrder() {
