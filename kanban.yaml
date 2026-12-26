@@ -4,16 +4,16 @@ board:
       todos:
         - compact-opening-order-after-review
         - dual-sidebar-swap-open-documents
-        - focus-search-with-shortcut
         - highlight-changes-since-last-view
-        - persist-sidebar-project-collapse-state
-        - sidebar-auto-unfold-project-option
         - sidebar-clear-opening-order-button
-        - sidebar-collapse-expand-all-buttons
         - sidebar-project-activity-badge
         - sidebar-widgets
     - name: next
-      todos: []
+      todos:
+        - persist-sidebar-project-collapse-state
+        - sidebar-collapse-expand-all-buttons
+        - sidebar-auto-unfold-project-option
+        - focus-search-with-shortcut
       wip_limit: 20
     - name: in-progress
       todos: []
