@@ -111,6 +111,12 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     func activate(_ document: DocumentWindowController) {
         guard documents.contains(where: { $0 === document }) else { return }
         guard let window else { return }
+        // Every document controller is initialised on this shared window and
+        // AppKit makes the newest NSWindowController its responder target.
+        // Restore the workspace as the window's command target so menu
+        // validation and shortcuts always reach the *active* document.
+        if window.windowController !== self { window.windowController = self }
+        if window.nextResponder !== self { window.nextResponder = self }
         do {
             try document.materializeIfNeeded()
         } catch {
@@ -395,5 +401,26 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
     }
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         active?.windowWillReturnUndoManager(window)
+    }
+}
+
+extension DocumentWorkspace: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if let active { return active.validateMenuItem(menuItem) }
+        return MainMenu.validate(
+            menuItem,
+            in: .applicationOnly(canCheckForUpdates: UpdateCoordinator.shared.canCheckForUpdates)
+        )
+    }
+}
+
+extension DocumentWorkspace: CommandResponder {
+    @objc func performDownrightCommand(_ sender: Any?) {
+        if let active {
+            active.performDownrightCommand(sender)
+            return
+        }
+        guard let item = sender as? NSMenuItem, let command = MainMenu.command(for: item) else { return }
+        _ = (NSApp.delegate as? AppDelegate)?.handleApplicationCommand(command)
     }
 }

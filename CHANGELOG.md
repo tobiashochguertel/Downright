@@ -100,6 +100,12 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Find opens and focuses from its shortcut.** In a workspace window, adding
+  another document controller stole the window's menu-command target, so
+  Cmd+F / the menu Find item could validate as disabled or dispatch to the
+  wrong document. The workspace now keeps the command target and forwards
+  validation and dispatch to the active document; Cmd+F and a remapped Ctrl+F
+  open Find and focus its field immediately.
 - **Opt-in project unfolding when a document opens.** A new sidebar setting can
   reveal a folded project when one of its documents opens or becomes active;
   it stays off by default so persisted folds remain respected.
