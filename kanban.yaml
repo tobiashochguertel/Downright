@@ -5,6 +5,9 @@ board:
         - dual-sidebar-swap-open-documents
         - sidebar-widgets
     - name: next
+      todos: []
+      wip_limit: 8
+    - name: in-progress
       todos:
         - persist-sidebar-project-collapse-state
         - sidebar-collapse-expand-all-buttons
@@ -15,9 +18,6 @@ board:
         - sidebar-clear-opening-order-button
         - compact-opening-order-after-review
       wip_limit: 8
-    - name: in-progress
-      todos: []
-      wip_limit: 3
       started: true
     - name: done
       todos:

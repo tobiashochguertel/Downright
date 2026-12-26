@@ -3088,7 +3088,7 @@ todos:
         project stays collapsed until the reader expands it, while projects seen
         for the first time stay expanded by default and the collapsed rail remains
         a flat icon list.
-    status: todo
+    status: in-progress
     priority: high
     tags: [sidebar, projects, persistence, crash, ux, bug]
     created:
@@ -3107,6 +3107,10 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/Support/AppPaths.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:17
+      timezone: +01:00
   - id: sidebar-collapse-expand-all-buttons
     title: Add Collapse All and Expand All folder/project buttons to the sidebar action bar
     description:
@@ -3125,7 +3129,7 @@ todos:
         project grouping is off or the sidebar is in its 46 pt rail. Expected
         outcome: one click folds or unfolds every folder/project and subsequent
         document opens and relaunches see that state.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, projects, fold, ux, feature]
     created:
@@ -3143,6 +3147,10 @@ todos:
       - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:19
+      timezone: +01:00
   - id: sidebar-auto-unfold-project-option
     title: Add opt-in setting to auto-expand a collapsed project when a new document opens
     description:
@@ -3162,7 +3170,7 @@ todos:
         when disabled, nothing expands. Flat lists and horizontal tabs are
         unaffected. Expected outcome: deterministic, opt-in behavior documented by
         tests for both setting values.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, projects, settings, fold, feature]
     created:
@@ -3182,6 +3190,10 @@ todos:
       - Sources/DownrightApp/App/DocumentWorkspace.swift
       - Sources/DownrightApp/App/DocumentActivationService.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:19
+      timezone: +01:00
   - id: sidebar-project-activity-badge
     title: Show a configurable unread-document count badge on sidebar folder/project headers
     description:
@@ -3202,7 +3214,7 @@ todos:
         disabling it updates existing headers immediately. Expected outcome: the
         reader spots active projects at a glance, with an accessible, theme-aware
         badge and predictable clearing rules.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, projects, badge, activity, settings, feature]
     created:
@@ -3223,6 +3235,10 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:22
+      timezone: +01:00
   - id: sidebar-clear-opening-order-button
     title: Add a sidebar button that clears all document opening-order numbers
     description:
@@ -3242,7 +3258,7 @@ todos:
         safe/reversible, with tooltip, accessibility label, localization, and
         tests covering open documents, subsequent opens, sorting, and session
         restore.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, documents, opening-order, action, feature]
     created:
@@ -3263,6 +3279,10 @@ todos:
       - Sources/DownrightApp/App/SessionSnapshot.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
       - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:22
+      timezone: +01:00
   - id: compact-opening-order-after-review
     title: Add opt-in setting to decrement and re-index opening order after viewing a document
     description:
@@ -3282,7 +3302,7 @@ todos:
         `nextOpenOrder` and each document's `openOrder`, refresh the sidebar
         badges and whatever document sort is active, and persist the result through
         the session snapshot so it survives relaunch and crash recovery.
-    status: todo
+    status: in-progress
     priority: medium
     tags: [sidebar, documents, opening-order, settings, feature]
     created:
@@ -3305,6 +3325,10 @@ todos:
       - Sources/DownrightApp/App/SessionSnapshot.swift
       - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:23
+      timezone: +01:00
   - id: highlight-changes-since-last-view
     title: Highlight and diff the changes in a document since the reader last looked at it
     description:
@@ -3327,7 +3351,7 @@ todos:
         write marks, change summary and history snapshots, mark changes reviewed to
         advance the baseline, keep source bytes untouched, bound large files, and
         make the highlighting and diff accessible and theme-aware.
-    status: todo
+    status: in-progress
     priority: high
     tags: [documents, diff, changes, agents, history, feature]
     created:
@@ -3350,6 +3374,10 @@ todos:
       - Sources/DownrightApp/App/DocumentWindowController+Commands.swift
       - Sources/DownrightApp/Support/Commands.swift
       - Sources/DownrightApp/App/MainMenu.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:21
+      timezone: +01:00
   - id: focus-search-with-shortcut
     title: Open and focus document search from a configurable Cmd+F or Ctrl+F shortcut
     description:
@@ -3370,7 +3398,7 @@ todos:
         let the command be reassigned in Settings → Keys with Cmd+F remaining the
         default. Expected outcome: pressing the shortcut always shows search and
         accepts typing without a click, and a custom binding behaves identically.
-    status: todo
+    status: in-progress
     priority: high
     tags: [search, keyboard, shortcuts, find, ux, bug]
     created:
@@ -3393,6 +3421,10 @@ todos:
       - Sources/DownrightApp/Panels/FindBarView.swift
       - Tests/DownrightAppTests/EditingKeyReproTests.swift
       - Tests/DownrightAppTests/WindowChromeTests.swift
+    updated:
+      date: '2026-12-26'
+      time: 23:44:20
+      timezone: +01:00
   - id: dual-sidebar-swap-open-documents
     title: Add an opt-in second sidebar and let the open-documents sidebar move left or right
     description:
