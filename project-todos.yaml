@@ -3493,7 +3493,7 @@ todos:
         outcome: with the option enabled the reader can configure two sidebars and
         swap the open-documents surface between left and right without losing
         state.
-    status: todo
+    status: in-progress
     priority: low
     tags: [sidebar, layout, workspace, settings, feature]
     created:
@@ -3514,6 +3514,10 @@ todos:
       - Sources/DownrightApp/App/DocumentWorkspace.swift
       - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
+    updated:
+      date: '2026-12-27'
+      time: 00:28:43
+      timezone: +01:00
   - id: sidebar-widgets
     title: Add a widget system for placing widgets in the sidebar or sidebars
     description:
@@ -3533,7 +3537,7 @@ todos:
         architecture, and expose enabling/placement through the configuration
         dialog with localized labels. Expected outcome: new sidebar widgets can be
         added through one extension point and configured by the reader.
-    status: todo
+    status: in-progress
     priority: low
     tags: [sidebar, widgets, architecture, settings, feature]
     created:
@@ -3552,3 +3556,7 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Sources/DownrightApp/Support/AppPaths.swift
+    updated:
+      date: '2026-12-27'
+      time: 00:28:44
+      timezone: +01:00
