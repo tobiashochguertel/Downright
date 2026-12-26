@@ -8,16 +8,8 @@ board:
       todos: []
       wip_limit: 8
     - name: in-progress
-      todos:
-        - persist-sidebar-project-collapse-state
-        - sidebar-collapse-expand-all-buttons
-        - sidebar-auto-unfold-project-option
-        - focus-search-with-shortcut
-        - highlight-changes-since-last-view
-        - sidebar-project-activity-badge
-        - sidebar-clear-opening-order-button
-        - compact-opening-order-after-review
-      wip_limit: 8
+      todos: []
+      wip_limit: 3
       started: true
     - name: done
       todos:
@@ -90,5 +82,13 @@ board:
         - fix-change-summary-dismissal-released-surface-crash
         - fix-script-gate-bash-env
         - recover-session-after-crash
+        - persist-sidebar-project-collapse-state
+        - sidebar-collapse-expand-all-buttons
+        - sidebar-auto-unfold-project-option
+        - focus-search-with-shortcut
+        - highlight-changes-since-last-view
+        - sidebar-project-activity-badge
+        - sidebar-clear-opening-order-button
+        - compact-opening-order-after-review
       started: true
       finished: true

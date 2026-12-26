@@ -3088,7 +3088,7 @@ todos:
         project stays collapsed until the reader expands it, while projects seen
         for the first time stay expanded by default and the collapsed rail remains
         a flat icon list.
-    status: in-progress
+    status: done
     priority: high
     tags: [sidebar, projects, persistence, crash, ux, bug]
     created:
@@ -3108,9 +3108,15 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:17
+      date: '2026-12-27'
+      time: 00:14:51
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:14:50
+          timezone: +01:00
+        text: 'Fixed on branch fix/persist-sidebar-project-collapse-state (fb59da7, merged as d11b3d7): collapsed project/Non-project section ids are stored in Preferences and restored on sidebar build/preferences changes; manual toggles report ids so new documents, rebuilds, crashes and relaunches keep folds. Tests: VerticalSidebarProjectTests persistence and Preferences round-trip; focused suite 18 passed.'
   - id: sidebar-collapse-expand-all-buttons
     title: Add Collapse All and Expand All folder/project buttons to the sidebar action bar
     description:
@@ -3129,7 +3135,7 @@ todos:
         project grouping is off or the sidebar is in its 46 pt rail. Expected
         outcome: one click folds or unfolds every folder/project and subsequent
         document opens and relaunches see that state.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, projects, fold, ux, feature]
     created:
@@ -3148,9 +3154,15 @@ todos:
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:19
+      date: '2026-12-27'
+      time: 00:14:54
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:14:53
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-collapse-expand-all-buttons (445ae6e, merged as 655db85): Collapse All and Expand All icon buttons in the sidebar action strip, enabled state, persisted callback and localization; project controls hide in flat/rail modes. Tests: VerticalSidebarProjectTests grouped action test; focused suite passed.'
   - id: sidebar-auto-unfold-project-option
     title: Add opt-in setting to auto-expand a collapsed project when a new document opens
     description:
@@ -3170,7 +3182,7 @@ todos:
         when disabled, nothing expands. Flat lists and horizontal tabs are
         unaffected. Expected outcome: deterministic, opt-in behavior documented by
         tests for both setting values.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, projects, settings, fold, feature]
     created:
@@ -3191,9 +3203,15 @@ todos:
       - Sources/DownrightApp/App/DocumentActivationService.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:19
+      date: '2026-12-27'
+      time: 00:14:57
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:14:56
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-auto-unfold-project-option (14efe91, merged as 3bc0b02): default-off setting and sidebar wiring that unfolds a folded project only when a document there is newly opened or becomes active; manual folds survive ordinary refreshes. Tests: sidebar auto-expand cases and Settings row count; localization added.'
   - id: sidebar-project-activity-badge
     title: Show a configurable unread-document count badge on sidebar folder/project headers
     description:
@@ -3214,7 +3232,7 @@ todos:
         disabling it updates existing headers immediately. Expected outcome: the
         reader spots active projects at a glance, with an accessible, theme-aware
         badge and predictable clearing rules.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, projects, badge, activity, settings, feature]
     created:
@@ -3236,9 +3254,15 @@ todos:
       - Sources/DownrightApp/App/PreferencesWindowController.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:22
+      date: '2026-12-27'
+      time: 00:15:04
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:15:03
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-project-activity-badge (551f8a5, merged as 4fd0beb): default-off setting shows a red count badge on project headers for new documents and unread updates (with OpenDocumentsModel unreadChangeCount), clears on header interaction, disabled in flat/rail. Tests: VerticalSidebarProjectTests badge increment/clear/update; localization.'
   - id: sidebar-clear-opening-order-button
     title: Add a sidebar button that clears all document opening-order numbers
     description:
@@ -3258,7 +3282,7 @@ todos:
         safe/reversible, with tooltip, accessibility label, localization, and
         tests covering open documents, subsequent opens, sorting, and session
         restore.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, documents, opening-order, action, feature]
     created:
@@ -3280,9 +3304,15 @@ todos:
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
       - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:22
+      date: '2026-12-27'
+      time: 00:15:07
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:15:06
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-clear-opening-order-button (8dc5325, merged as 4389f02): action-strip Clear opening-order button stays available in flat expanded sidebar, disables when no numbers remain, and DocumentWorkspace.clearOpeningOrders resets badges and next ordinal to 1. Tests: DocumentWorkspaceTests clearing/restart, VerticalSidebarProjectTests button callback/disable; localization.'
   - id: compact-opening-order-after-review
     title: Add opt-in setting to decrement and re-index opening order after viewing a document
     description:
@@ -3302,7 +3332,7 @@ todos:
         `nextOpenOrder` and each document's `openOrder`, refresh the sidebar
         badges and whatever document sort is active, and persist the result through
         the session snapshot so it survives relaunch and crash recovery.
-    status: in-progress
+    status: done
     priority: medium
     tags: [sidebar, documents, opening-order, settings, feature]
     created:
@@ -3326,9 +3356,15 @@ todos:
       - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:23
+      date: '2026-12-27'
+      time: 00:15:10
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:15:09
+          timezone: +01:00
+        text: 'Implemented on branch feat/compact-opening-order-after-review (dd1d62f, merged as 176f5d2): default-off preference moves a viewed ordered document one step earlier and re-indexes contiguous 1..n; works on activation, saved-session restore suppressed and disabled-preference no-op; Settings toggle + localization. Tests: DocumentWorkspaceTests decrement/reindex/boundaries/restore; Settings row count.'
   - id: highlight-changes-since-last-view
     title: Highlight and diff the changes in a document since the reader last looked at it
     description:
@@ -3351,7 +3387,7 @@ todos:
         write marks, change summary and history snapshots, mark changes reviewed to
         advance the baseline, keep source bytes untouched, bound large files, and
         make the highlighting and diff accessible and theme-aware.
-    status: in-progress
+    status: done
     priority: high
     tags: [documents, diff, changes, agents, history, feature]
     created:
@@ -3375,9 +3411,15 @@ todos:
       - Sources/DownrightApp/Support/Commands.swift
       - Sources/DownrightApp/App/MainMenu.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:21
+      date: '2026-12-27'
+      time: 00:15:02
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:15:01
+          timezone: +01:00
+        text: 'Implemented on branch feat/highlight-changes-since-last-view (f738ab3, merged as 668d2ba): MarkdownDocument.changesSinceLastReview plus Navigate > Show Changes as Diff (Cmd+Opt+D) opening a rendered two-pane CompareWindowController of the review baseline vs current buffer, with change marks; disabled after Mark Changes Reviewed. Tests: ReviewBaselineTests diff baseline, ChangeDiffTests UIDriver/controller, CommandTableTests, localization.'
   - id: focus-search-with-shortcut
     title: Open and focus document search from a configurable Cmd+F or Ctrl+F shortcut
     description:
@@ -3398,7 +3440,7 @@ todos:
         let the command be reassigned in Settings → Keys with Cmd+F remaining the
         default. Expected outcome: pressing the shortcut always shows search and
         accepts typing without a click, and a custom binding behaves identically.
-    status: in-progress
+    status: done
     priority: high
     tags: [search, keyboard, shortcuts, find, ux, bug]
     created:
@@ -3422,9 +3464,15 @@ todos:
       - Tests/DownrightAppTests/EditingKeyReproTests.swift
       - Tests/DownrightAppTests/WindowChromeTests.swift
     updated:
-      date: '2026-12-26'
-      time: 23:44:20
+      date: '2026-12-27'
+      time: 00:15:00
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 00:14:59
+          timezone: +01:00
+        text: 'Fixed on branch fix/focus-search-with-shortcut (8bbbd67, merged as 1b88386): workspace stays the window responder/command target and forwards validation/dispatch to the active document instead of the newest document controller. Cmd+F and remapped Ctrl+F open Find and focus the field immediately. Tests: FocusSearchShortcutTests (3 UIDriver/workspace tests) and CommandTableTests.'
   - id: dual-sidebar-swap-open-documents
     title: Add an opt-in second sidebar and let the open-documents sidebar move left or right
     description:
