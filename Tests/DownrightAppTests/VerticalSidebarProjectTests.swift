@@ -512,8 +512,9 @@ struct VerticalSidebarProjectTests {
         }
         let rows = PreferencesForms.projectGrouping()
         // Header, opt-in, project order, document order, auto-expand, activity
-        // badges, button position, focus, timer, visual, sound, interval.
-        #expect(rows.count == 12)
+        // badges, compact order, button position, focus, timer, visual, sound,
+        // interval.
+        #expect(rows.count == 13)
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false

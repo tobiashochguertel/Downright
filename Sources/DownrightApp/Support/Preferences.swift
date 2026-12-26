@@ -121,6 +121,9 @@ final class Preferences {
         /// Opt-in: show a red count badge on project headers for new documents
         /// and unread updates.
         var verticalSidebarProjectActivityBadges: Bool = false
+        /// Opt-in: looking at an ordered document moves it one step earlier
+        /// and re-indexes the opening numbers.
+        var compactOpeningOrderAfterViewing: Bool = false
         /// Optional automatic project re-scans beside the manual Refresh button.
         var verticalSidebarRefreshOnFocus: Bool = false
         var verticalSidebarRefreshAfterTimer: Bool = false
@@ -240,6 +243,7 @@ final class Preferences {
             verticalSidebarCollapsedSections = get(.verticalSidebarCollapsedSections, [])
             verticalSidebarAutoExpandProjectOnOpen = get(.verticalSidebarAutoExpandProjectOnOpen, false)
             verticalSidebarProjectActivityBadges = get(.verticalSidebarProjectActivityBadges, false)
+            compactOpeningOrderAfterViewing = get(.compactOpeningOrderAfterViewing, false)
             verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)

@@ -14,6 +14,9 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Opt-in compact opening order after viewing.** A Settings switch makes
+  looking at an ordered document move it one place earlier and re-index the
+  other opening numbers contiguously from 1; it stays off by default.
 - **Inactive documents release their view hierarchies.** After a document has
   been inactive for five minutes (or when another document becomes active),
   its TextKit and chrome surfaces are released while the document model,
@@ -40,7 +43,7 @@ every release; Sparkle orders updates by it.
 - **Show a document's changes as a rendered diff.** Navigate → Show Changes as
   Diff (⌥⌘D) opens a two-pane comparison of the text at the reader's last review
   against the file's current state, with the same change marks as external
-  writes. The plugin is disabled once the changes are marked reviewed and
+  writes. The command is disabled once the changes are marked reviewed and
   advances that baseline.
 - **Documents are numbered by opening order.** The vertical sidebar shows a
   stable opening-order badge on each row (assigned once, kept across tab
