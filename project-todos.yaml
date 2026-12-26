@@ -3066,3 +3066,409 @@ todos:
           time: 02:38:10
           timezone: +01:00
         text: 'Implemented on branch feat/recover-session-after-crash (df7735a, merged as ef04c01): active-run marker written at launch and cleared after clean quit or SIGTERM; crash launch restores the saved session before pending file/command-line opens and merges those files; document-list changes save immediately; restores suppress writes while in flight; restoreSession preference respected. CrashSessionRecoveryTests (6) plus focused session suites. Full Swift suite: 1943 tests passed; fast gate passed.'
+  - id: persist-sidebar-project-collapse-state
+    title: Persist which sidebar folders and projects are collapsed across launches and updates
+    description:
+      short: |
+        The sidebar keeps folded/unfolded project sections only in memory. Opening
+        a new document or relaunching unfolds every folder/project, so the
+        collapsed state the reader set is lost.
+      long: |
+        `VerticalTabsSidebarView` holds `collapsedSections` locally as a
+        `Set<String>` keyed by project root path / the Non-project bucket. That set
+        resets when the view is rebuilt and is not restored from disk, and a
+        document joining or leaving a section refreshes the tree without preserving
+        the reader's fold choices. Collapsing projects is how a reader manages a
+        workspace with many open documents; the next document open, project
+        refresh, crash, or clean relaunch must not re-expand them. Persist each
+        section's folded state by its stable project identity so it survives new
+        document opens (including CLI / AI hook opens), refreshes, window rebuilds,
+        crashes, and normal quits; a project that disappears and later reappears
+        should still remember its state. Expected outcome: a collapsed folder or
+        project stays collapsed until the reader expands it, while projects seen
+        for the first time stay expanded by default and the collapsed rail remains
+        a flat icon list.
+    status: todo
+    priority: high
+    tags: [sidebar, projects, persistence, crash, ux, bug]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Collapsing or expanding any project or the Non-project section is remembered for that project identity across document additions/removals, Refresh, window rebuild, crash recovery, and relaunch.
+      - Opening a new document (open panel, recent, CLI, or AI hook) does not expand already-collapsed folders/projects unless the separate auto-unfold option is explicitly enabled.
+      - The persisted fold state is crash-safe and does not depend on a clean-quit hook; missing or corrupt state falls back safely to expanded.
+      - Tests cover toggling sections, new document arrival, relaunch/crash persistence, and a project disappearing then reappearing.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-collapse-expand-all-buttons
+    title: Add Collapse All and Expand All folder/project buttons to the sidebar action bar
+    description:
+      short: |
+        The sidebar action strip has Refresh and sort controls but no way to fold
+        or unfold every folder/project in one go; the reader has to click each
+        project header individually.
+      long: |
+        When project grouping is active and many projects are listed, folding or
+        unfolding each section one by one is the only way to tidy the sidebar. Add
+        Collapse All and Expand All icon buttons to the existing sidebar action
+        strip (top or bottom placement as configured), with tooltips and
+        accessibility labels. They act on every visible project section and the
+        Non-project section, updating the persisted fold state from
+        `persist-sidebar-project-collapse-state`; they are hidden or disabled when
+        project grouping is off or the sidebar is in its 46 pt rail. Expected
+        outcome: one click folds or unfolds every folder/project and subsequent
+        document opens and relaunches see that state.
+    status: todo
+    priority: medium
+    tags: [sidebar, projects, fold, ux, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The sidebar action strip offers Collapse All and Expand All controls alongside the existing actions, following the configured top/bottom position and narrow-rail rules.
+      - Each action sets every rendered project and Non-project section collapsed or expanded in one go and persists that state so opens/relaunches respect it.
+      - Controls are hidden or disabled when project grouping is off; tooltips, accessibility labels, and localized strings are present.
+      - Tests assert action count/placement, resulting section states for both actions, grouping-off behavior, and persistence interaction.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-auto-unfold-project-option
+    title: Add opt-in setting to auto-expand a collapsed project when a new document opens
+    description:
+      short: |
+        Once sidebar fold state is persisted, opening a document whose project is
+        collapsed keeps it folded; some readers want that section revealed
+        automatically when its new document opens, but only by choice.
+      long: |
+        Remembering folded projects means opening a document via open panel,
+        recent files, CLI, or an AI agent hook no longer unfolds its folder or
+        project by default. Readers who expect the project to reveal when its
+        new/updated document becomes active need an explicit switch, while readers
+        who deliberately collapsed a project must keep it collapsed. Add a
+        default-off opt-in preference under the sidebar / project-grouping
+        settings: when enabled, opening or activating a document belonging to a
+        collapsed project expands only that section (and persists the expansion);
+        when disabled, nothing expands. Flat lists and horizontal tabs are
+        unaffected. Expected outcome: deterministic, opt-in behavior documented by
+        tests for both setting values.
+    status: todo
+    priority: medium
+    tags: [sidebar, projects, settings, fold, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - New opt-in preference defaults to false and is exposed in Settings with clear help text and localization.
+      - When enabled, opening or activating a document in a collapsed project unfolds only that project; when disabled, the collapsed state is unchanged.
+      - Auto-expansion is persisted through the same mechanism as manual expand/collapse and is inactive when grouping is off or the sidebar is collapsed to the narrow rail.
+      - Tests cover both preference values for open-panel, CLI, and AI-hook document-open paths plus the persisted state.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/DocumentActivationService.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-project-activity-badge
+    title: Show a configurable unread-document count badge on sidebar folder/project headers
+    description:
+      short: |
+        A project in the sidebar shows no signal that it contains newly opened or
+        updated documents. It should show a small red circular count badge, like
+        the macOS Dock/Mail unread badge, configurable as an opt-in setting.
+      long: |
+        When a document belonging to an existing project or folder in the sidebar
+        is opened or updated, the project/folder header should show a small red
+        circular badge with a count indicating new documents available or updates
+        to existing documents in that project. Define the activity rules clearly
+        (for example unseen new documents plus unread file changes since the
+        project was last viewed), when the count increments and clears (viewing or
+        acknowledging the project, or a per-row action), and how it behaves on
+        collapsed sections and the Non-project bucket. Add an opt-in preference in
+        the configuration dialog (default off) controlling the badge; enabling or
+        disabling it updates existing headers immediately. Expected outcome: the
+        reader spots active projects at a glance, with an accessible, theme-aware
+        badge and predictable clearing rules.
+    status: todo
+    priority: medium
+    tags: [sidebar, projects, badge, activity, settings, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Project and Non-project headers can show a compact red circular count badge when the section has unseen new documents or unread updates.
+      - An opt-in preference in Settings (default off) controls the feature; toggling it updates already-rendered headers immediately.
+      - Increment and clearing rules are deterministic and documented (opening/viewing/acknowledging a project clears its badge; new documents or unread updates increment it), with tests for both.
+      - The badge does not replace the document count or fold chevron, has an accessible label/value, fits light/dark themes, and localized strings are added.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-clear-opening-order-button
+    title: Add a sidebar button that clears all document opening-order numbers
+    description:
+      short: |
+        Opening-order badges accumulate for the session and across sessions, and
+        there is no single action to clear that state; the sidebar needs a button
+        to clear all opening-index numbers.
+      long: |
+        Documents carry a stable `openOrder` badge shown in the sidebar, used by
+        the opening-order sorts, and preserved in the session snapshot. Over many
+        sessions and agent hook opens the numbers grow without bound. Add a
+        sidebar action-bar button that clears the opening-order state for all open
+        documents: hide/reset the badges, reset the workspace's next opening order
+        to 1 so the next document opened becomes #1, and clear the persisted
+        `openOrder` values in the session snapshot while keeping the documents open
+        and otherwise ordered. Decide whether to confirm or make it immediately
+        safe/reversible, with tooltip, accessibility label, localization, and
+        tests covering open documents, subsequent opens, sorting, and session
+        restore.
+    status: todo
+    priority: medium
+    tags: [sidebar, documents, opening-order, action, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A sidebar action button clears opening-order numbers for all open documents and resets the next opening counter to 1; badges disappear and the cleared state survives a later session save/restore.
+      - Documents stay open in their existing order; opening-order sorting handles cleared/missing numbers gracefully and the next opened document receives #1.
+      - Button placement, tooltip, accessibility label, localization, and disabled/no-number behavior are implemented.
+      - Tests cover clearing open documents, the next open after clearing, sorting fallback, and session persistence.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+      - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
+  - id: compact-opening-order-after-review
+    title: Add opt-in setting to decrement and re-index opening order after viewing a document
+    description:
+      short: |
+        Opening numbers only grow. An opt-in configuration value should decrease
+        the number of a document once the reader has looked at it and re-index the
+        remaining opening numbers so they stay consistent.
+      long: |
+        The sidebar opening-order badge is a stable ordinal assigned when a
+        document opens. Add a default-off opt-in preference in Settings so that
+        when the reader has looked at a document with an opening number, its
+        opening number decreases by one and the remaining badges are re-indexed so
+        the ordering stays unique and contiguous from 1. Define the normalization
+        deterministically (for example viewing #3 moves it to #2 and the previous
+        #2 becomes #3; #1 and documents without an order are unchanged; repeated
+        viewing must not corrupt the sequence). Update the workspace's
+        `nextOpenOrder` and each document's `openOrder`, refresh the sidebar
+        badges and whatever document sort is active, and persist the result through
+        the session snapshot so it survives relaunch and crash recovery.
+    status: todo
+    priority: medium
+    tags: [sidebar, documents, opening-order, settings, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Opt-in preference defaults to false and is exposed in Settings with clear help text and localization.
+      - When enabled, viewing/activating an ordered document decrements its opening number by one and re-indexes the sequence so numbers remain unique and contiguous from 1; #1 and unordered documents are unchanged and repeated views do not corrupt order.
+      - Updated ordinals appear immediately in sidebar badges and active opening-order sorts and persist through session save/restore and crash recovery.
+      - Tests cover decrement/re-index, boundary cases, preference-off behavior, and session persistence.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SessionSnapshot.swift
+      - Tests/DownrightAppTests/DocumentWorkspaceTests.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: highlight-changes-since-last-view
+    title: Highlight and diff the changes in a document since the reader last looked at it
+    description:
+      short: |
+        An already-open document gives no reliable "what changed since I last
+        looked at this file" view across tool/agent edits and reopens. Highlight
+        changes since the reader's last look and provide a real diff view for that
+        one file over time.
+      long: |
+        Agent sessions and external tools repeatedly open or rewrite the same
+        document, often through AI tool hooks that trigger the same file open
+        again. When an already-open document is opened again or changes on the
+        filesystem, the reader wants to see what changed since the last time they
+        looked at it: changed lines/words highlighted in the document, and a way to
+        inspect the delta as a diff (added/removed/modified, navigable) for that
+        single file over time rather than comparing two arbitrary files on disk.
+        Track and persist each document's last-viewed baseline (text/revision or
+        snapshot) across closes/relaunches so the comparison works after reopen as
+        well as while open; integrate with the existing change tracker, external
+        write marks, change summary and history snapshots, mark changes reviewed to
+        advance the baseline, keep source bytes untouched, bound large files, and
+        make the highlighting and diff accessible and theme-aware.
+    status: todo
+    priority: high
+    tags: [documents, diff, changes, agents, history, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A per-document last-viewed baseline is recorded when the reader views or marks reviewed a document and persisted across close/reopen and crashes.
+      - Reopening the same file (including repeated AI-hook opens) or detecting an on-disk change computes the delta since that baseline; changed regions are highlighted in the open document and the reader can open a diff representation with add/remove/modify context and navigation.
+      - Marking changes reviewed advances the baseline; identical content produces no false highlights; source bytes on disk never change.
+      - Large documents stay bounded, highlights/diff follow the theme and accessibility settings, and tests cover hook reopen, external write while open, change between close/reopen, and review clear.
+    related_files:
+      - Sources/DownrightApp/AI/ChangeTracker.swift
+      - Sources/DownrightApp/AI/MarkdownDocument.swift
+      - Sources/DownrightApp/AI/SnapshotStore.swift
+      - Sources/DownrightApp/AI/DocumentStateStore.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Commands.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+  - id: focus-search-with-shortcut
+    title: Open and focus document search from a configurable Cmd+F or Ctrl+F shortcut
+    description:
+      short: |
+        Pressing Cmd+F or Ctrl+F does not automatically show the search bar and
+        place focus in its field; the reader has to click the search control. The
+        search command should open and focus the field immediately and be
+        reassignable as a keyboard shortcut.
+      long: |
+        The command table and keybinding defaults already name `Command.find` with
+        Cmd+F, and `showFindBar` calls `focusSearchField`, but in the running app
+        pressing Cmd+F (or a remapped Ctrl+F) does not reliably make the search
+        surface appear with the field focused and ready to type. Trace the command
+        dispatch and first-responder/menu validation path for the document window,
+        including when the document is active, split, in Source/Live/Read mode,
+        opening, or has a released interface; make the search bar appear and focus
+        its search field in the same key event so typing starts immediately, and
+        let the command be reassigned in Settings → Keys with Cmd+F remaining the
+        default. Expected outcome: pressing the shortcut always shows search and
+        accepts typing without a click, and a custom binding behaves identically.
+    status: todo
+    priority: high
+    tags: [search, keyboard, shortcuts, find, ux, bug]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Pressing the configured Find shortcut (Cmd+F by default) in an active document shows the search bar and focuses its search field immediately so the next keystrokes enter the query without a click.
+      - Works in Live, Source, and Read modes, with split panes, right after opening, and when the search bar was dismissed; repeated presses focus/toggle predictably without losing the query unexpectedly.
+      - Find remains assignable in Settings → Keys (including Ctrl+F) and the menu item/toolbar route behaves the same.
+      - Regression tests cover the key/command dispatch and focused-field state; the menu item remains valid across the affected document states.
+    related_files:
+      - Sources/DownrightApp/Support/Commands.swift
+      - Sources/DownrightApp/Support/Keybindings.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Commands.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/Panels/FindBarView.swift
+      - Tests/DownrightAppTests/EditingKeyReproTests.swift
+      - Tests/DownrightAppTests/WindowChromeTests.swift
+  - id: dual-sidebar-swap-open-documents
+    title: Add an opt-in second sidebar and let the open-documents sidebar move left or right
+    description:
+      short: |
+        The reader wants the option of two sidebars, one on each side, with the
+        open-documents sidebar movable between left and right; implement it as an
+        opt-in setting rather than replacing the single-sidebar layout.
+      long: |
+        Today one vertical sidebar hosts the open-document list (and project
+        groups) on either the leading or trailing side. Add a default-off opt-in
+        setting for a second sidebar so the window can show a left and a right
+        sidebar at once, and allow the open-documents sidebar to be assigned to
+        either side independently of the other sidebar's content. Decide how
+        collapse, resizing, narrow-window auto-collapse, placement, themes and the
+        horizontal tab mode interact with both sidebars; each sidebar keeps its own
+        width/collapse state, the document area remains legible, and existing
+        single-sidebar behavior is unchanged when the option is off. Expected
+        outcome: with the option enabled the reader can configure two sidebars and
+        swap the open-documents surface between left and right without losing
+        state.
+    status: todo
+    priority: low
+    tags: [sidebar, layout, workspace, settings, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Default-off opt-in setting enables a second sidebar while preserving the existing single-sidebar layout and behavior when disabled.
+      - With two sidebars active, the open-documents sidebar can be assigned to the left or right sidebar and swapped without losing selection, width, or collapsed state; the other sidebar has an independent role/width/collapse state.
+      - Collapsed rails, resize handles, narrow-window behavior, themes, session restore, and horizontal-tab mode remain consistent; document area stays usable at supported widths.
+      - Settings exposes the option and position choice with help text/localization; tests cover single-sidebar parity, dual layout constraints, swapping, and persistence.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/DocumentWorkspace.swift
+      - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
+      - Tests/DownrightAppTests/VerticalTabsTests.swift
+  - id: sidebar-widgets
+    title: Add a widget system for placing widgets in the sidebar or sidebars
+    description:
+      short: |
+        The sidebar should support widgets that can be added to it (or to either
+        sidebar when two are enabled), alongside the open-documents and project
+        surfaces.
+      long: |
+        Introduce an extensible widget surface for the sidebar(s): a widget model
+        and registry with stable identifiers, configurable placement in the left
+        or right sidebar, ordering/enablement, and persistence across launches and
+        crashes. Define the container and host boundary so widgets can be added
+        without coupling them to the open-documents tree, share the active theme
+        and sidebar width/collapse behavior, respect the 46 pt rail (hidden or
+        compact form), and keep accessibility, keyboard navigation and tests
+        coherent. Deliver the first widget(s) only as needed to prove the
+        architecture, and expose enabling/placement through the configuration
+        dialog with localized labels. Expected outcome: new sidebar widgets can be
+        added through one extension point and configured by the reader.
+    status: todo
+    priority: low
+    tags: [sidebar, widgets, architecture, settings, feature]
+    created:
+      date: "2026-12-26"
+      time: "23:35:40"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A documented widget model/registry and sidebar container allow adding a widget with a stable identifier, title, and placement without editing the open-documents list implementation.
+      - Widgets can be enabled/disabled, ordered, and assigned to the left or right sidebar in Settings; their configuration persists across relaunches and crashes and follows theme/appearance changes.
+      - Widgets behave sensibly in expanded, resized, narrow-window, and 46 pt collapsed-rail states, with keyboard/VoiceOver accessibility and no text overlap.
+      - At least one concrete widget validates the extension point, and tests cover registry loading, placement/order persistence, and collapse/theme behavior.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/Support/AppPaths.swift
