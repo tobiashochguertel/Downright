@@ -105,6 +105,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Configurable project activity badges.** An opt-in Build-style red count
+  badge on project headers shows new documents and unread updates in that
+  project; clicking the project header clears it. Settings → Projects controls
+  the default-off switch.
 - **Find opens and focuses from its shortcut.** In a workspace window, adding
   another document controller stole the window's menu-command target, so
   Cmd+F / the menu Find item could validate as disabled or dispatch to the

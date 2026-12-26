@@ -111,6 +111,18 @@ final class VerticalTabsSidebarView: NSView {
     private var rows: [VerticalTabRowView] = []
     private var headers: [String: ProjectSectionHeaderView] = [:]
     private var collapsedSections: Set<String> = []
+    /// Opt-in red count badges on project headers.
+    var showsProjectActivityBadges: Bool = false {
+        didSet {
+            guard showsProjectActivityBadges != oldValue else { return }
+            if !showsProjectActivityBadges { sectionActivity.removeAll() }
+            update(items: items)
+        }
+    }
+    private var sectionActivity: [String: Int] = [:]
+    private var knownItems: Set<ObjectIdentifier> = []
+    private var lastUnreadByItem: [ObjectIdentifier: Int] = [:]
+    private var hasPrimedActivity = false
     /// The active document as of the last refresh, so a switch clears the
     /// hover highlight left on the previous row.
     private var lastActiveID: ObjectIdentifier?
@@ -176,6 +188,10 @@ final class VerticalTabsSidebarView: NSView {
     func toggleProjectSection(_ id: String) { toggleSection(id) }
     /// Test seam: the persisted set currently driving the headers.
     var collapsedSectionIDsForTesting: Set<String> { collapsedSections }
+    func activityCountForTesting(_ sectionID: String) -> Int { sectionActivity[sectionID] ?? 0 }
+    func sectionActivityBadgeForTesting(_ sectionID: String) -> String? {
+        (headers[sectionID] as? ProjectSectionHeaderView)?.activityBadgeValueForTesting
+    }
     /// The project section holding a document, when grouping is on.
     func projectSectionID(containing documentID: ObjectIdentifier) -> String? {
         sections.first { $0.isProject && $0.items.contains { $0.id == documentID } }?.id
@@ -326,7 +342,40 @@ final class VerticalTabsSidebarView: NSView {
                 onCollapsedSectionsChange?(collapsedSections)
             }
         }
-        hasPrimedItems = true
+        if !items.isEmpty { hasPrimedItems = true }
+
+        if showsProjectActivityBadges {
+            var sectionForItem: [ObjectIdentifier: String] = [:]
+            for section in sections {
+                for item in section.items { sectionForItem[item.id] = section.id }
+            }
+            if hasPrimedActivity {
+                for item in items {
+                    guard let sectionID = sectionForItem[item.id] else { continue }
+                    if !knownItems.contains(item.id) {
+                        sectionActivity[sectionID, default: 0] += 1
+                    } else if item.unreadChangeCount > (lastUnreadByItem[item.id] ?? 0) {
+                        sectionActivity[sectionID, default: 0] += 1
+                    }
+                }
+            } else {
+                for item in items where item.unreadChangeCount > 0 {
+                    if let sectionID = sectionForItem[item.id] {
+                        sectionActivity[sectionID, default: 0] += 1
+                    }
+                }
+            }
+            let liveIDs = Set(items.map(\.id))
+            knownItems = liveIDs
+            lastUnreadByItem = Dictionary(items.map { ($0.id, $0.unreadChangeCount) }, uniquingKeysWith: { first, _ in first })
+            let liveSections = Set(sections.map(\.id))
+            sectionActivity = sectionActivity.filter { liveSections.contains($0.key) }
+            if !items.isEmpty { hasPrimedActivity = true }
+        } else {
+            knownItems = Set(items.map(\.id))
+            lastUnreadByItem = Dictionary(items.map { ($0.id, $0.unreadChangeCount) }, uniquingKeysWith: { first, _ in first })
+            if !items.isEmpty { hasPrimedActivity = true }
+        }
 
         let existing = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var nextRows: [VerticalTabRowView] = []
@@ -390,7 +439,8 @@ final class VerticalTabsSidebarView: NSView {
                 header.update(
                     title: section.isProject ? section.title : L10n.tr("Non-project"),
                     documentCount: section.items.count,
-                    isCollapsed: collapsed
+                    isCollapsed: collapsed,
+                    activityCount: showsProjectActivityBadges ? sectionActivity[section.id, default: 0] : 0
                 )
                 orderedViews.append(header)
                 for _ in section.items {
@@ -441,6 +491,9 @@ final class VerticalTabsSidebarView: NSView {
             collapsedSections.remove(id)
         } else {
             collapsedSections.insert(id)
+        }
+        if sectionActivity[id] != nil {
+            sectionActivity[id] = nil
         }
         onCollapsedSectionsChange?(collapsedSections)
         update(items: items)
@@ -713,6 +766,8 @@ private final class ProjectSectionHeaderView: NSView {
     private let chevron = NSImageView()
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
+    private let activityBadge = NSTextField(labelWithString: "")
+    private var activityBadgeWidth: NSLayoutConstraint!
     private let countLabel = NSTextField(labelWithString: "")
     private var isCollapsed = false
     private var isHovered = false { didSet { applyStyle() } }
@@ -735,11 +790,19 @@ private final class ProjectSectionHeaderView: NSView {
         titleLabel.maximumNumberOfLines = 1
         countLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
         countLabel.lineBreakMode = .byClipping
+        activityBadge.font = .monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+        activityBadge.alignment = .center
+        activityBadge.textColor = .white
+        activityBadge.wantsLayer = true
+        activityBadge.layer?.cornerRadius = 7
+        activityBadge.layer?.backgroundColor = NSColor.systemRed.cgColor
+        activityBadge.isHidden = true
 
-        for view in [chevron, iconView, titleLabel, countLabel] as [NSView] {
+        for view in [chevron, iconView, titleLabel, activityBadge, countLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        activityBadgeWidth = activityBadge.widthAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 28),
             chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
@@ -751,7 +814,11 @@ private final class ProjectSectionHeaderView: NSView {
             iconView.heightAnchor.constraint(equalToConstant: 13),
             titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 6),
+            activityBadge.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 4),
+            activityBadge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            activityBadge.heightAnchor.constraint(equalToConstant: 14),
+            activityBadgeWidth,
+            countLabel.leadingAnchor.constraint(equalTo: activityBadge.trailingAnchor, constant: 4),
             countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -761,9 +828,13 @@ private final class ProjectSectionHeaderView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(title: String, documentCount: Int, isCollapsed: Bool) {
+    func update(title: String, documentCount: Int, isCollapsed: Bool, activityCount: Int = 0) {
         titleLabel.stringValue = title
         countLabel.stringValue = "\(documentCount)"
+        let shownActivity = max(0, activityCount)
+        activityBadge.stringValue = shownActivity > 0 ? "\(shownActivity)" : ""
+        activityBadge.isHidden = shownActivity == 0
+        activityBadgeWidth.constant = shownActivity > 0 ? max(16, CGFloat(shownActivity.description.count * 6 + 6)) : 0
         if self.isCollapsed != isCollapsed {
             self.isCollapsed = isCollapsed
             chevron.image = NSImage(
@@ -771,7 +842,9 @@ private final class ProjectSectionHeaderView: NSView {
                 accessibilityDescription: nil
             )
         }
-        setAccessibilityLabel(title)
+        let activityLabel = shownActivity > 0
+            ? ", \(L10n.tr("%lld new or updated documents", shownActivity))" : ""
+        setAccessibilityLabel(title + activityLabel)
         setAccessibilityValue(isCollapsed ? L10n.tr("Collapsed") : L10n.tr("Expanded"))
         setAccessibilityHelp(isCollapsed ? L10n.tr("Expand project") : L10n.tr("Collapse project"))
     }
@@ -799,6 +872,9 @@ private final class ProjectSectionHeaderView: NSView {
 #if DEBUG
     func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }
     var isHoveredForTesting: Bool { isHovered }
+    var activityBadgeValueForTesting: String? {
+        activityBadge.isHidden ? nil : activityBadge.stringValue
+    }
 #endif
 
     private func applyStyle() {

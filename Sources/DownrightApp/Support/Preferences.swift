@@ -118,6 +118,9 @@ final class Preferences {
         /// Opt-in: when a document opens in a folded project section, unfold
         /// that project instead of keeping it collapsed.
         var verticalSidebarAutoExpandProjectOnOpen: Bool = false
+        /// Opt-in: show a red count badge on project headers for new documents
+        /// and unread updates.
+        var verticalSidebarProjectActivityBadges: Bool = false
         /// Optional automatic project re-scans beside the manual Refresh button.
         var verticalSidebarRefreshOnFocus: Bool = false
         var verticalSidebarRefreshAfterTimer: Bool = false
@@ -236,6 +239,7 @@ final class Preferences {
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
             verticalSidebarCollapsedSections = get(.verticalSidebarCollapsedSections, [])
             verticalSidebarAutoExpandProjectOnOpen = get(.verticalSidebarAutoExpandProjectOnOpen, false)
+            verticalSidebarProjectActivityBadges = get(.verticalSidebarProjectActivityBadges, false)
             verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)

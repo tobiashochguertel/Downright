@@ -1074,6 +1074,8 @@ final class DocumentWindowController: NSWindowController {
         }
         verticalTabsSidebar.autoExpandProjectOnOpen =
             Preferences.shared.values.verticalSidebarAutoExpandProjectOnOpen
+        verticalTabsSidebar.showsProjectActivityBadges =
+            Preferences.shared.values.verticalSidebarProjectActivityBadges
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
         verticalTabsSidebar.refreshVisualFeedbackEnabled = Preferences.shared.values.verticalSidebarRefreshVisualFeedback
         verticalTabsSidebar.refreshSoundEnabled = Preferences.shared.values.verticalSidebarRefreshSound
@@ -1387,6 +1389,7 @@ final class DocumentWindowController: NSWindowController {
         markdownDocument.changes.onChange = { [weak self] in
             self?.refreshChangeDecorations()
             self?.notePresentationStateChanged()
+            OpenDocumentsModel.shared.refresh()
         }
     }
 
@@ -1505,6 +1508,7 @@ final class DocumentWindowController: NSWindowController {
         sidebar.documentSortOrder = values.verticalSidebarDocumentSort
         sidebar.restoreCollapsedSections(Set(values.verticalSidebarCollapsedSections))
         sidebar.autoExpandProjectOnOpen = values.verticalSidebarAutoExpandProjectOnOpen
+        sidebar.showsProjectActivityBadges = values.verticalSidebarProjectActivityBadges
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
         sidebar.refreshVisualFeedbackEnabled = values.verticalSidebarRefreshVisualFeedback
         sidebar.refreshSoundEnabled = values.verticalSidebarRefreshSound

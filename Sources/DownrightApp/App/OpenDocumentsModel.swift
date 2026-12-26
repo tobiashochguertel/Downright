@@ -18,10 +18,13 @@ final class OpenDocumentsModel {
         /// Stable opening order, shown as the sidebar badge and available to
         /// the document sort. Zero for a fixture that does not care.
         let openOrder: Int
+        /// Unread external-change marks, used by the project activity badge.
+        let unreadChangeCount: Int
 
         init(
             id: ObjectIdentifier, title: String, subtitle: String,
-            url: URL?, isActive: Bool, openOrder: Int = 0
+            url: URL?, isActive: Bool, openOrder: Int = 0,
+            unreadChangeCount: Int = 0
         ) {
             self.id = id
             self.title = title
@@ -29,6 +32,7 @@ final class OpenDocumentsModel {
             self.url = url
             self.isActive = isActive
             self.openOrder = openOrder
+            self.unreadChangeCount = unreadChangeCount
         }
     }
 
@@ -55,7 +59,8 @@ final class OpenDocumentsModel {
                 subtitle: controller.displaySubtitle,
                 url: controller.documentURL,
                 isActive: controller.isActiveDocument,
-                openOrder: controller.openOrder ?? 0
+                openOrder: controller.openOrder ?? 0,
+                unreadChangeCount: controller.markdownDocument.changes.unreadCount
             )
         }
         controllers = nextControllers
@@ -76,5 +81,6 @@ extension OpenDocumentsModel.Item: Equatable {
             && lhs.url == rhs.url
             && lhs.isActive == rhs.isActive
             && lhs.openOrder == rhs.openOrder
+            && lhs.unreadChangeCount == rhs.unreadChangeCount
     }
 }

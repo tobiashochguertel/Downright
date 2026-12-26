@@ -44,13 +44,14 @@ struct VerticalSidebarProjectTests {
         _ url: URL?,
         tokens: inout [NSObject],
         title: String = "doc.md",
-        active: Bool = false
+        active: Bool = false,
+        unreadChanges: Int = 0
     ) -> OpenDocumentsModel.Item {
         let token = NSObject()
         tokens.append(token)
         return OpenDocumentsModel.Item(
             id: ObjectIdentifier(token), title: title, subtitle: "",
-            url: url, isActive: active
+            url: url, isActive: active, unreadChangeCount: unreadChanges
         )
     }
 
@@ -298,6 +299,54 @@ struct VerticalSidebarProjectTests {
         #expect(!on.isSectionCollapsed(sectionID))
     }
 
+    @Test func projectActivityBadgeCountsNewAndUpdatedDocsAndClearsOnHeaderClick() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        var tokens: [NSObject] = []
+        let first = item(try writeDocument("a1.md", in: alpha), tokens: &tokens, title: "a1.md", active: true)
+        let betaItem = item(try writeDocument("b1.md", in: beta), tokens: &tokens, title: "b1.md")
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.showsProjectActivityBadges = true
+        sidebar.update(items: [first, betaItem])
+        let alphaID = try #require(sidebar.sections.first { $0.title == "Alpha" }?.id)
+        let betaID = try #require(sidebar.sections.first { $0.title == "Beta" }?.id)
+        #expect(sidebar.activityCountForTesting(alphaID) == 0)
+        #expect(sidebar.sectionActivityBadgeForTesting(alphaID) == nil)
+
+        let second = item(try writeDocument("a2.md", in: alpha), tokens: &tokens, title: "a2.md", active: true)
+        sidebar.update(items: [first, betaItem, second])
+        #expect(sidebar.activityCountForTesting(alphaID) == 1)
+        #expect(sidebar.sectionActivityBadgeForTesting(alphaID) == "1")
+        #expect(sidebar.activityCountForTesting(betaID) == 0)
+        #expect(sidebar.sectionActivityBadgeForTesting(betaID) == nil)
+
+        // Acknowledging/viewing the project header clears its badge.
+        sidebar.toggleSectionForTesting(alphaID)
+        #expect(sidebar.activityCountForTesting(alphaID) == 0)
+        #expect(sidebar.sectionActivityBadgeForTesting(alphaID) == nil)
+
+        let updatedFirst = item(
+            first.url, tokens: &tokens, title: first.title, unreadChanges: 1
+        )
+        // Keep identity of the original document for the unread update.
+        let updated = OpenDocumentsModel.Item(
+            id: first.id, title: first.title, subtitle: first.subtitle,
+            url: first.url, isActive: false, openOrder: first.openOrder, unreadChangeCount: 1
+        )
+        _ = updatedFirst
+        sidebar.update(items: [updated, betaItem, second])
+        #expect(sidebar.activityCountForTesting(alphaID) == 1)
+        #expect(sidebar.sectionActivityBadgeForTesting(alphaID) == "1")
+
+        sidebar.showsProjectActivityBadges = false
+        #expect(sidebar.sectionActivityBadgeForTesting(alphaID) == nil)
+        #expect(sidebar.activityCountForTesting(alphaID) == 0)
+    }
+
     @Test func refreshMovesADocumentIntoANewProject() throws {
         let root = try makeRoot()
         defer { try? fileManager.removeItem(at: root) }
@@ -430,9 +479,9 @@ struct VerticalSidebarProjectTests {
             $0.verticalSidebarRefreshAfterTimer = true
         }
         let rows = PreferencesForms.projectGrouping()
-        // Header, opt-in, project order, document order, auto-expand, button
-        // position, focus, timer, visual, sound, interval.
-        #expect(rows.count == 11)
+        // Header, opt-in, project order, document order, auto-expand, activity
+        // badges, button position, focus, timer, visual, sound, interval.
+        #expect(rows.count == 12)
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false
