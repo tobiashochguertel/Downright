@@ -93,6 +93,7 @@ final class DocumentWindowController: NSWindowController {
     // Vertical tabs (structural chrome, outside the text surface)
     var documentArea: NSView!
     var verticalTabsSidebar: VerticalTabsSidebarView!
+    var secondarySidebar: SecondarySidebarView!
 
     /// A narrow window collapses the sidebar to its rail while it is narrow.
     ///
@@ -113,9 +114,15 @@ final class DocumentWindowController: NSWindowController {
     var effectiveSidebarCollapsed: Bool {
         Preferences.shared.values.verticalTabsCollapsed || sidebarCollapsedForWidth
     }
+    var effectiveSecondarySidebarCollapsed: Bool {
+        Preferences.shared.values.secondarySidebarCollapsed || sidebarCollapsedForWidth
+    }
     var horizontalTabsBar: HorizontalTabsBarView!
     var contentRow: NSStackView!
     var sidebarWidthConstraint: NSLayoutConstraint!
+    var secondarySidebarWidthConstraint: NSLayoutConstraint!
+    private var sidebarHeightConstraint: NSLayoutConstraint?
+    private var secondarySidebarHeightConstraint: NSLayoutConstraint?
     private var horizontalTabsBarHeight: NSLayoutConstraint!
     weak var toolbarVerticalTabsButton: ToolbarActionButton?
 
@@ -547,11 +554,15 @@ final class DocumentWindowController: NSWindowController {
         splitViewContainer = nil
         documentArea = nil
         verticalTabsSidebar = nil
+        secondarySidebar = nil
         horizontalTabsBar = nil
         contentRow = nil
         barStack = nil
         statusBarView = nil
         sidebarWidthConstraint = nil
+        secondarySidebarWidthConstraint = nil
+        sidebarHeightConstraint = nil
+        secondarySidebarHeightConstraint = nil
         horizontalTabsBarHeight = nil
         toolbarGlassBand = nil
         toolbarPresentationControl = nil
@@ -1094,6 +1105,21 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.onDocumentSortOrderChange = { order in
             Preferences.shared.update { $0.verticalSidebarDocumentSort = order }
         }
+        secondarySidebar = SecondarySidebarView(styleSheet: activeStyleSheet)
+        secondarySidebar.translatesAutoresizingMaskIntoConstraints = false
+        secondarySidebar.setExpandedWidth(
+            SecondarySidebarView.clampedWidth(Preferences.shared.values.secondarySidebarWidth)
+        )
+        secondarySidebar.onWidthChange = { [weak self] width, finished in
+            guard let self else { return }
+            self.secondarySidebarWidthConstraint?.constant = width
+            if finished {
+                Preferences.shared.update { $0.secondarySidebarWidth = width }
+            }
+        }
+        secondarySidebar.onToggleCollapse = {
+            Preferences.shared.update { $0.secondarySidebarCollapsed.toggle() }
+        }
         horizontalTabsBar = HorizontalTabsBarView(styleSheet: activeStyleSheet)
         horizontalTabsBar.translatesAutoresizingMaskIntoConstraints = false
         horizontalTabsBar.onSelect = { id in
@@ -1114,14 +1140,33 @@ final class DocumentWindowController: NSWindowController {
         contentRow.distribution = .fill
         contentRow.detachesHiddenViews = true
         contentRow.translatesAutoresizingMaskIntoConstraints = false
+        // The document row takes the window's remaining height; the floating
+        // bar stack above it hugs its transient bars and must not compete for
+        // that space when both sidebars collapse to their rails.
+        contentRow.setContentHuggingPriority(.defaultLow, for: .vertical)
+        contentRow.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         contentRow.addArrangedSubview(verticalTabsSidebar)
         contentRow.addArrangedSubview(documentArea)
+        contentRow.addArrangedSubview(secondarySidebar)
 
         barStack = NSStackView()
         barStack.orientation = .vertical
         barStack.spacing = 0
         barStack.distribution = .fill
         barStack.alignment = .centerX
+        barStack.setContentHuggingPriority(.required, for: .vertical)
+        barStack.setContentCompressionResistancePriority(.required, for: .vertical)
+        // An empty stack has no intrinsic height, so Auto Layout could let it
+        // absorb the window height on an ambiguous pass and shove the document
+        // row to the bottom. A zero-size arranged anchor keeps the stack's
+        // height equal to its edge insets until a transient bar is added.
+        let barStackAnchor = NSView()
+        barStackAnchor.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            barStackAnchor.widthAnchor.constraint(equalToConstant: 0),
+            barStackAnchor.heightAnchor.constraint(equalToConstant: 0),
+        ])
+        barStack.addArrangedSubview(barStackAnchor)
 
         statusBarView = DocumentStatusBarView(styleSheet: activeStyleSheet)
         statusBarView.isVisible = Preferences.shared.values.showStatusBar
@@ -1160,6 +1205,18 @@ final class DocumentWindowController: NSWindowController {
             equalToConstant: verticalTabsSidebar.expandedWidth
         )
         sidebarWidthConstraint.isActive = true
+        secondarySidebarWidthConstraint = secondarySidebar.widthAnchor.constraint(
+            equalToConstant: secondarySidebar.expandedWidth
+        )
+        secondarySidebarWidthConstraint.isActive = true
+        sidebarHeightConstraint = verticalTabsSidebar.heightAnchor.constraint(
+            equalTo: contentRow.heightAnchor
+        )
+        secondarySidebarHeightConstraint = secondarySidebar.heightAnchor.constraint(
+            equalTo: contentRow.heightAnchor
+        )
+        sidebarHeightConstraint?.isActive = true
+        secondarySidebarHeightConstraint?.isActive = true
         NSLayoutConstraint.activate([
             primaryContainer!.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
             primaryContainer.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
@@ -1178,7 +1235,6 @@ final class DocumentWindowController: NSWindowController {
             // A horizontal stack centres arranged views at their intrinsic
             // height by default; the document and the rail must fill the row.
             documentArea.heightAnchor.constraint(equalTo: contentRow.heightAnchor),
-            verticalTabsSidebar.heightAnchor.constraint(equalTo: contentRow.heightAnchor),
 
             statusBarView.leadingAnchor.constraint(equalTo: documentArea.leadingAnchor),
             statusBarView.trailingAnchor.constraint(equalTo: documentArea.trailingAnchor),
@@ -1483,9 +1539,12 @@ final class DocumentWindowController: NSWindowController {
         }
         let width = window?.contentLayoutRect.width ?? window?.frame.width ?? 0
         guard width > 0 else { return }
+        let secondaryExtra: CGFloat = Preferences.shared.values.secondSidebarEnabled
+            ? SecondarySidebarView.clampedWidth(Preferences.shared.values.secondarySidebarWidth)
+            : 0
         let shouldCollapse = sidebarCollapsedForWidth
-            ? width < Self.sidebarAutoExpandWidth
-            : width < Self.sidebarAutoCollapseWidth
+            ? width < Self.sidebarAutoExpandWidth + secondaryExtra
+            : width < Self.sidebarAutoCollapseWidth + secondaryExtra
         guard shouldCollapse != sidebarCollapsedForWidth else { return }
         sidebarCollapsedForWidth = shouldCollapse
         AppLog.write(
@@ -1499,17 +1558,25 @@ final class DocumentWindowController: NSWindowController {
     /// Installs/removes and reflows the vertical tab sidebar. This is chrome,
     /// not a panel: the document keeps its own view and only loses width.
     func applyVerticalTabsPreference() {
-        guard let sidebar = verticalTabsSidebar, let contentRow else { return }
+        guard let sidebar = verticalTabsSidebar, let secondary = secondarySidebar,
+              let contentRow, sidebarWidthConstraint != nil,
+              secondarySidebarWidthConstraint != nil
+        else { return }
         let values = Preferences.shared.values
         let placement = values.tabPlacement
         let vertical = placement.isVertical
+        let showSecond = vertical && values.secondSidebarEnabled
+        let openSide: VerticalTabsPosition = showSecond
+            ? values.openDocumentsSidebarPosition
+            : placement.sidebarPosition
         AppLog.write(
             .debug,
             "layout",
             "tabs placement=\(placement.rawValue) collapsed=\(values.verticalTabsCollapsed)"
+                + " second=\(showSecond) openSide=\(openSide.rawValue)"
                 + " rows=\(OpenDocumentsModel.shared.items.count)"
         )
-        sidebar.position = placement.sidebarPosition
+        sidebar.position = openSide
         sidebar.isCollapsed = effectiveSidebarCollapsed
         sidebar.isHidden = !vertical
         sidebar.groupsByProject = values.groupVerticalTabsByProject
@@ -1530,18 +1597,48 @@ final class DocumentWindowController: NSWindowController {
         sidebarWidthConstraint?.constant = vertical
             ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : sidebar.expandedWidth)
             : 0
+        secondary.position = openSide == .left ? .right : .left
+        secondary.isCollapsed = effectiveSecondarySidebarCollapsed
+        secondary.isHidden = !showSecond
+        secondary.setExpandedWidth(
+            SecondarySidebarView.clampedWidth(values.secondarySidebarWidth)
+        )
+        secondarySidebarWidthConstraint?.constant = showSecond
+            ? (effectiveSecondarySidebarCollapsed ? secondary.preferredWidth : secondary.expandedWidth)
+            : 0
         // The sidebar no longer dictates the floor: below its own threshold it
         // collapses to the rail, so the window can be half a laptop screen wide.
         window?.minSize = NSSize(width: 520, height: 400)
-        if vertical {
+        sidebarHeightConstraint?.isActive = false
+        secondarySidebarHeightConstraint?.isActive = false
+        if sidebar.superview === contentRow {
             contentRow.removeArrangedSubview(sidebar)
             sidebar.removeFromSuperview()
-            let index = placement == .verticalLeading ? 0 : contentRow.arrangedSubviews.count
-            contentRow.insertArrangedSubview(sidebar, at: index)
+        }
+        if secondary.superview === contentRow {
+            contentRow.removeArrangedSubview(secondary)
+            secondary.removeFromSuperview()
+        }
+        if vertical {
+            if showSecond {
+                if openSide == .left {
+                    contentRow.insertArrangedSubview(sidebar, at: 0)
+                    contentRow.addArrangedSubview(secondary)
+                } else {
+                    contentRow.insertArrangedSubview(secondary, at: 0)
+                    contentRow.addArrangedSubview(sidebar)
+                }
+                sidebarHeightConstraint?.isActive = true
+                secondarySidebarHeightConstraint?.isActive = true
+            } else {
+                let index = placement == .verticalLeading ? 0 : contentRow.arrangedSubviews.count
+                contentRow.insertArrangedSubview(sidebar, at: index)
+                sidebarHeightConstraint?.isActive = true
+            }
         }
         toolbarVerticalTabsButton?.isOn = vertical && !effectiveSidebarCollapsed
         toolbarVerticalTabsButton?.setSymbol(
-            placement == .verticalTrailing ? "sidebar.right" : "sidebar.left"
+            openSide == .right ? "sidebar.right" : "sidebar.left"
         )
         horizontalTabsBar?.isHidden = vertical
         horizontalTabsBarHeight?.constant = vertical ? 0 : 32
@@ -1574,6 +1671,7 @@ final class DocumentWindowController: NSWindowController {
 
     @objc private func preferencesDidChange() {
         applyVerticalTabsPreference()
+        updateSidebarForWindowWidth()
         let shouldResolvePathTokens = Preferences.shared.values.resolvePathTokens
         let pathResolutionChanged = shouldResolvePathTokens != resolvesPathTokens
         resolvesPathTokens = shouldResolvePathTokens
@@ -1670,6 +1768,7 @@ final class DocumentWindowController: NSWindowController {
         primaryContainer.styleSheet = activeStyleSheet
         splitContainer?.styleSheet = activeStyleSheet
         verticalTabsSidebar?.styleSheet = activeStyleSheet
+        secondarySidebar?.styleSheet = activeStyleSheet
         horizontalTabsBar?.styleSheet = activeStyleSheet
         splitViewContainer?.styleSheet = activeStyleSheet
         breadcrumbView.styleSheet = activeStyleSheet

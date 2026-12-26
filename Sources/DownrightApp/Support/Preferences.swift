@@ -106,6 +106,13 @@ final class Preferences {
         /// Width of the expanded vertical tabs sidebar in points. The rail
         /// stays 46 pt; this is what a pointer drag on the sidebar edge sets.
         var verticalTabsSidebarWidth: CGFloat = 220
+        /// Opt-in dual-sidebar layout: a second vertical sidebar opposite the
+        /// open-documents sidebar.
+        var secondSidebarEnabled: Bool = false
+        /// Which side hosts the open-documents sidebar in dual layout.
+        var openDocumentsSidebarPosition: VerticalTabsPosition = .left
+        var secondarySidebarCollapsed: Bool = false
+        var secondarySidebarWidth: CGFloat = 220
         /// Group open documents under their Git project. Opt-in and vertical
         /// placement only; horizontal tabs and document order stay flat.
         var groupVerticalTabsByProject: Bool = false
@@ -237,6 +244,10 @@ final class Preferences {
             }
             verticalTabsCollapsed = get(.verticalTabsCollapsed, false)
             verticalTabsSidebarWidth = get(.verticalTabsSidebarWidth, 220)
+            secondSidebarEnabled = get(.secondSidebarEnabled, false)
+            openDocumentsSidebarPosition = get(.openDocumentsSidebarPosition, .left)
+            secondarySidebarCollapsed = get(.secondarySidebarCollapsed, false)
+            secondarySidebarWidth = get(.secondarySidebarWidth, 220)
             groupVerticalTabsByProject = get(.groupVerticalTabsByProject, false)
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
