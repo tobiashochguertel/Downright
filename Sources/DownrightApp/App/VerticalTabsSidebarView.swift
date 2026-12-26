@@ -738,7 +738,7 @@ final class VerticalTabsSidebarView: NSView {
 
 /// The grab strip on the sidebar's inner edge. It owns no width itself; it
 /// reports the width a drag would produce and the sidebar clamps and forwards it.
-private final class SidebarResizeHandle: NSView {
+final class SidebarResizeHandle: NSView {
     var currentWidth: () -> CGFloat = { 0 }
     /// Positive when widening means dragging right (a left sidebar).
     var direction: CGFloat = 1

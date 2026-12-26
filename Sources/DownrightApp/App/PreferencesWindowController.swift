@@ -1015,7 +1015,39 @@ enum PreferencesForms {
                               .filter { !$0.isEmpty }
                       }
                   }),
-        ] + projectGrouping() + systemIntegration() + diagnostics()
+        ] + dualSidebarRows() + projectGrouping() + systemIntegration() + diagnostics()
+    }
+
+    /// Opt-in dual-sidebar controls. Kept out of projectGrouping so the
+    /// open-documents sidebar can swap sides independently of grouping.
+    @MainActor
+    static func dualSidebarRows() -> [PreferenceRow] {
+        var rows: [PreferenceRow] = [
+            .section(L10n.tr("Sidebars")),
+            .toggle(L10n.tr("Show second sidebar"),
+                    help: L10n.tr("Show a second vertical sidebar opposite the open-documents sidebar; the open-documents sidebar can then be moved between the left and right."),
+                    get: { Preferences.shared.values.secondSidebarEnabled },
+                    set: { value in
+                        Preferences.shared.update { $0.secondSidebarEnabled = value }
+                    }),
+        ]
+        guard Preferences.shared.values.secondSidebarEnabled else { return rows }
+        let positions: [VerticalTabsPosition] = [.left, .right]
+        rows.append(.choice(L10n.tr("Open documents sidebar"),
+                            help: L10n.tr("Choose which of the two vertical sidebars lists the open documents."),
+                            options: [L10n.tr("On the left"), L10n.tr("On the right")],
+                            get: {
+                                .index(positions.firstIndex(
+                                    of: Preferences.shared.values.openDocumentsSidebarPosition
+                                ) ?? 0)
+                            },
+                            set: { index in
+                                guard positions.indices.contains(index) else { return }
+                                Preferences.shared.update {
+                                    $0.openDocumentsSidebarPosition = positions[index]
+                                }
+                            }))
+        return rows
     }
 
     /// Opt-in project grouping for the vertical sidebar and the controls that
