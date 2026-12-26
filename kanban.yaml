@@ -1,11 +1,11 @@
 board:
   columns:
     - name: backlog
+      todos: []
+    - name: next
       todos:
         - dual-sidebar-swap-open-documents
         - sidebar-widgets
-    - name: next
-      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
