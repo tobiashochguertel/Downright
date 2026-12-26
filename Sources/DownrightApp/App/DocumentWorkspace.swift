@@ -117,7 +117,7 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
 
     /// Installs one document into the window. Both tab surfaces call this; it
     /// is the only place a document becomes visible.
-    func activate(_ document: DocumentWindowController) {
+    func activate(_ document: DocumentWindowController, recordView: Bool = true) {
         guard documents.contains(where: { $0 === document }) else { return }
         guard let window else { return }
         // Every document controller is initialised on this shared window and
@@ -153,9 +153,36 @@ final class DocumentWorkspace: NSWindowController, NSWindowDelegate {
         window.delegate = self
         if !window.isKeyWindow { Self.present(window) }
         previous?.didResignActiveDocument()
+        if recordView { compactOpeningOrderIfNeeded(for: document) }
         OpenDocumentsModel.shared.refresh()
         onDocumentsChanged?()
         scheduleInactiveInterfaceRelease()
+    }
+
+    /// When the opt-in preference is on, looking at an ordered document moves
+    /// it one place earlier and re-indexes the ordered documents from 1.
+    func compactOpeningOrderIfNeeded(for document: DocumentWindowController) {
+        guard Preferences.shared.values.compactOpeningOrderAfterViewing,
+              let currentOrder = document.openOrder, currentOrder > 1 else { return }
+        let ordered = documents.enumerated()
+            .filter { ($0.element.openOrder ?? 0) > 0 }
+            .sorted {
+                let lhs = $0.element.openOrder ?? 0
+                let rhs = $1.element.openOrder ?? 0
+                return lhs == rhs ? $0.offset < $1.offset : lhs < rhs
+            }
+            .map(\.element)
+        guard let position = ordered.firstIndex(where: { $0 === document }), position > 0 else { return }
+        var reordered = ordered
+        let moved = reordered.remove(at: position)
+        reordered.insert(moved, at: position - 1)
+        var changed = false
+        for (index, entry) in reordered.enumerated() where entry.openOrder != index + 1 {
+            entry.openOrder = index + 1
+            changed = true
+        }
+        guard changed else { return }
+        nextOpenOrder = max(nextOpenOrder, reordered.count + 1)
     }
 
     /// Releases view hierarchies of documents that have been idle since the

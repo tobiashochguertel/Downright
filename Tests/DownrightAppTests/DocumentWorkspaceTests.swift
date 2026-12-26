@@ -167,6 +167,36 @@ struct DocumentWorkspaceTests {
         }
     }
 
+    @Test func compactOpeningOrderAfterViewingDecrementsAndReindexesWhenEnabled() throws {
+        try withRoot { root in
+            let previous = Preferences.shared.values.compactOpeningOrderAfterViewing
+            defer { Preferences.shared.update { $0.compactOpeningOrderAfterViewing = previous } }
+            Preferences.shared.update { $0.compactOpeningOrderAfterViewing = true }
+            let workspace = makeWorkspace()
+            defer { workspace.window?.orderOut(nil) }
+            let first = try open("One.md", in: workspace, root: root)
+            let second = try open("Two.md", in: workspace, root: root)
+            let third = try open("Three.md", in: workspace, root: root)
+            #expect([first.openOrder, second.openOrder, third.openOrder] == [1, 2, 3])
+
+            workspace.activate(third)
+            #expect([first.openOrder, third.openOrder, second.openOrder] == [1, 2, 3])
+            workspace.activate(third)
+            #expect([third.openOrder, first.openOrder, second.openOrder] == [1, 2, 3])
+            workspace.activate(third)
+            #expect([third.openOrder, first.openOrder, second.openOrder] == [1, 2, 3],
+                    "#1 stays first when viewed again")
+
+            // Restored activation and disabled preference leave orders alone.
+            Preferences.shared.update { $0.compactOpeningOrderAfterViewing = false }
+            workspace.activate(second)
+            #expect([third.openOrder, first.openOrder, second.openOrder] == [1, 2, 3])
+            Preferences.shared.update { $0.compactOpeningOrderAfterViewing = true }
+            workspace.activate(second, recordView: false)
+            #expect([third.openOrder, first.openOrder, second.openOrder] == [1, 2, 3])
+        }
+    }
+
     @Test func clearingOpeningOrdersHidesNumbersAndRestartsAtOne() throws {
         try withRoot { root in
             let workspace = makeWorkspace()

@@ -1128,7 +1128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             restoredWorkspaces += 1
             restoredOrder.append(workspace)
             if let first = workspace.documents.first {
-                workspace.activate(selected ?? first)
+                workspace.activate(selected ?? first, recordView: false)
             } else {
                 // A workspace saved with no documents reopens as one.
                 workspace.showEmptySurface()

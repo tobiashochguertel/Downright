@@ -1071,6 +1071,12 @@ enum PreferencesForms {
                     set: { value in
                         Preferences.shared.update { $0.verticalSidebarProjectActivityBadges = value }
                     }),
+            .toggle(L10n.tr("Move viewed documents forward"),
+                    help: L10n.tr("When you look at a document with an opening number above 1, decrease its number by one and re-index the others."),
+                    get: { Preferences.shared.values.compactOpeningOrderAfterViewing },
+                    set: { value in
+                        Preferences.shared.update { $0.compactOpeningOrderAfterViewing = value }
+                    }),
             .choice(L10n.tr("Refresh button position"),
                     help: L10n.tr("Where the Refresh control sits in the vertical sidebar."),
                     options: SidebarActionPosition.allCases.map(SidebarActionPositionTitles.title),
