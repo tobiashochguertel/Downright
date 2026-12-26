@@ -290,7 +290,7 @@ struct VerticalSidebarProjectTests {
         sidebar.groupsByProject = true
         sidebar.update(items: items)
         #expect(sidebar.sections.map(\.title) == ["Beta", "Alpha"])
-        #expect(sidebar.actionButtonCountForTesting == 3)
+        #expect(sidebar.actionButtonCountForTesting == 5)
         let titles = sidebar.actionButtonTitlesForTesting
         #expect(titles.allSatisfy { $0.isEmpty },
                 "the actions are icons, not text")
@@ -309,6 +309,44 @@ struct VerticalSidebarProjectTests {
         sidebar.isCollapsed = false
         sidebar.groupsByProject = false
         #expect(sidebar.actionStripIsHiddenForTesting)
+    }
+
+    @Test func collapseAllAndExpandAllFoldEverySectionInOneGo() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let alpha = try makeProject("Alpha", in: root)
+        let beta = try makeProject("Beta", in: root)
+        var tokens: [NSObject] = []
+        let alphaItem = item(try writeDocument("a.md", in: alpha), tokens: &tokens, title: "a.md")
+        let betaItem = item(try writeDocument("b.md", in: beta), tokens: &tokens, title: "b.md")
+        let looseItem = item(try writeDocument("loose.md", in: root), tokens: &tokens, title: "loose.md")
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        var reported: Set<String> = []
+        sidebar.onCollapsedSectionsChange = { reported = $0 }
+        sidebar.update(items: [alphaItem, betaItem, looseItem])
+        let sectionIDs = Set(sidebar.sections.map(\.id))
+        #expect(sectionIDs.count == 3)
+
+        sidebar.collapseAllSectionsForTesting()
+        #expect(sidebar.collapsedSectionIDsForTesting == sectionIDs)
+        #expect(reported == sectionIDs)
+        #expect(sidebar.rowViewForTesting(alphaItem.id)?.isHidden == true)
+        #expect(sidebar.rowViewForTesting(betaItem.id)?.isHidden == true)
+        #expect(sidebar.rowViewForTesting(looseItem.id)?.isHidden == true)
+
+        sidebar.expandAllSectionsForTesting()
+        #expect(sidebar.collapsedSectionIDsForTesting.isEmpty)
+        #expect(reported.isEmpty)
+        #expect(sidebar.rowViewForTesting(alphaItem.id)?.isHidden == false)
+        #expect(sidebar.rowViewForTesting(betaItem.id)?.isHidden == false)
+        #expect(sidebar.rowViewForTesting(looseItem.id)?.isHidden == false)
+
+        // Both controls fit the icon-only strip and disappear when grouping is off.
+        sidebar.groupsByProject = false
+        #expect(sidebar.actionStripIsHiddenForTesting)
+        #expect(sidebar.actionButtonCountForTesting == 5)
     }
 
     @Test func headersAndRowsReachTheSidebarEdge() throws {
