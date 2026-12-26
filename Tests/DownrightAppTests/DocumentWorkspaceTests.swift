@@ -166,4 +166,22 @@ struct DocumentWorkspaceTests {
             #expect(first.openOrder == 1)
         }
     }
+
+    @Test func clearingOpeningOrdersHidesNumbersAndRestartsAtOne() throws {
+        try withRoot { root in
+            let workspace = makeWorkspace()
+            defer { workspace.window?.orderOut(nil) }
+            let first = try open("One.md", in: workspace, root: root)
+            let second = try open("Two.md", in: workspace, root: root)
+            #expect([first.openOrder, second.openOrder] == [1, 2])
+
+            workspace.clearOpeningOrders()
+            #expect(workspace.documents.map(\.openOrder) == [nil, nil])
+            #expect(workspace.documents.count == 2, "documents stay open")
+
+            let third = try open("Three.md", in: workspace, root: root)
+            #expect(third.openOrder == 1)
+            #expect(workspace.documents.map(\.openOrder) == [nil, nil, 1])
+        }
+    }
 }

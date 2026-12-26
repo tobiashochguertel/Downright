@@ -105,6 +105,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Clear all document opening-order numbers.** The sidebar action bar now has
+  a Clear opening-order number button that hides every badge, resets the
+  workspace counter to 1, and keeps the open documents in place; it stays
+  available in the flat sidebar as well as grouped projects.
 - **Configurable project activity badges.** An opt-in Build-style red count
   badge on project headers shows new documents and unread updates in that
   project; clicking the project header clears it. Settings → Projects controls

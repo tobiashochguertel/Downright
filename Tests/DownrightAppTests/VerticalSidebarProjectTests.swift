@@ -381,7 +381,7 @@ struct VerticalSidebarProjectTests {
         sidebar.groupsByProject = true
         sidebar.update(items: items)
         #expect(sidebar.sections.map(\.title) == ["Beta", "Alpha"])
-        #expect(sidebar.actionButtonCountForTesting == 5)
+        #expect(sidebar.actionButtonCountForTesting == 6)
         let titles = sidebar.actionButtonTitlesForTesting
         #expect(titles.allSatisfy { $0.isEmpty },
                 "the actions are icons, not text")
@@ -399,7 +399,7 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.actionStripIsHiddenForTesting)
         sidebar.isCollapsed = false
         sidebar.groupsByProject = false
-        #expect(sidebar.actionStripIsHiddenForTesting)
+        #expect(!sidebar.actionStripIsHiddenForTesting, "clear-order remains available in the flat list")
     }
 
     @Test func collapseAllAndExpandAllFoldEverySectionInOneGo() throws {
@@ -434,10 +434,42 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.rowViewForTesting(betaItem.id)?.isHidden == false)
         #expect(sidebar.rowViewForTesting(looseItem.id)?.isHidden == false)
 
-        // Both controls fit the icon-only strip and disappear when grouping is off.
+        // Project controls hide when grouping is off; clear-order remains.
         sidebar.groupsByProject = false
-        #expect(sidebar.actionStripIsHiddenForTesting)
-        #expect(sidebar.actionButtonCountForTesting == 5)
+        #expect(!sidebar.actionStripIsHiddenForTesting)
+        #expect(sidebar.actionButtonCountForTesting == 6)
+    }
+
+    @Test func clearOpeningOrderActionFiresAndDisablesOnceCleared() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        func ordered(_ item: OpenDocumentsModel.Item, _ order: Int) -> OpenDocumentsModel.Item {
+            OpenDocumentsModel.Item(
+                id: item.id, title: item.title, subtitle: item.subtitle,
+                url: item.url, isActive: item.isActive, openOrder: order
+            )
+        }
+        let first = ordered(item(try writeDocument("one.md", in: project), tokens: &tokens), 1)
+        let second = ordered(item(try writeDocument("two.md", in: project), tokens: &tokens), 2)
+
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        var clears = 0
+        sidebar.onClearOpeningOrder = { clears += 1 }
+        sidebar.update(items: [first, second])
+        #expect(sidebar.rowBadgeTextForTesting(first.id) == "1")
+        #expect(sidebar.clearOrderButtonIsEnabledForTesting)
+
+        sidebar.clearOpeningOrderForTesting()
+        #expect(clears == 1)
+
+        // Once the host clears the orders, badges disappear and the action disables.
+        sidebar.update(items: [
+            ordered(first, 0), ordered(second, 0),
+        ])
+        #expect(sidebar.rowBadgeTextForTesting(first.id) == "")
+        #expect(!sidebar.clearOrderButtonIsEnabledForTesting)
     }
 
     @Test func headersAndRowsReachTheSidebarEdge() throws {
