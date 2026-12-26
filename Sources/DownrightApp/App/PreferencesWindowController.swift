@@ -1065,6 +1065,12 @@ enum PreferencesForms {
                     set: { value in
                         Preferences.shared.update { $0.verticalSidebarAutoExpandProjectOnOpen = value }
                     }),
+            .toggle(L10n.tr("Show project activity badges"),
+                    help: L10n.tr("Show a red count badge on sidebar projects for new documents and unread updates."),
+                    get: { Preferences.shared.values.verticalSidebarProjectActivityBadges },
+                    set: { value in
+                        Preferences.shared.update { $0.verticalSidebarProjectActivityBadges = value }
+                    }),
             .choice(L10n.tr("Refresh button position"),
                     help: L10n.tr("Where the Refresh control sits in the vertical sidebar."),
                     options: SidebarActionPosition.allCases.map(SidebarActionPositionTitles.title),
