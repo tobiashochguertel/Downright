@@ -1059,6 +1059,12 @@ enum PreferencesForms {
                             $0.verticalSidebarDocumentSort = DocumentSortOrder.allCases[index]
                         }
                     }),
+            .toggle(L10n.tr("Expand projects when a document opens"),
+                    help: L10n.tr("When a document opens in a folded project, unfold that project section in the vertical sidebar."),
+                    get: { Preferences.shared.values.verticalSidebarAutoExpandProjectOnOpen },
+                    set: { value in
+                        Preferences.shared.update { $0.verticalSidebarAutoExpandProjectOnOpen = value }
+                    }),
             .choice(L10n.tr("Refresh button position"),
                     help: L10n.tr("Where the Refresh control sits in the vertical sidebar."),
                     options: SidebarActionPosition.allCases.map(SidebarActionPositionTitles.title),
