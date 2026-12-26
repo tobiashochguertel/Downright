@@ -156,6 +156,7 @@ extension DocumentWindowController: CommandResponder {
         case .previousHeading: jumpHeading(forward: false)
         case .nextChange: jumpChange(forward: true)
         case .previousChange: jumpChange(forward: false)
+        case .showChangeDiff: showChangeDiff()
         case .markChangesReviewed: markChangesReviewed()
         case .followLinkAtCaret: return textView.activateLinkAtCaret()
         case .nextLink: return textView.moveToLink(forward: true)
@@ -326,6 +327,22 @@ extension DocumentWindowController: CommandResponder {
     private func showVersionTimeline() {
         guard markdownDocument.url != nil else { return }
         let controller = VersionTimelineWindowController(document: markdownDocument, styleSheet: currentStyleSheet)
+        controller.showWindow(nil)
+        retainTimeline(controller)
+    }
+
+    /// A rendered two-pane diff of the single file's state before the reader's
+    /// last review versus the text in the buffer now.
+    private func showChangeDiff() {
+        guard let diff = markdownDocument.changesSinceLastReview() else { return }
+        let name = markdownDocument.displayName
+        let controller = CompareWindowController(
+            leftText: diff.previous,
+            leftTitle: "\(L10n.tr("Last reviewed")) · \(name)",
+            rightText: diff.current,
+            rightTitle: "\(L10n.tr("Current")) · \(name)",
+            documentURL: markdownDocument.url
+        )
         controller.showWindow(nil)
         retainTimeline(controller)
     }

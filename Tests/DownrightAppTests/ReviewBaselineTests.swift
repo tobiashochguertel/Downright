@@ -133,6 +133,29 @@ struct ReviewBaselineTests {
         #expect(document.changes.count == 3)
     }
 
+    @Test @MainActor
+    func changesSinceLastReviewExportsTheTimeDiffAndClearsOnReview() async throws {
+        let root = try Self.makeSandbox()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("report.md")
+        try Data(Self.original.utf8).write(to: url)
+        let document = Self.makeIsolatedDocument(in: root)
+        try document.open(url)
+        defer { document.close() }
+        #expect(document.changesSinceLastReview() == nil)
+
+        try Data(Self.writes[2].utf8).write(to: url)
+        try await completeExternalWrite(document) { document.handleExternalWrite() }
+
+        let diff = try #require(document.changesSinceLastReview())
+        #expect(diff.previous == Self.original)
+        #expect(diff.current == Self.writes[2])
+        #expect(diff.hunks.count == 3)
+
+        document.markChangesReviewed()
+        #expect(document.changesSinceLastReview() == nil)
+    }
+
     // MARK: - 2. Marks survive a close/reopen cycle
 
     @Test @MainActor

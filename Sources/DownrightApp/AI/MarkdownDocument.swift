@@ -529,6 +529,23 @@ final class MarkdownDocument: NSObject {
         stateDidChange()
     }
 
+    /// Previous and current text for a rendered diff of what changed since the
+    /// reader last reviewed this file. Nil when nothing changed or the old
+    /// baseline text is unavailable (for example after history was pruned).
+    struct ReviewDiff {
+        let previous: String
+        let current: String
+        let hunks: [ChangeHunk]
+    }
+
+    func changesSinceLastReview() -> ReviewDiff? {
+        let current = storage.string
+        guard !reviewBaselineText.isEmpty, current != reviewBaselineText else { return nil }
+        let hunks = TextDiff.hunks(old: reviewBaselineText, new: current)
+        guard !hunks.isEmpty else { return nil }
+        return ReviewDiff(previous: reviewBaselineText, current: current, hunks: hunks)
+    }
+
     /// The explicit "I have read these" action.  Equivalent to `changes.clear()`
     /// — which routes here through `ChangeTracker.onReviewed` — but named so a
     /// call site reads as intent rather than as cleanup.

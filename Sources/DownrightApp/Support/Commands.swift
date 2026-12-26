@@ -17,7 +17,7 @@ enum Command: String, CaseIterable, Codable {
     case documentHealth, renderTargets, visualDebugger, reviewPanel, workspace, localAI
 
     // Navigation
-    case nextHeading, previousHeading, nextChange, previousChange
+    case nextHeading, previousHeading, nextChange, previousChange, showChangeDiff
     /// Clears every change mark and moves the review baseline forward (§8.1).
     /// The only other way to reach this was the Review / Keep mine / Take
     /// theirs bar, which is raised by a live external write and dismissed with
@@ -107,6 +107,7 @@ enum Command: String, CaseIterable, Codable {
         case .previousHeading: return "Previous Heading"
         case .nextChange: return "Next Change"
         case .previousChange: return "Previous Change"
+        case .showChangeDiff: return "Show Changes as Diff"
         case .markChangesReviewed: return "Mark Changes Reviewed"
         case .followLinkAtCaret: return "Open Link at Caret"
         case .nextLink: return "Next Link"
@@ -255,7 +256,7 @@ enum Command: String, CaseIterable, Codable {
              .reviewPanel, .workspace, .localAI:
             return .view
         case .nextHeading, .previousHeading, .nextChange, .previousChange,
-             .markChangesReviewed,
+             .showChangeDiff, .markChangesReviewed,
              .followLinkAtCaret, .nextLink, .previousLink, .scrollDown, .scrollUp,
              .pageDown, .pageUp, .documentStart, .documentEnd, .goBack, .goForward:
             return .navigate
@@ -328,7 +329,7 @@ enum Command: String, CaseIterable, Codable {
             // to a real `.md` before the sheet opens, so AirDrop always carries
             // a file the receiver can open rather than a nameless text blob.
             return .document
-        case .nextChange, .previousChange, .markChangesReviewed:
+        case .nextChange, .previousChange, .showChangeDiff, .markChangesReviewed:
             return .changeMarks
         default:
             return .document

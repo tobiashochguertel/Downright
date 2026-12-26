@@ -37,6 +37,11 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Show a document's changes as a rendered diff.** Navigate → Show Changes as
+  Diff (⌥⌘D) opens a two-pane comparison of the text at the reader's last review
+  against the file's current state, with the same change marks as external
+  writes. The plugin is disabled once the changes are marked reviewed and
+  advances that baseline.
 - **Documents are numbered by opening order.** The vertical sidebar shows a
   stable opening-order badge on each row (assigned once, kept across tab
   reordering and session restore), and its sort control can order documents by
