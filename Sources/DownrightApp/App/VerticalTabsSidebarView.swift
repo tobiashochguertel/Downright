@@ -42,6 +42,8 @@ final class VerticalTabsSidebarView: NSView {
     }
     /// Reports a sort chosen from the sidebar so the host can persist it.
     var onSortOrderChange: ((ProjectSortOrder) -> Void)?
+    /// Reports folded section ids so the host can persist them.
+    var onCollapsedSectionsChange: ((Set<String>) -> Void)?
 
     var documentSortOrder: DocumentSortOrder = .workspace {
         didSet {
@@ -161,6 +163,8 @@ final class VerticalTabsSidebarView: NSView {
     func toggleSectionForTesting(_ id: String) { toggleSection(id) }
     func isSectionCollapsed(_ id: String) -> Bool { collapsedSections.contains(id) }
     func toggleProjectSection(_ id: String) { toggleSection(id) }
+    /// Test seam: the persisted set currently driving the headers.
+    var collapsedSectionIDsForTesting: Set<String> { collapsedSections }
     /// The project section holding a document, when grouping is on.
     func projectSectionID(containing documentID: ObjectIdentifier) -> String? {
         sections.first { $0.isProject && $0.items.contains { $0.id == documentID } }?.id
@@ -392,12 +396,21 @@ final class VerticalTabsSidebarView: NSView {
         return header
     }
 
+    /// Applies folded section ids restored from the persisted state without
+    /// reporting a change back to the host.
+    func restoreCollapsedSections(_ ids: Set<String>) {
+        guard collapsedSections != ids else { return }
+        collapsedSections = ids
+        update(items: items)
+    }
+
     private func toggleSection(_ id: String) {
         if collapsedSections.contains(id) {
             collapsedSections.remove(id)
         } else {
             collapsedSections.insert(id)
         }
+        onCollapsedSectionsChange?(collapsedSections)
         update(items: items)
     }
 

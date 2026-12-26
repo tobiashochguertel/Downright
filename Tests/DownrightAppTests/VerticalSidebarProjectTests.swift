@@ -209,6 +209,53 @@ struct VerticalSidebarProjectTests {
         #expect(sidebar.rowViewForTesting(items[0].id)?.isHidden == false)
     }
 
+    @Test func collapsedProjectStateIsPersistedAndSurvivesNewDocuments() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let first = item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md")
+        let second = item(try writeDocument("two.md", in: project), tokens: &tokens, title: "two.md")
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update { $0.verticalSidebarCollapsedSections = [] }
+
+        let firstSidebar = VerticalTabsSidebarView(styleSheet: .current)
+        firstSidebar.groupsByProject = true
+        firstSidebar.onCollapsedSectionsChange = { ids in
+            Preferences.shared.update { $0.verticalSidebarCollapsedSections = ids.sorted() }
+        }
+        firstSidebar.update(items: [first, second])
+        let sectionID = try #require(firstSidebar.sections.first?.id)
+        #expect(!firstSidebar.isSectionCollapsed(sectionID))
+
+        firstSidebar.toggleSectionForTesting(sectionID)
+        #expect(firstSidebar.isSectionCollapsed(sectionID))
+        #expect(Preferences.shared.values.verticalSidebarCollapsedSections == [sectionID])
+
+        // A fresh sidebar (a relaunch or a rebuilt window) restores the fold,
+        // and a newly opened document in that project does not force it open.
+        let restored = VerticalTabsSidebarView(styleSheet: .current)
+        restored.groupsByProject = true
+        restored.restoreCollapsedSections(
+            Set(Preferences.shared.values.verticalSidebarCollapsedSections)
+        )
+        let third = item(
+            try writeDocument("three.md", in: project), tokens: &tokens, title: "three.md", active: true
+        )
+        restored.update(items: [first, second, third])
+        #expect(restored.isSectionCollapsed(sectionID))
+        #expect(restored.rowViewForTesting(first.id)?.isHidden == true)
+        #expect(restored.rowViewForTesting(third.id)?.isHidden == true)
+
+        // Preferences round-trip keeps the folded project ids.
+        var values = Preferences.Values()
+        values.verticalSidebarCollapsedSections = [sectionID]
+        let data = try JSONEncoder().encode(values)
+        let decoded = try JSONDecoder().decode(Preferences.Values.self, from: data)
+        #expect(decoded.verticalSidebarCollapsedSections == [sectionID])
+    }
+
     @Test func refreshMovesADocumentIntoANewProject() throws {
         let root = try makeRoot()
         defer { try? fileManager.removeItem(at: root) }
