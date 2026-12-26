@@ -2,11 +2,7 @@ board:
   columns:
     - name: backlog
       todos:
-        - compact-opening-order-after-review
         - dual-sidebar-swap-open-documents
-        - highlight-changes-since-last-view
-        - sidebar-clear-opening-order-button
-        - sidebar-project-activity-badge
         - sidebar-widgets
     - name: next
       todos:
@@ -14,7 +10,11 @@ board:
         - sidebar-collapse-expand-all-buttons
         - sidebar-auto-unfold-project-option
         - focus-search-with-shortcut
-      wip_limit: 20
+        - highlight-changes-since-last-view
+        - sidebar-project-activity-badge
+        - sidebar-clear-opening-order-button
+        - compact-opening-order-after-review
+      wip_limit: 8
     - name: in-progress
       todos: []
       wip_limit: 3
