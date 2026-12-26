@@ -111,6 +111,10 @@ final class Preferences {
         var groupVerticalTabsByProject: Bool = false
         var verticalSidebarProjectSort: ProjectSortOrder = .openedFirst
         var verticalSidebarDocumentSort: DocumentSortOrder = .workspace
+        /// Sidebar project/non-project section ids the reader folded. Kept
+        /// globally so a project stays folded across document opens, window
+        /// rebuilds, crashes and relaunches.
+        var verticalSidebarCollapsedSections: [String] = []
         /// Optional automatic project re-scans beside the manual Refresh button.
         var verticalSidebarRefreshOnFocus: Bool = false
         var verticalSidebarRefreshAfterTimer: Bool = false
@@ -227,6 +231,7 @@ final class Preferences {
             groupVerticalTabsByProject = get(.groupVerticalTabsByProject, false)
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
+            verticalSidebarCollapsedSections = get(.verticalSidebarCollapsedSections, [])
             verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)

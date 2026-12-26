@@ -100,6 +100,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Collapsed sidebar projects stay collapsed.** The vertical sidebar now
+  remembers which project and Non-project sections the reader folded and keeps
+  them folded across document opens, window rebuilds, crashes and relaunches,
+  instead of unfolding every folder again whenever a document arrives.
 - **The previous session comes back after a crash.** Downright marks each run
   while it is active and clears the mark on a clean quit or SIGTERM; if the
   last exit was a crash or SIGKILL, the next launch restores the saved windows

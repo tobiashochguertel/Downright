@@ -1066,6 +1066,12 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.groupsByProject = Preferences.shared.values.groupVerticalTabsByProject
         verticalTabsSidebar.projectSortOrder = Preferences.shared.values.verticalSidebarProjectSort
         verticalTabsSidebar.documentSortOrder = Preferences.shared.values.verticalSidebarDocumentSort
+        verticalTabsSidebar.restoreCollapsedSections(
+            Set(Preferences.shared.values.verticalSidebarCollapsedSections)
+        )
+        verticalTabsSidebar.onCollapsedSectionsChange = { ids in
+            Preferences.shared.update { $0.verticalSidebarCollapsedSections = ids.sorted() }
+        }
         verticalTabsSidebar.actionPosition = Preferences.shared.values.verticalSidebarRefreshButtonPosition
         verticalTabsSidebar.refreshVisualFeedbackEnabled = Preferences.shared.values.verticalSidebarRefreshVisualFeedback
         verticalTabsSidebar.refreshSoundEnabled = Preferences.shared.values.verticalSidebarRefreshSound
@@ -1495,6 +1501,7 @@ final class DocumentWindowController: NSWindowController {
         sidebar.groupsByProject = values.groupVerticalTabsByProject
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
         sidebar.documentSortOrder = values.verticalSidebarDocumentSort
+        sidebar.restoreCollapsedSections(Set(values.verticalSidebarCollapsedSections))
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
         sidebar.refreshVisualFeedbackEnabled = values.verticalSidebarRefreshVisualFeedback
         sidebar.refreshSoundEnabled = values.verticalSidebarRefreshSound
