@@ -100,6 +100,9 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Opt-in project unfolding when a document opens.** A new sidebar setting can
+  reveal a folded project when one of its documents opens or becomes active;
+  it stays off by default so persisted folds remain respected.
 - **Collapse All and Expand All for sidebar projects.** The sidebar action strip
   now has one-click controls to fold or unfold every project and the
   Non-project section, with the resulting state persisted for later opens.

@@ -256,6 +256,48 @@ struct VerticalSidebarProjectTests {
         #expect(decoded.verticalSidebarCollapsedSections == [sectionID])
     }
 
+    @Test func autoExpandUnfoldsOnlyWhenEnabledAndOnlyForNewOrActivatedDocuments() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let first = item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md", active: true)
+        let second = item(try writeDocument("two.md", in: project), tokens: &tokens, title: "two.md")
+        let off = VerticalTabsSidebarView(styleSheet: .current)
+        off.groupsByProject = true
+        off.autoExpandProjectOnOpen = false
+        off.update(items: [first])
+        let sectionID = try #require(off.sections.first?.id)
+        off.toggleSectionForTesting(sectionID)
+        off.update(items: [first, second])
+        #expect(off.isSectionCollapsed(sectionID), "default must keep the reader's fold")
+
+        let on = VerticalTabsSidebarView(styleSheet: .current)
+        on.groupsByProject = true
+        on.autoExpandProjectOnOpen = true
+        var reported: Set<String> = []
+        on.onCollapsedSectionsChange = { reported = $0 }
+        on.update(items: [first])
+        on.toggleSectionForTesting(sectionID)
+        #expect(on.isSectionCollapsed(sectionID))
+        on.update(items: [first, second])
+        #expect(!on.isSectionCollapsed(sectionID), "a newly opened document unfolds its project")
+        #expect(!reported.contains(sectionID))
+
+        // Collapsing again must stick across a refresh until activation moves.
+        on.toggleSectionForTesting(sectionID)
+        on.update(items: [first, second])
+        #expect(on.isSectionCollapsed(sectionID))
+        func active(_ item: OpenDocumentsModel.Item, _ value: Bool) -> OpenDocumentsModel.Item {
+            OpenDocumentsModel.Item(
+                id: item.id, title: item.title, subtitle: item.subtitle,
+                url: item.url, isActive: value
+            )
+        }
+        on.update(items: [active(first, false), active(second, true)])
+        #expect(!on.isSectionCollapsed(sectionID))
+    }
+
     @Test func refreshMovesADocumentIntoANewProject() throws {
         let root = try makeRoot()
         defer { try? fileManager.removeItem(at: root) }
@@ -388,9 +430,9 @@ struct VerticalSidebarProjectTests {
             $0.verticalSidebarRefreshAfterTimer = true
         }
         let rows = PreferencesForms.projectGrouping()
-        // Header, opt-in, project order, document order, button position,
-        // focus, timer, visual, sound, interval.
-        #expect(rows.count == 10)
+        // Header, opt-in, project order, document order, auto-expand, button
+        // position, focus, timer, visual, sound, interval.
+        #expect(rows.count == 11)
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false

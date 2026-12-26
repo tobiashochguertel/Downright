@@ -44,6 +44,15 @@ final class VerticalTabsSidebarView: NSView {
     var onSortOrderChange: ((ProjectSortOrder) -> Void)?
     /// Reports folded section ids so the host can persist them.
     var onCollapsedSectionsChange: ((Set<String>) -> Void)?
+    /// Opt-in: a document newly opened or activated in a folded project
+    /// reveals that project section.
+    var autoExpandProjectOnOpen: Bool = false {
+        didSet {
+            guard autoExpandProjectOnOpen != oldValue else { return }
+            update(items: items)
+        }
+    }
+    private var hasPrimedItems = false
 
     var documentSortOrder: DocumentSortOrder = .workspace {
         didSet {
@@ -293,6 +302,7 @@ final class VerticalTabsSidebarView: NSView {
     /// view AppKit was still tracking, so selecting an inactive row froze the
     /// window before the click could finish.
     func update(items: [OpenDocumentsModel.Item]) {
+        let previousItems = self.items
         self.items = items
         let sections = VerticalSidebarTree.sections(
             items: items,
@@ -301,6 +311,22 @@ final class VerticalTabsSidebarView: NSView {
             grouping: groupingActive
         )
         self.sections = sections
+
+        if autoExpandProjectOnOpen, hasPrimedItems, groupingActive {
+            let previousIDs = Set(previousItems.map(\.id))
+            let previousActiveID = previousItems.first(where: \.isActive)?.id
+            let activeChanged = items.first(where: \.isActive)?.id != previousActiveID
+            let targets = sections.filter { section in
+                section.items.contains { item in
+                    !previousIDs.contains(item.id) || (activeChanged && item.isActive)
+                }
+            }.map(\.id).filter { collapsedSections.contains($0) }
+            if !targets.isEmpty {
+                targets.forEach { collapsedSections.remove($0) }
+                onCollapsedSectionsChange?(collapsedSections)
+            }
+        }
+        hasPrimedItems = true
 
         let existing = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var nextRows: [VerticalTabRowView] = []

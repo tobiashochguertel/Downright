@@ -115,6 +115,9 @@ final class Preferences {
         /// globally so a project stays folded across document opens, window
         /// rebuilds, crashes and relaunches.
         var verticalSidebarCollapsedSections: [String] = []
+        /// Opt-in: when a document opens in a folded project section, unfold
+        /// that project instead of keeping it collapsed.
+        var verticalSidebarAutoExpandProjectOnOpen: Bool = false
         /// Optional automatic project re-scans beside the manual Refresh button.
         var verticalSidebarRefreshOnFocus: Bool = false
         var verticalSidebarRefreshAfterTimer: Bool = false
@@ -232,6 +235,7 @@ final class Preferences {
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
             verticalSidebarCollapsedSections = get(.verticalSidebarCollapsedSections, [])
+            verticalSidebarAutoExpandProjectOnOpen = get(.verticalSidebarAutoExpandProjectOnOpen, false)
             verticalSidebarRefreshOnFocus = get(.verticalSidebarRefreshOnFocus, false)
             verticalSidebarRefreshAfterTimer = get(.verticalSidebarRefreshAfterTimer, false)
             verticalSidebarRefreshIntervalSeconds = get(.verticalSidebarRefreshIntervalSeconds, 30)
