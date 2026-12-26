@@ -1556,6 +1556,7 @@ final class DocumentWindowController: NSWindowController {
 
 #if DEBUG
     var projectRefreshTimerForTesting: Timer? { projectRefreshTimer }
+    var auxiliaryWindowsForTesting: [NSWindowController] { auxiliaryWindows }
 #endif
 
     @objc private func preferencesDidChange() {

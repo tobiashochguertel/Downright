@@ -1273,3 +1273,6 @@
 "Not Now" = "暂不";
 "No Crash Reports" = "没有崩溃报告";
 "Downright has no crash reports in ~/Library/Logs/DiagnosticReports." = "~/Library/Logs/DiagnosticReports 中没有 Downright 的崩溃报告。";
+"Show Changes as Diff" = "以差异显示更改";
+"Last reviewed" = "上次审阅";
+"Current" = "当前";

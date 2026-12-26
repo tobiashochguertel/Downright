@@ -21,6 +21,7 @@ enum KeybindingDefaults {
         .nextChange:          [KeyBinding("down", [.option, .shift])],
         .previousChange:      [KeyBinding("up", [.option, .shift])],
         .markChangesReviewed: [KeyBinding("r", [.command, .shift])],
+        .showChangeDiff:      [KeyBinding("d", [.command, .option])],
         .find:                [KeyBinding("f", .command)],
         .findNext:            [KeyBinding("g", .command)],
         .findPrevious:        [KeyBinding("g", [.command, .shift])],

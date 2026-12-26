@@ -334,6 +334,7 @@ private enum CommandPaletteSynonyms {
         .copyAsPlainText: ["copy text", "plain"],
         .revealInFinder: ["show file", "folder", "locate"],
         .versionTimeline: ["history", "versions", "snapshots", "revert"],
+        .showChangeDiff: ["diff", "changes", "review", "compare"],
         .preferences: ["settings", "options", "configuration"],
         .showKeybindings: ["shortcuts", "keys", "keyboard"],
         .checkForUpdates: ["update", "updates", "upgrade", "refresh"],
