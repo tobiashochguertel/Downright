@@ -157,6 +157,9 @@ cat > "$CONTENTS/Info.plist" <<PLIST
 </plist>
 PLIST
 
+echo "==> Embedding Git details"
+"$ROOT/Scripts/embed-git-info.sh" "$CONTENTS/Info.plist"
+
 cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES/AppIcon.icns"
 cp "$ROOT/Resources/AppIcon.png" "$RESOURCES/AppIcon.png"
 # The tour.  AppDelegate looks it up with Bundle.main and hides the start

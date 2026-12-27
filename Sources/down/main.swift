@@ -276,6 +276,23 @@ case .help:
     print(MarkdownCLI.usage())
 case .version:
     print("down \(MarkdownCLI.version)")
+case .about(let appPath):
+    let app: URL?
+    if let appPath {
+        app = URL(fileURLWithPath: (appPath as NSString).expandingTildeInPath).standardizedFileURL
+    } else {
+        app = locateApp() ?? DownrightInstallation.resolveApp()
+    }
+    guard let app else {
+        writeError("could not find Downright.app; install it in /Applications or pass --app path", status: 69)
+    }
+    guard FileManager.default.fileExists(atPath: app.appendingPathComponent("Contents/Info.plist").path) else {
+        writeError("\(app.path): not a Downright.app bundle", status: 69)
+    }
+    guard let info = DownrightInstallation.buildInfo(for: app) else {
+        writeError("cannot read Info.plist in \(app.path)", status: 69)
+    }
+    print(AboutReport.text(appPath: app.path, info: info))
 case .read(let json, let paths):
     let inputs = readInputs(paths)
     if json {

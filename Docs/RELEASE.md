@@ -47,6 +47,15 @@ Scripts/sync-versions.sh        # verify
 Scripts/sync-versions.sh fix    # rewrite the consumers from version.env
 ```
 
+Independently of the version number, `Scripts/embed-git-info.sh` writes the
+build's Git identity into `Contents/Info.plist` before signing:
+`DownrightGitCommit`, `DownrightGitBranch`, `DownrightGitDate` and
+`DownrightGitDirty`. Both `bundle-app.sh` and `bundle-xcode-app.sh` call it,
+and the release workflow runs it on the archived app before signing;
+`verify-bundle.sh --production` requires the commit and date. About Downright
+and `down --about` read these keys from the installed app so a deployed build
+can be traced back to its commit and branch.
+
 ## Release notes
 
 Every pull request that changes customer-facing behavior adds a plain-language

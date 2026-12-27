@@ -97,7 +97,7 @@ enum MainMenu {
             return [
                 .standard([StandardItem(
                     title: L10n.tr("About Downright"),
-                    selector: #selector(NSApplication.orderFrontStandardAboutPanel(_:))
+                    selector: #selector(AppDelegate.showAboutPanel(_:))
                 )]),
                 // Follows About per the updater spec.  Validation now comes
                 // from the command's precondition, not a bespoke target.

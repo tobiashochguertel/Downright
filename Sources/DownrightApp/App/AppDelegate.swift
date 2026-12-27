@@ -1309,6 +1309,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc func showAboutPanel(_ sender: Any?) {
+        AboutPanel.show()
+    }
+
     @objc func showPreferences(_ sender: Any?) {
         showPreferences(selecting: nil)
     }

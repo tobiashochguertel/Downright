@@ -40,6 +40,11 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Build details are visible.** **About Downright** now shows the Git commit,
+  branch and commit date of the installed build (and a Modified marker when the
+  tree had uncommitted changes). `down --about` (also `down about`) prints the
+  installed app's path, version, build and the same Git details from the
+  terminal; `down --about --app path` inspects a development bundle.
 - **Show a document's changes as a rendered diff.** Navigate → Show Changes as
   Diff (⌥⌘D) opens a two-pane comparison of the text at the reader's last review
   against the file's current state, with the same change marks as external
