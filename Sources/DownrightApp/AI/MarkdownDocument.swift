@@ -242,7 +242,9 @@ final class MarkdownDocument: NSObject {
     /// Called when a save reaches the disk boundary and fails.  The buffer and
     /// dirty state remain untouched so the controller can offer recovery.
     var onSaveFailure: ((Error) -> Void)?
-    var currentTopOffsetProvider: (() -> Int)?
+    /// nil means the document has no live viewport; persisted state keeps its
+    /// existing anchor rather than recording offset zero.
+    var currentTopOffsetProvider: (() -> Int?)?
     /// Capture each pane before shared storage changes, then install its new
     /// source coordinates before the next input event can use the old ones.
     var prepareForExternalReplacement: ((ExternalTextPositions) -> () -> Void)?
@@ -907,7 +909,7 @@ final class MarkdownDocument: NSObject {
         state.lastSeenHash = diskHash
         state.reviewBaselineHash = reviewBaselineHash
         state.marks = changes.persistedMarks
-        if let top = currentTopOffsetProvider?() {
+        if let provider = currentTopOffsetProvider, let top = provider() {
             state.anchor = ScrollAnchoring.anchor(for: top, in: parsed)
         }
         state.lastOpened = Date()

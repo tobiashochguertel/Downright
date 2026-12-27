@@ -153,6 +153,12 @@ public final class MarkdownContainerView: NSView {
 
     public func refreshMarginNotes() { footnoteMargin.needsDisplay = true }
 
+    /// Disconnects the contained text surface from its shared document before
+    /// the owning document releases this container's view hierarchy.
+    public func tearDownForInterfaceRelease() {
+        textView.detachFromInterface()
+    }
+
     public override var isFlipped: Bool { true }
 
     /// The container paints the page colour itself so there is never a

@@ -232,6 +232,9 @@ final class DocumentWindowController: NSWindowController {
         }
     }
     var pathResolver: PathResolver?
+    /// Lifetime token for the currently built interface. Model callbacks and
+    /// delayed completions are bound to it and become no-ops once released.
+    private var interfaceSession: DocumentInterfaceSession?
     private var resolvesPathTokens = Preferences.shared.values.resolvePathTokens
     private var isClearingDisabledPathState = false
     let findSession = FindSession()
@@ -522,23 +525,13 @@ final class DocumentWindowController: NSWindowController {
         }
         NotificationCenter.default.removeObserver(self)
 
-        // Disconnect model callbacks into the released view hierarchy. The
-        // model keeps its storage, parse worker and watcher; rebuildInterface
-        // installs fresh callbacks.
-        markdownDocument.onWillApplyEdits = nil
-        markdownDocument.onReparse = nil
-        markdownDocument.onParseActivity = nil
-        markdownDocument.onExternalEvent = nil
-        markdownDocument.onSourceEdit = nil
-        markdownDocument.onDirtyChanged = nil
-        markdownDocument.onPresentationStateChanged = nil
-        markdownDocument.onWillApplyUndoRedo = nil
-        markdownDocument.onSaveFailure = nil
-        markdownDocument.currentTopOffsetProvider = nil
-        markdownDocument.prepareForExternalReplacement = nil
-        markdownDocument.onExternalWriteActivity = nil
-        markdownDocument.onFileRenamed = nil
-        markdownDocument.changes.onChange = nil
+        // Disconnect model callbacks and detach the text surfaces before the
+        // view hierarchy goes away. The model keeps its storage, parse worker
+        // and watcher; rebuildInterface installs fresh callbacks.
+        endInterfaceSession()
+        for pane in documentPanes {
+            pane.tearDownForInterfaceRelease()
+        }
 
         rootView?.removeFromSuperview()
         primaryContainer?.removeFromSuperview()
@@ -592,6 +585,20 @@ final class DocumentWindowController: NSWindowController {
         floatingFocusRestoreView = nil
         floatingDismissViewportRepairs.removeAll(keepingCapacity: true)
         window?.isDocumentEdited = markdownDocument.isDirty
+    }
+
+    @discardableResult
+    private func beginInterfaceSession() -> DocumentInterfaceSession {
+        interfaceSession?.invalidate()
+        let session = DocumentInterfaceSession()
+        interfaceSession = session
+        return session
+    }
+
+    private func endInterfaceSession() {
+        interfaceSession?.invalidate()
+        interfaceSession = nil
+        markdownDocument.disconnectInterfaceCallbacks()
     }
 
     private func rebuildInterfaceAfterRelease() {
@@ -1355,74 +1362,75 @@ final class DocumentWindowController: NSWindowController {
     }
 
     private func wireDocument() {
+        let session = beginInterfaceSession()
         NotificationCenter.default.addObserver(
             self, selector: #selector(projectFindSelectionAcrossEdit(_:)),
             name: NSTextStorage.willProcessEditingNotification, object: markdownDocument.storage
         )
-        markdownDocument.onWillApplyEdits = { [weak self] edits in
-            guard let self else { return }
-            for pane in self.documentPanes {
+        markdownDocument.onWillApplyEdits = session.callback(owner: self) { controller, edits in
+            for pane in controller.documentPanes {
                 pane.textView.prepareForExternalDocumentEdits(edits)
             }
         }
-        markdownDocument.onReparse = { [weak self] parsed, dirty in
-            guard let self else { return }
-            if self.splitContainer != nil {
-                for pane in self.documentPanes { pane.textView.prepareForSharedDocumentUpdate() }
+        markdownDocument.onReparse = session.callback(owner: self) { controller, parsed, dirty in
+            guard let primary = controller.primaryContainer else { return }
+            if controller.splitContainer != nil {
+                for pane in controller.documentPanes { pane.textView.prepareForSharedDocumentUpdate() }
             }
-            self.primaryContainer.textView.update(document: parsed, dirty: dirty)
-            self.splitContainer?.textView.update(document: parsed, dirty: dirty)
-            self.synchronizePanes(from: self.primaryContainer.textView)
+            primary.textView.update(document: parsed, dirty: dirty)
+            controller.splitContainer?.textView.update(document: parsed, dirty: dirty)
+            controller.synchronizePanes(from: primary.textView)
             if Preferences.shared.values.resolvePathTokens {
-                self.pathResolver?.warm(parsed.pathTokens.map(\.token)) { [weak self] in
-                    guard let self else { return }
-                    // Split panes share attributed storage. One bounded refresh
-                    // updates both without duplicating the attribute walk.
-                    for pane in self.documentPanes {
-                        pane.textView.invalidatePathExistenceCache()
+                controller.pathResolver?.warm(
+                    parsed.pathTokens.map(\.token),
+                    completion: session.callback(owner: controller) { controller in
+                        controller.refreshPathExistenceAfterWarm()
                     }
-                    self.primaryContainer.textView.refreshPathExistence()
-                    self.splitContainer?.textView.needsDisplay = true
-                }
-            } else if self.isClearingDisabledPathState {
-                self.clearDisabledPathState()
+                )
+            } else if controller.isClearingDisabledPathState {
+                controller.clearDisabledPathState()
             }
-            self.scheduleDerivedUIRefresh()
-            self.scheduleFindRefresh()
+            controller.scheduleDerivedUIRefresh()
+            controller.scheduleFindRefresh()
         }
-        markdownDocument.onParseActivity = { [weak self] busy in
-            busy ? self?.activityIndicator.begin() : self?.activityIndicator.end()
+        markdownDocument.onParseActivity = session.callback(owner: self) { controller, busy in
+            busy ? controller.activityIndicator.begin() : controller.activityIndicator.end()
         }
-        markdownDocument.onExternalEvent = { [weak self] event in self?.handleExternalEvent(event) }
-        markdownDocument.onSourceEdit = { [weak self] in self?.scheduleAutosave() }
-        markdownDocument.onDirtyChanged = { [weak self] dirty in
-            self?.window?.isDocumentEdited = dirty
-            if dirty { self?.scheduleAutosave() }
+        markdownDocument.onExternalEvent = session.callback(owner: self) { controller, event in
+            controller.handleExternalEvent(event)
         }
-        markdownDocument.onPresentationStateChanged = { [weak self] state in
-            self?.toolbarDocumentIdentityView?.documentState = state
-            self?.conflictBar?.canTakeTheirs = state.externalReadFailure == nil
+        markdownDocument.onSourceEdit = session.callback(owner: self) { controller in
+            controller.scheduleAutosave()
         }
-        markdownDocument.onWillApplyUndoRedo = { [weak self] in
-            guard let self else { return }
-            for pane in self.documentPanes {
+        markdownDocument.onDirtyChanged = session.callback(owner: self) { controller, dirty in
+            controller.window?.isDocumentEdited = dirty
+            if dirty { controller.scheduleAutosave() }
+        }
+        markdownDocument.onPresentationStateChanged = session.callback(owner: self) { controller, state in
+            controller.toolbarDocumentIdentityView?.documentState = state
+            controller.conflictBar?.canTakeTheirs = state.externalReadFailure == nil
+        }
+        markdownDocument.onWillApplyUndoRedo = session.callback(owner: self) { controller in
+            for pane in controller.documentPanes {
                 pane.textView.preserveViewportAcrossUndoRedo()
             }
             // Undoing a tick or a drag reshapes the list the same way the
             // forward edit did.
-            self.refitFloatingSurfaceAfterContentChange()
+            controller.refitFloatingSurfaceAfterContentChange()
         }
-        markdownDocument.onSaveFailure = { [weak self] error in
-            self?.presentSaveError(error)
+        markdownDocument.onSaveFailure = session.callback(owner: self) { controller, error in
+            controller.presentSaveError(error)
         }
         // The reading position belongs to whichever pane the reader is in, not
         // always the primary one — in split view the anchor used to be captured
         // from and restored to the other pane.
-        markdownDocument.currentTopOffsetProvider = { [weak self] in
-            self?.containerTextView.topVisibleOffset ?? 0
+        markdownDocument.currentTopOffsetProvider = { [weak self, weak session] in
+            guard let self, let session, session.isActive, self.hasLoadedInterface else { return nil }
+            return self.containerTextView.topVisibleOffset
         }
-        markdownDocument.prepareForExternalReplacement = { [weak self] positions in
-            let restores: [() -> Void] = self?.documentPanes.map { pane in
+        markdownDocument.prepareForExternalReplacement = { [weak self, weak session] positions in
+            guard let self, let session, session.isActive, self.hasLoadedInterface else { return {} }
+            let restores: [() -> Void] = self.documentPanes.map { pane in
                 let view = pane.textView
                 let ranges = view.sourceSelectedRanges.map(positions.range)
                 var anchor = view.captureViewportAnchor()
@@ -1431,20 +1439,31 @@ final class DocumentWindowController: NSWindowController {
                     view?.setSourceSelectedRanges(ranges, preservingEditCaret: true)
                     view?.preserveReadingPositionOnNextUpdate(anchor)
                 }
-            } ?? []
+            }
             return { restores.forEach { $0() } }
         }
-        markdownDocument.onExternalWriteActivity = { [weak self] busy in
-            busy ? self?.activityIndicator.begin() : self?.activityIndicator.end()
+        markdownDocument.onExternalWriteActivity = session.callback(owner: self) { controller, busy in
+            busy ? controller.activityIndicator.begin() : controller.activityIndicator.end()
         }
-        markdownDocument.onFileRenamed = { [weak self] newURL in
-            self?.adoptRenamedFile(newURL)
+        markdownDocument.onFileRenamed = session.callback(owner: self) { controller, newURL in
+            controller.adoptRenamedFile(newURL)
         }
-        markdownDocument.changes.onChange = { [weak self] in
-            self?.refreshChangeDecorations()
-            self?.notePresentationStateChanged()
+        markdownDocument.changes.onChange = session.callback(owner: self) { controller in
+            controller.refreshChangeDecorations()
+            controller.notePresentationStateChanged()
             OpenDocumentsModel.shared.refresh()
         }
+    }
+
+    private func refreshPathExistenceAfterWarm() {
+        guard hasLoadedInterface, let primary = primaryContainer else { return }
+        // Split panes share attributed storage. One bounded refresh updates
+        // both without duplicating the attribute walk.
+        for pane in documentPanes {
+            pane.textView.invalidatePathExistenceCache()
+        }
+        primary.textView.refreshPathExistence()
+        splitContainer?.textView.needsDisplay = true
     }
 
     private func observeTheme() {
@@ -3679,6 +3698,7 @@ final class DocumentWindowController: NSWindowController {
         // A restored document that was never shown has no views, observers or
         // selection state to retire.
         if pendingOpen != nil {
+            endInterfaceSession()
             NotificationCenter.default.removeObserver(self)
             themeObservation?.cancel()
             return true
@@ -3686,6 +3706,7 @@ final class DocumentWindowController: NSWindowController {
         if primaryContainer == nil {
             // The interface was released while this document was inactive:
             // the model still owns the file, watcher and persisted state.
+            endInterfaceSession()
             themeObservation?.cancel()
             markdownDocument.close()
             NotificationCenter.default.removeObserver(self)
@@ -3705,6 +3726,10 @@ final class DocumentWindowController: NSWindowController {
         markdownDocument.state.selectionLocation = selection.location
         markdownDocument.state.selectionLength = selection.length
         markdownDocument.state.splitViewEnabled = splitViewContainer != nil
+        endInterfaceSession()
+        for pane in documentPanes {
+            pane.tearDownForInterfaceRelease()
+        }
         markdownDocument.close()
         themeObservation?.cancel()
         NotificationCenter.default.removeObserver(self)
