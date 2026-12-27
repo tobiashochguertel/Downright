@@ -113,6 +113,10 @@ final class Preferences {
         var openDocumentsSidebarPosition: VerticalTabsPosition = .left
         var secondarySidebarCollapsed: Bool = false
         var secondarySidebarWidth: CGFloat = 220
+        /// Ordered widget configuration for the vertical sidebar(s). Unknown
+        /// ids are ignored on load and newly registered widgets are appended
+        /// disabled, so upgrading never drops the reader's arrangement.
+        var sidebarWidgets: [SidebarWidgetSetting] = SidebarWidgetSetting.defaults
         /// Group open documents under their Git project. Opt-in and vertical
         /// placement only; horizontal tabs and document order stay flat.
         var groupVerticalTabsByProject: Bool = false
@@ -248,6 +252,7 @@ final class Preferences {
             openDocumentsSidebarPosition = get(.openDocumentsSidebarPosition, .left)
             secondarySidebarCollapsed = get(.secondarySidebarCollapsed, false)
             secondarySidebarWidth = get(.secondarySidebarWidth, 220)
+            sidebarWidgets = get(.sidebarWidgets, SidebarWidgetSetting.defaults)
             groupVerticalTabsByProject = get(.groupVerticalTabsByProject, false)
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)

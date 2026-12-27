@@ -1015,7 +1015,99 @@ enum PreferencesForms {
                               .filter { !$0.isEmpty }
                       }
                   }),
-        ] + dualSidebarRows() + projectGrouping() + systemIntegration() + diagnostics()
+        ] + dualSidebarRows() + sidebarWidgetRows() + projectGrouping() + systemIntegration() + diagnostics()
+    }
+
+    /// Widget enablement, side assignment and order for the vertical sidebar.
+    /// Every registered widget always has its rows, so arranging a widget does
+    /// not depend on toggling it first or reopening the pane.
+    @MainActor
+    static func sidebarWidgetRows() -> [PreferenceRow] {
+        let registry = SidebarWidgetRegistry.shared
+        let positions: [VerticalTabsPosition] = [.left, .right]
+        let settings = SidebarWidgetPreferences.resolved(
+            Preferences.shared.values.sidebarWidgets,
+            registry: registry
+        )
+        var rows: [PreferenceRow] = [
+            .section(L10n.tr("Sidebar widgets")),
+            .note(L10n.tr("Widgets appear in the vertical sidebar on the side you choose. Widgets on the other side appear when the second sidebar is shown.")),
+        ]
+        for setting in settings {
+            guard let definition = registry.definition(for: setting.id) else { continue }
+            let id = setting.id
+            let title = definition.title
+            rows.append(
+                .toggle(
+                    title,
+                    help: L10n.tr("Show this widget in its vertical sidebar."),
+                    get: {
+                        SidebarWidgetPreferences.resolved(
+                            Preferences.shared.values.sidebarWidgets,
+                            registry: registry
+                        ).first { $0.id == id }?.enabled ?? false
+                    },
+                    set: { enabled in
+                        Preferences.shared.update { values in
+                            values.sidebarWidgets = SidebarWidgetPreferences.updating(
+                                values.sidebarWidgets,
+                                id: id,
+                                registry: registry
+                            ) { $0.enabled = enabled }
+                        }
+                    }
+                )
+            )
+            rows.append(
+                .choice(
+                    L10n.tr("%@ side", title),
+                    help: L10n.tr("Choose which vertical sidebar shows this widget."),
+                    options: [L10n.tr("On the left"), L10n.tr("On the right")],
+                    get: {
+                        let current = SidebarWidgetPreferences.resolved(
+                            Preferences.shared.values.sidebarWidgets,
+                            registry: registry
+                        ).first { $0.id == id }?.position ?? .left
+                        return .index(positions.firstIndex(of: current) ?? 0)
+                    },
+                    set: { index in
+                        guard positions.indices.contains(index) else { return }
+                        Preferences.shared.update { values in
+                            values.sidebarWidgets = SidebarWidgetPreferences.updating(
+                                values.sidebarWidgets,
+                                id: id,
+                                registry: registry
+                            ) { $0.position = positions[index] }
+                        }
+                    }
+                )
+            )
+            rows.append(
+                .button(L10n.tr("Move %@ up", title), {
+                    Preferences.shared.update { values in
+                        values.sidebarWidgets = SidebarWidgetPreferences.moving(
+                            values.sidebarWidgets,
+                            id: id,
+                            by: -1,
+                            registry: registry
+                        )
+                    }
+                })
+            )
+            rows.append(
+                .button(L10n.tr("Move %@ down", title), {
+                    Preferences.shared.update { values in
+                        values.sidebarWidgets = SidebarWidgetPreferences.moving(
+                            values.sidebarWidgets,
+                            id: id,
+                            by: 1,
+                            registry: registry
+                        )
+                    }
+                })
+            )
+        }
+        return rows
     }
 
     /// Opt-in dual-sidebar controls. Kept out of projectGrouping so the

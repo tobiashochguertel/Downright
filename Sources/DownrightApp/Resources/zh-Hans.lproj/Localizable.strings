@@ -1292,3 +1292,14 @@
 "Show Changes as Diff" = "以差异显示更改";
 "Last reviewed" = "上次审阅";
 "Current" = "当前";
+"Document statistics" = "文档统计";
+"No open document" = "没有打开的文档";
+"Open a document to see its reading statistics." = "打开文档以查看其阅读统计。";
+"Sidebar widgets" = "侧边栏小组件";
+"Widgets appear in the vertical sidebar on the side you choose. Widgets on the other side appear when the second sidebar is shown." = "小组件会显示在所选一侧的垂直侧边栏中。另一侧的小组件在显示第二个侧边栏时出现。";
+"Show this widget in its vertical sidebar." = "在此小组件的垂直侧边栏中显示它。";
+"%@ side" = "%@ 侧";
+"Choose which vertical sidebar shows this widget." = "选择哪个垂直侧边栏显示此小组件。";
+"Move %@ up" = "上移 %@";
+"Move %@ down" = "下移 %@";
+"No widgets on this sidebar. Add them in Settings." = "此侧边栏没有小组件。请在设置中添加。";

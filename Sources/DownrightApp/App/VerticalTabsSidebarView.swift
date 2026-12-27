@@ -11,6 +11,7 @@ final class VerticalTabsSidebarView: NSView {
             rows.forEach { $0.styleSheet = styleSheet }
             headers.values.forEach { $0.styleSheet = styleSheet }
             refreshButton.contentTintColor = styleSheet.textSecondary
+            widgetHost.styleSheet = styleSheet
         }
     }
 
@@ -19,6 +20,7 @@ final class VerticalTabsSidebarView: NSView {
             guard isCollapsed != oldValue else { return }
             rows.forEach { $0.isCollapsed = isCollapsed }
             resizeHandle.isHidden = isCollapsed
+            widgetHost.isCollapsed = isCollapsed
             update(items: items)
             needsLayout = true
         }
@@ -136,6 +138,9 @@ final class VerticalTabsSidebarView: NSView {
     private var refreshFeedbackWorkItem: DispatchWorkItem?
     private var groupingActive: Bool { groupsByProject && !isCollapsed }
 
+    /// Widgets assigned to this sidebar's physical side, below the action strip
+    /// and above the open-document list.
+    let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
     private let actionStrip = NSView()
     private let actionButtons = NSStackView()
@@ -157,6 +162,16 @@ final class VerticalTabsSidebarView: NSView {
 
     var preferredWidth: CGFloat { isCollapsed ? Self.railWidth : expandedWidth }
     var rowCountForTesting: Int { rows.count }
+
+    /// Applies the resolved widget settings for the physical side this sidebar
+    /// currently occupies.
+    func configureWidgets(
+        side: VerticalTabsPosition,
+        settings: [SidebarWidgetSetting],
+        registry: SidebarWidgetRegistry = .shared
+    ) {
+        widgetHost.configure(settings: settings, side: side, registry: registry)
+    }
 
     /// Test seam: a point in the row's leading padding, in window coordinates.
     /// The padding is the one spot no subview covers, so a synthetic click
@@ -233,10 +248,12 @@ final class VerticalTabsSidebarView: NSView {
 
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
+        self.widgetHost = SidebarWidgetHostView(styleSheet: styleSheet)
         super.init(frame: .zero)
         wantsLayer = true
 
         column.orientation = .vertical
+        column.alignment = .width
         column.spacing = 0
         column.detachesHiddenViews = true
         column.translatesAutoresizingMaskIntoConstraints = false
@@ -244,6 +261,7 @@ final class VerticalTabsSidebarView: NSView {
 
         configureActionStrip()
         column.addArrangedSubview(actionStrip)
+        column.addArrangedSubview(widgetHost)
         column.addArrangedSubview(scrollView)
 
         scrollView.drawsBackground = false
