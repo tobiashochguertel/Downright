@@ -3,8 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - about-git-details
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -93,5 +92,6 @@ board:
         - sidebar-widgets
         - fix-selection-callback-released-surface-crash
         - fix-path-warm-completion-released-surface-crash
+        - about-git-details
       started: true
       finished: true

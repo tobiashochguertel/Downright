@@ -3719,7 +3719,7 @@ todos:
         Expected outcome: the About window and one CLI call identify the exact
         commit and branch the deployed app was built from; builds without Git
         metadata degrade cleanly.
-    status: todo
+    status: done
     priority: medium
     tags: [about, cli, git, release]
     created:
@@ -3746,3 +3746,13 @@ todos:
       - Sources/DownrightApp/App/AppDelegate.swift
       - Tests/MarkdownCLITests/BuildInfoTests.swift
       - Tests/DownrightAppTests/AboutPanelTests.swift
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 16:47:57
+          timezone: +01:00
+        text: 'Shipped on branch feat/about-git-details (75d0f69, merged as c4ddc9e): embed-git-info.sh writes DownrightGitCommit/Branch/Date/Dirty into Info.plist before signing in both bundle scripts and the release workflow; verify-bundle --production requires commit and date; BuildInfo (drdownright) decodes the keys; About Downright credits show commit, branch, date and Modified for dirty builds; down --about and down about [--app path] print the installed app path, version/build and Git details. Tests: BuildInfoTests (8), AboutPanelTests (5), embed script Python tests (4); full source gate passed 1095 tests in 140 suites.'
+    updated:
+      date: '2026-12-27'
+      time: 16:47:57
+      timezone: +01:00
