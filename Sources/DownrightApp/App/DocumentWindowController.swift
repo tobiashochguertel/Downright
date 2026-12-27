@@ -1149,24 +1149,13 @@ final class DocumentWindowController: NSWindowController {
         contentRow.addArrangedSubview(documentArea)
         contentRow.addArrangedSubview(secondarySidebar)
 
-        barStack = NSStackView()
+        barStack = FloatingBarStackView()
         barStack.orientation = .vertical
         barStack.spacing = 0
         barStack.distribution = .fill
         barStack.alignment = .centerX
         barStack.setContentHuggingPriority(.required, for: .vertical)
         barStack.setContentCompressionResistancePriority(.required, for: .vertical)
-        // An empty stack has no intrinsic height, so Auto Layout could let it
-        // absorb the window height on an ambiguous pass and shove the document
-        // row to the bottom. A zero-size arranged anchor keeps the stack's
-        // height equal to its edge insets until a transient bar is added.
-        let barStackAnchor = NSView()
-        barStackAnchor.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            barStackAnchor.widthAnchor.constraint(equalToConstant: 0),
-            barStackAnchor.heightAnchor.constraint(equalToConstant: 0),
-        ])
-        barStack.addArrangedSubview(barStackAnchor)
 
         statusBarView = DocumentStatusBarView(styleSheet: activeStyleSheet)
         statusBarView.isVisible = Preferences.shared.values.showStatusBar
@@ -3899,6 +3888,21 @@ private final class FocusDimmingView: NSView {
 /// Document chrome is laid out top-to-bottom.  Keeping the root flipped makes
 /// its frame coordinates agree with the flipped Markdown container and avoids
 /// inverted bar/document constraints.
+/// The transient bar stack above the document. An empty NSStackView has no
+/// intrinsic height, so Auto Layout could let it absorb the window height on
+/// an ambiguous pass and shove the document row to the bottom. Reporting the
+/// edge-inset height while empty keeps the layout deterministic without adding
+/// a fake arranged subview the bar bookkeeping would have to account for.
+private final class FloatingBarStackView: NSStackView {
+    override var intrinsicContentSize: NSSize {
+        var size = super.intrinsicContentSize
+        if arrangedSubviews.isEmpty {
+            size.height = edgeInsets.top + edgeInsets.bottom
+        }
+        return size
+    }
+}
+
 private final class DocumentRootView: NSView {
     var backgroundColor: NSColor {
         didSet { needsDisplay = true }
