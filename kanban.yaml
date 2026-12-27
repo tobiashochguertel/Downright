@@ -6,9 +6,7 @@ board:
       todos: []
       wip_limit: 8
     - name: in-progress
-      todos:
-        - dual-sidebar-swap-open-documents
-        - sidebar-widgets
+      todos: []
       wip_limit: 3
       started: true
     - name: done
@@ -90,5 +88,7 @@ board:
         - sidebar-project-activity-badge
         - sidebar-clear-opening-order-button
         - compact-opening-order-after-review
+        - dual-sidebar-swap-open-documents
+        - sidebar-widgets
       started: true
       finished: true

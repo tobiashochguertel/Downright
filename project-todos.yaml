@@ -3493,7 +3493,7 @@ todos:
         outcome: with the option enabled the reader can configure two sidebars and
         swap the open-documents surface between left and right without losing
         state.
-    status: in-progress
+    status: done
     priority: low
     tags: [sidebar, layout, workspace, settings, feature]
     created:
@@ -3516,8 +3516,14 @@ todos:
       - Tests/DownrightAppTests/VerticalTabsTests.swift
     updated:
       date: '2026-12-27'
-      time: 00:28:43
+      time: 01:46:56
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 01:46:55
+          timezone: +01:00
+        text: 'Implemented on branch feat/dual-sidebar-swap-open-documents (83b36d1, merged as ed3e8b2): default-off Show second sidebar setting adds a secondary vertical sidebar on the opposite side, the Open documents sidebar choice swaps it left/right while preserving both views, widths, collapse states and selection state, dynamic narrow-window auto-collapse covers both sidebars, horizontal tabs hide both, and Preferences persist widths/collapse/side. Fixed the collapsed-dual layout height regression with sidebar height constraints and a deterministic empty transient-bar stack. Tests: DualSidebarTests (layout, swap, independent resize/collapse, narrow rails, horizontal tabs, persistence, settings rows, UIDriver click) plus existing sidebar tabs/narrow suites.'
   - id: sidebar-widgets
     title: Add a widget system for placing widgets in the sidebar or sidebars
     description:
@@ -3537,7 +3543,7 @@ todos:
         architecture, and expose enabling/placement through the configuration
         dialog with localized labels. Expected outcome: new sidebar widgets can be
         added through one extension point and configured by the reader.
-    status: in-progress
+    status: done
     priority: low
     tags: [sidebar, widgets, architecture, settings, feature]
     created:
@@ -3558,5 +3564,11 @@ todos:
       - Sources/DownrightApp/Support/AppPaths.swift
     updated:
       date: '2026-12-27'
-      time: 00:28:44
+      time: 01:47:01
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 01:46:59
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-widgets (4ba813c, merged as 1ab1355): SidebarWidget protocol/definition/registry with stable ids, persisted SidebarWidgetSetting order/enabled/side, resolved settings that ignore unknown ids and append new widgets disabled, SidebarWidgetHostView in both sidebars, first built-in Document statistics widget with active-document word/min readout, compact 46 pt rail icons and accessibility labels, theme propagation, and Settings rows for enable, side and move up/down with zh-Hans strings. Integration layout fix for empty bar stack on branch fix/sidebar-widget-bars-height (0eaee43, merged as 084e354). Tests: SidebarWidgetTests (registry, resolution/order, Preferences file round-trip, host placement/theme/collapse, controller sidebar placement/rail, live stats refresh, Settings rows, UIDriver editor click).'
