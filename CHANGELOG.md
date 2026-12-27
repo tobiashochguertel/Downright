@@ -108,6 +108,7 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Released document surfaces no longer crash on late selection or path-resolution callbacks.** An inactive document now detaches its text views from the shared storage and binds model callbacks to an interface session, and path-token warm completions are scoped to the live interface. An external write or background path warm arriving after a document releases its surfaces is ignored instead of unwrapping the missing view hierarchy.
 - **Clear all document opening-order numbers.** The sidebar action bar now has
   a Clear opening-order number button that hides every badge, resets the
   workspace counter to 1, and keeps the open documents in place; it stays
