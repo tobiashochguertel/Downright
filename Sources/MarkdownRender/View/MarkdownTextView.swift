@@ -115,6 +115,10 @@ public final class MarkdownTextView: NSTextView {
 
     public weak var markdownDelegate: MarkdownTextViewDelegate?
 
+    /// True after `detachFromInterface()` removed this surface from the shared
+    /// document storage and cancelled its interface-bound work.
+    public private(set) var isDetachedFromInterface = false
+
     /// The metadata card is an edit control only when the host can edit it.
     public var canEditFrontMatter: Bool {
         markdownDelegate?.markdownTextViewCanEditFrontMatter(self) ?? false
@@ -939,6 +943,40 @@ public final class MarkdownTextView: NSTextView {
         // invalidate themselves while `self` is still alive, and the display
         // link itself retains its target.
         motionDriver?.park()
+    }
+
+    /// Disconnects this surface from the shared document storage and cancels
+    /// interface-bound work before its owning document releases the hierarchy.
+    ///
+    /// A released text view must not remain registered as a layout manager on
+    /// the document's `NSTextStorage`: otherwise an edit (an external write,
+    /// for example) still synchronises its selection and reaches the released
+    /// host through `markdownDelegate` or AppKit callbacks.
+    public func detachFromInterface() {
+        guard !isDetachedFromInterface else { return }
+        isDetachedFromInterface = true
+        markdownDelegate = nil
+        keyEventHandler = nil
+        invalidatePathExistenceCache()
+        scrollCoalesceGeneration &+= 1
+        scrollCoalesceWorkItem?.cancel()
+        scrollCoalesceWorkItem = nil
+        resizeWorkItem?.cancel()
+        resizeWorkItem = nil
+        pendingShrinkRepairWorkItem?.cancel()
+        pendingShrinkRepairWorkItem = nil
+        copiedCodeFeedbackWorkItem?.cancel()
+        copiedCodeFeedbackWorkItem = nil
+        checkboxPulseDisplayLink?.invalidate()
+        checkboxPulseDisplayLink = nil
+        motionDriver?.park()
+        if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        scrollObserver = nil
+        if let resignKeyObserver { NotificationCenter.default.removeObserver(resignKeyObserver) }
+        resignKeyObserver = nil
+        NotificationCenter.default.removeObserver(self)
+        contentStorage.removeTextLayoutManager(markdownLayoutManager)
+        contentStorage.textStorage = nil
     }
 
     /// Used only by the convenience initialiser, so a text view can always be

@@ -250,4 +250,48 @@ struct ReleasedSurfaceCommandTests {
         resolution.warm([PathToken(rawPath: "ready.md")])
         #expect(updates == 1, "a rebuilt surface receives updates again")
     }
+
+    /// The released text view used to stay registered on the shared storage
+    /// and deliver selection callbacks into the controller's nil status bar.
+    @Test func releasingInterfaceDetachesTextSurfaceFromSharedStorage() throws {
+        let (controller, view, _, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        #expect(view.isDetachedFromInterface)
+        #expect(view.markdownDelegate == nil)
+        #expect(!controller.markdownTextViewShouldHandleSelectionChange(view))
+        // A stale callback that reaches the controller anyway is a no-op.
+        controller.markdownTextViewDidChangeSelection(view)
+        controller.markdownTextViewDidScroll(view)
+        #expect(!controller.hasLoadedInterface)
+    }
+
+    /// An agent writing the file while the document is inactive replaces the
+    /// shared storage. That used to trigger selection synchronisation in the
+    /// released layout manager and crash at statusBarView.
+    @Test func externalWriteWhileReleasedAdoptsWithoutSelectionCrash() throws {
+        let (controller, view, _, directory) = try makeReleasedController()
+        defer {
+            controller.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let previous = controller.markdownDocument.text
+        let incoming = "# A document\n\nChanged on disk while the document was inactive.\n"
+        controller.markdownDocument.applyExternalText(
+            incoming,
+            hunks: TextDiff.hunks(old: previous, new: incoming)
+        )
+        #expect(controller.markdownDocument.text == incoming)
+        #expect(!controller.hasLoadedInterface)
+        #expect(view.isDetachedFromInterface)
+
+        try controller.materializeIfNeeded()
+        #expect(controller.hasLoadedInterface)
+        #expect(controller.markdownDocument.text == incoming)
+        #expect(controller.primaryContainer.textView.string.contains("inactive"))
+    }
 }

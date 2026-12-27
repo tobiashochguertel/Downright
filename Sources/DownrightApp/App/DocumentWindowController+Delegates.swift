@@ -224,11 +224,22 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
     }
 
     func markdownTextViewShouldHandleSelectionChange(_ view: MarkdownTextView) -> Bool {
-        !isOpeningDocument
+        guard !isOpeningDocument,
+              hasLoadedInterface,
+              documentPanes.contains(where: { $0.textView === view })
+        else { return false }
+        return true
     }
 
     func markdownTextViewDidChangeSelection(_ view: MarkdownTextView) {
-        guard !isOpeningDocument else { return }
+        // Selection notifications can arrive from storage edits even after an
+        // inactive document released its surfaces. Only the live text views
+        // may drive chrome.
+        guard !isOpeningDocument,
+              hasLoadedInterface,
+              statusBarView != nil,
+              documentPanes.contains(where: { $0.textView === view })
+        else { return }
         synchronizePanes(from: view)
         let selection = view.sourceSelectedRange
         markdownDocument.state.selectionLocation = selection.location
