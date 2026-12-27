@@ -231,9 +231,10 @@ final class DocumentWindowController: NSWindowController {
             siblingSearchScannerDidChange()
         }
     }
-    var pathResolver: PathResolver?
-    private var resolvesPathTokens = Preferences.shared.values.resolvePathTokens
-    private var isClearingDisabledPathState = false
+    /// Path resolution is a document-model service shared across interface
+    /// releases; the controller supplies the active surface callbacks.
+    let pathResolution = DocumentPathResolution(enabled: Preferences.shared.values.resolvePathTokens)
+    var pathResolver: PathResolver? { pathResolution.resolver }
     let findSession = FindSession()
     let jumpHistory = JumpHistory()
     var activeStyleSheet = DocumentWindowController.baseStyleSheet(
@@ -516,6 +517,8 @@ final class DocumentWindowController: NSWindowController {
         findQueryWorkItem = nil
         themeObservation?.cancel()
         themeObservation = nil
+        pathResolution.unbindSurface()
+        pathResolution.cancelClearingDisabledState()
         if let floatingResizeToken {
             NotificationCenter.default.removeObserver(floatingResizeToken)
             self.floatingResizeToken = nil
@@ -598,6 +601,7 @@ final class DocumentWindowController: NSWindowController {
         buildInterface()
         wireDocument()
         observeTheme()
+        syncPathResolutionPreference()
         let parsed = markdownDocument.parsed
         let view = primaryContainer.textView
         view.zoomLevel = markdownDocument.state.zoomLevel
@@ -720,7 +724,8 @@ final class DocumentWindowController: NSWindowController {
         let requestedMode = mode.normalizedForEditing
         self.mode = requestedMode
 
-        pathResolver = PathResolver(documentURL: url)
+        pathResolution.setEnabled(Preferences.shared.values.resolvePathTokens)
+        pathResolution.attachDocument(at: url)
         configureLocalAssetAccess(for: primaryContainer.textView, documentURL: url)
 
         windowTitleOverride = nil
@@ -1355,6 +1360,13 @@ final class DocumentWindowController: NSWindowController {
     }
 
     private func wireDocument() {
+        pathResolution.bindSurface { [weak self] update in
+            guard let self, self.hasLoadedInterface else { return }
+            switch update {
+            case .resolutionsWarmed:
+                self.refreshPathExistenceAfterWarm()
+            }
+        }
         NotificationCenter.default.addObserver(
             self, selector: #selector(projectFindSelectionAcrossEdit(_:)),
             name: NSTextStorage.willProcessEditingNotification, object: markdownDocument.storage
@@ -1373,18 +1385,9 @@ final class DocumentWindowController: NSWindowController {
             self.primaryContainer.textView.update(document: parsed, dirty: dirty)
             self.splitContainer?.textView.update(document: parsed, dirty: dirty)
             self.synchronizePanes(from: self.primaryContainer.textView)
-            if Preferences.shared.values.resolvePathTokens {
-                self.pathResolver?.warm(parsed.pathTokens.map(\.token)) { [weak self] in
-                    guard let self else { return }
-                    // Split panes share attributed storage. One bounded refresh
-                    // updates both without duplicating the attribute walk.
-                    for pane in self.documentPanes {
-                        pane.textView.invalidatePathExistenceCache()
-                    }
-                    self.primaryContainer.textView.refreshPathExistence()
-                    self.splitContainer?.textView.needsDisplay = true
-                }
-            } else if self.isClearingDisabledPathState {
+            if self.pathResolution.resolvesPathTokens {
+                self.pathResolution.warm(parsed.pathTokens.map(\.token))
+            } else if self.pathResolution.isClearingDisabledState {
                 self.clearDisabledPathState()
             }
             self.scheduleDerivedUIRefresh()
@@ -1665,52 +1668,59 @@ final class DocumentWindowController: NSWindowController {
     @objc private func preferencesDidChange() {
         applyVerticalTabsPreference()
         updateSidebarForWindowWidth()
-        let shouldResolvePathTokens = Preferences.shared.values.resolvePathTokens
-        let pathResolutionChanged = shouldResolvePathTokens != resolvesPathTokens
-        resolvesPathTokens = shouldResolvePathTokens
         refreshThemeResolution()
         applyFocusMode(Preferences.shared.values.focusMode, animated: true)
         applyStatusBarPreference()
         rebuildSiblingScannerIfFoldersChanged()
-        if pathResolutionChanged {
-            refreshPathResolutionPreference(enabled: shouldResolvePathTokens)
+        syncPathResolutionPreference()
+    }
+
+    private func syncPathResolutionPreference() {
+        let changed = pathResolution.setEnabled(Preferences.shared.values.resolvePathTokens)
+        if changed {
+            refreshPathResolutionPreference()
         }
     }
 
-    private func refreshPathResolutionPreference(enabled: Bool) {
-        pathResolver?.invalidate()
+    private func refreshPathResolutionPreference() {
+        pathResolution.invalidateCache()
         for pane in documentPanes {
             pane.textView.invalidatePathExistenceCache()
         }
-        guard enabled else {
+        guard pathResolution.resolvesPathTokens else {
             // The delegate returns neutral/exists while disabled, so this
             // bounded pass removes any missing-path underline without I/O.
-            isClearingDisabledPathState = true
+            pathResolution.beginClearingDisabledState()
             clearDisabledPathState()
             return
         }
-        isClearingDisabledPathState = false
-        pathResolver?.warm(markdownDocument.parsed.pathTokens.map(\.token)) { [weak self] in
-            guard let self, self.resolvesPathTokens else { return }
-            for pane in self.documentPanes {
-                pane.textView.invalidatePathExistenceCache()
-            }
-            self.primaryContainer.textView.refreshPathExistence()
-            self.splitContainer?.textView.needsDisplay = true
+        pathResolution.cancelClearingDisabledState()
+        pathResolution.warm(markdownDocument.parsed.pathTokens.map(\.token))
+    }
+
+    private func refreshPathExistenceAfterWarm() {
+        guard hasLoadedInterface, let primary = primaryContainer else { return }
+        // Split panes share attributed storage. One bounded refresh updates
+        // both without duplicating the attribute walk.
+        for pane in documentPanes {
+            pane.textView.invalidatePathExistenceCache()
         }
+        primary.textView.refreshPathExistence()
+        splitContainer?.textView.needsDisplay = true
     }
 
     private func clearDisabledPathState() {
-        guard !resolvesPathTokens else {
-            isClearingDisabledPathState = false
+        guard !pathResolution.resolvesPathTokens else {
+            pathResolution.cancelClearingDisabledState()
             return
         }
         for pane in documentPanes {
             pane.textView.invalidatePathExistenceCache()
         }
         primaryContainer.textView.refreshPathExistence { [weak self] in
-            guard let self, !self.resolvesPathTokens else { return }
-            self.isClearingDisabledPathState = false
+            guard let self, self.hasLoadedInterface,
+                  !self.pathResolution.resolvesPathTokens else { return }
+            self.pathResolution.cancelClearingDisabledState()
             self.splitContainer?.textView.needsDisplay = true
         }
     }
@@ -1739,7 +1749,7 @@ final class DocumentWindowController: NSWindowController {
         if let splitContainer {
             configureLocalAssetAccess(for: splitContainer.textView, documentURL: newURL)
         }
-        pathResolver = PathResolver(documentURL: newURL)
+        pathResolution.documentRenamed(to: newURL)
         scanner = SiblingScanner(
             documentURL: newURL,
             extraDirectories: Preferences.shared.values.siblingScanDirectories
@@ -2159,7 +2169,7 @@ final class DocumentWindowController: NSWindowController {
             refreshChangeDecorations()
             // The external parse commits asynchronously. Invalidate now; the
             // matching onReparse callback warms the new revision's tokens.
-            pathResolver?.invalidate()
+            pathResolution.invalidateCache()
             scheduleFindRefresh()
             guard !hunks.isEmpty else { return }
             toolbarDocumentIdentityView?.hasExternalChanges = true
@@ -3679,6 +3689,7 @@ final class DocumentWindowController: NSWindowController {
         // A restored document that was never shown has no views, observers or
         // selection state to retire.
         if pendingOpen != nil {
+            pathResolution.unbindSurface()
             NotificationCenter.default.removeObserver(self)
             themeObservation?.cancel()
             return true
@@ -3686,6 +3697,8 @@ final class DocumentWindowController: NSWindowController {
         if primaryContainer == nil {
             // The interface was released while this document was inactive:
             // the model still owns the file, watcher and persisted state.
+            pathResolution.unbindSurface()
+            pathResolution.cancelClearingDisabledState()
             themeObservation?.cancel()
             markdownDocument.close()
             NotificationCenter.default.removeObserver(self)
@@ -3705,6 +3718,8 @@ final class DocumentWindowController: NSWindowController {
         markdownDocument.state.selectionLocation = selection.location
         markdownDocument.state.selectionLength = selection.length
         markdownDocument.state.splitViewEnabled = splitViewContainer != nil
+        pathResolution.unbindSurface()
+        pathResolution.cancelClearingDisabledState()
         markdownDocument.close()
         themeObservation?.cancel()
         NotificationCenter.default.removeObserver(self)

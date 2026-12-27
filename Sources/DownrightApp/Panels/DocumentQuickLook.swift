@@ -120,7 +120,7 @@ extension DocumentWindowController: @preconcurrency QLPreviewPanelDataSource,
         guard let request = QuickLookRequest.resolve(
             target,
             documentURL: markdownDocument.url,
-            pathResolution: { [weak self] token in self?.pathResolver?.resolve(token) },
+            pathResolution: { [weak self] token in self?.pathResolution.resolve(token) },
             fileExists: { FileManager.default.fileExists(atPath: $0.path) }
         ) else { return false }
 
