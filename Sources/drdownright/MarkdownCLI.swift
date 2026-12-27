@@ -43,6 +43,7 @@ public enum MarkdownCLI {
         case watch(WatchOptions, paths: [String])
         case hook(HookOptions)
         case session(SessionOptions)
+        case about(appPath: String?)
         case help
         case version
     }
@@ -144,6 +145,7 @@ public enum MarkdownCLI {
         guard let first = arguments.first else { return .open(OpenOptions(), paths: []) }
         if first == "-h" || first == "--help" { return .help }
         if first == "-v" || first == "--version" { return .version }
+        if first == "--about" { return try parseAbout(Array(arguments.dropFirst())) }
 
         switch first {
         case "read": return try parseRead(Array(arguments.dropFirst()))
@@ -151,6 +153,7 @@ public enum MarkdownCLI {
         case "check": return try parseCheck(Array(arguments.dropFirst()))
         case "outline": return try parseOutline(Array(arguments.dropFirst()))
         case "doctor": return try parseDoctor(Array(arguments.dropFirst()))
+        case "about": return try parseAbout(Array(arguments.dropFirst()))
         case "open": return try parseOpen(Array(arguments.dropFirst()))
         case "notify": return try parseNotify(Array(arguments.dropFirst()))
         case "watch": return try parseWatch(Array(arguments.dropFirst()))
@@ -171,6 +174,7 @@ public enum MarkdownCLI {
           down check [--json] [--target name] [file or folder ...]
           down outline [--json] [file ...]
           down doctor [--json] [--app path]
+          down --about [--app path]
           down notify [--focus] [--dry-run]
           down watch [--focus] [--debounce ms] [file or folder ...]
           down hook [--print | --install | --uninstall] [--scope user|project]
@@ -184,6 +188,8 @@ public enum MarkdownCLI {
           export     Write self-contained HTML to stdout or -o a file
           check      Run health and target checks (exit 1 when findings exist)
           outline    List document headings
+          about      Show the installed app's version, build and Git details
+                     (also available as --about)
           notify     Open the Markdown file named by an agent hook payload on
                      stdin.  Always exits 0 so a hook never blocks the agent.
           watch      Open Markdown files in the background as they change.  The
@@ -207,6 +213,7 @@ public enum MarkdownCLI {
           --review          open in Live mode with the Review panel visible
           -h, --help        show this message
           -v, --version     show the version
+          --about           show the installed app's version, build and Git details
 
         AGENT OPTIONS
           --focus           bring Downright forward (default: stay in background)
@@ -256,6 +263,24 @@ public enum MarkdownCLI {
             index += 1
         }
         return .open(options, paths: paths)
+    }
+
+    private static func parseAbout(_ arguments: [String]) throws -> Action {
+        var appPath: String?
+        var index = 0
+        while index < arguments.count {
+            switch arguments[index] {
+            case "--app":
+                index += 1
+                guard index < arguments.count else { throw ParseError.missingValue("--app") }
+                appPath = arguments[index]
+            case "-h", "--help": return .help
+            case "-v", "--version": return .version
+            default: throw ParseError.unknownOption(arguments[index])
+            }
+            index += 1
+        }
+        return .about(appPath: appPath)
     }
 
     private static func parseDoctor(_ arguments: [String]) throws -> Action {

@@ -465,6 +465,7 @@
 "Full notes" = "完整更新日志";
 "Full width" = "全宽";
 "General" = "通用";
+"Git: %@" = "Git：%@";
 "Go" = "跳转";
 "Go to Line" = "跳转到行";
 "Go to Line…" = "跳转到行…";

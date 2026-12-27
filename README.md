@@ -230,14 +230,18 @@ down export --format html -o out.html README.md
 down check --target github Docs/sample.md # validate a render target
 down watch Docs Notes/plan.md            # watch a folder and one separate file
 down doctor                               # diagnose app, CLI, Quick Look, and updater setup
+down --about                              # show installed app version, build and Git details
 down session save --name Work -o Work.yaml # save current windows as a named YAML session
 down session load Work.yaml               # replace the live windows with that session
 ```
 
 `md` is installed as an alias for `down`. `down doctor --json` emits a
 machine-readable support report without modifying the machine; use
-`down doctor --app path/to/Downright.app` to inspect a development bundle. Run
-`down --help` for every command.
+`down doctor --app path/to/Downright.app` to inspect a development bundle.
+`down --about` (also `down about`) prints the installed app's path, version,
+build and embedded Git commit, branch and date; `down --about --app path`
+inspects a development bundle, and the same Git details appear in
+**Downright → About Downright**. Run `down --help` for every command.
 `--edit`, `--line`, and `--review` also apply when Downright is already running.
 If a request using these options exceeds 256 KiB after encoding, `down` exits
 with an error. Open fewer files at a time.

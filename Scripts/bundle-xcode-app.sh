@@ -62,6 +62,9 @@ xcodebuild \
 
 APP="$ROOT/$SCRATCH/Build/Products/$CONFIGURATION/Downright.app"
 
+echo "==> Embedding Git details"
+"$ROOT/Scripts/embed-git-info.sh" "$APP/Contents/Info.plist"
+
 if [ "$PRODUCTION" != "1" ]; then
     # A development bundle must never poll the public Sparkle channel. Keep the
     # framework linked so the shipped graph is exercised, but remove every

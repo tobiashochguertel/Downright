@@ -181,6 +181,9 @@ jobs:
           set -euo pipefail
           APP=".build-release/Downright.xcarchive/Products/Applications/Downright.app"
           echo "APP=$APP" >> "$GITHUB_ENV"
+          # About Downright and `down --about` report these keys from the
+          # installed bundle; embed before signing seals the Info.plist.
+          Scripts/embed-git-info.sh "$APP/Contents/Info.plist"
           # The archive is universal, so the CLI embedded in it must be too.
           # One slice per architecture, merged with lipo — SwiftPM's own
           # multi-arch build is not usable here; see the note in

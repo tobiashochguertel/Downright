@@ -48,7 +48,6 @@ public enum DownDoctor {
         let output: String
     }
 
-    private static let appName = "Downright.app"
     private static let bundleIdentifier = "com.ezzy.downright"
     private static let previewIdentifier = "com.ezzy.downright.quicklook"
     private static let thumbnailIdentifier = "com.ezzy.downright.thumbnail"
@@ -61,7 +60,7 @@ public enum DownDoctor {
 
     /// Runs every diagnostic without making a repair or asking for a password.
     public static func run(appPath: String? = nil) -> DoctorReport {
-        let app = resolveApp(explicitPath: appPath)
+        let app = DownrightInstallation.resolveApp(explicitPath: appPath)
         guard let app else {
             return DoctorReport(
                 appPath: nil,
@@ -75,7 +74,7 @@ public enum DownDoctor {
             )
         }
 
-        let info = infoDictionary(for: app)
+        let info = DownrightInstallation.infoDictionary(for: app)
         let version = info?["CFBundleShortVersionString"] as? String
         var checks: [DoctorCheck] = []
 
@@ -125,31 +124,6 @@ public enum DownDoctor {
             return false
         }
         return !line.trimmingCharacters(in: .whitespaces).hasPrefix("-")
-    }
-
-    private static func resolveApp(explicitPath: String?) -> URL? {
-        let currentBundle = URL(fileURLWithPath: CommandLine.arguments.first ?? "")
-            .standardizedFileURL
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let candidates = [
-            explicitPath.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) },
-            URL(fileURLWithPath: "/Applications/\(appName)"),
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/\(appName)"),
-            currentBundle.pathExtension == "app" ? currentBundle : nil,
-        ].compactMap { $0 }
-        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
-    }
-
-    private static func infoDictionary(for app: URL) -> [String: Any]? {
-        let infoURL = app.appendingPathComponent("Contents/Info.plist")
-        guard let data = try? Data(contentsOf: infoURL),
-              let object = try? PropertyListSerialization.propertyList(from: data, format: nil),
-              let info = object as? [String: Any] else {
-            return nil
-        }
-        return info
     }
 
     private static func bundleCheck(app: URL, info: [String: Any]?) -> DoctorCheck {

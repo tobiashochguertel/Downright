@@ -254,6 +254,10 @@ if [ "$PRODUCTION" = "1" ]; then
     if echo "$INTERVAL" | grep -Eq '^[0-9]+$' && [ "$INTERVAL" -gt 0 ]; then
         INTERVAL_OK=1
     fi
+    GIT_COMMIT="$(/usr/libexec/PlistBuddy -c "Print :DownrightGitCommit" "$CONTENTS/Info.plist" 2>/dev/null || echo "")"
+    GIT_DATE="$(/usr/libexec/PlistBuddy -c "Print :DownrightGitDate" "$CONTENTS/Info.plist" 2>/dev/null || echo "")"
+    check "$(echo "$GIT_COMMIT" | grep -Eq '^[0-9a-f]{40}$' && echo 1 || echo 0)" "production Git commit recorded in Info.plist"
+    check "$([ -n "$GIT_DATE" ] && echo 1 || echo 0)" "production Git commit date recorded in Info.plist"
     check "$([ "$BUNDLE_ID" = "com.ezzy.downright" ] && echo 1 || echo 0)" "production bundle identifier stable"
     check "$([ "$FEED" = "https://ezzy1630.github.io/Downright/appcast.xml" ] && echo 1 || echo 0)" "production feed URL exact"
     check "$(echo "$KEY" | grep -Eq "$KEY_SHAPE" && echo 1 || echo 0)" "SUPublicEDKey is a 32-byte Ed25519 key"
