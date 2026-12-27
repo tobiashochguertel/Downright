@@ -90,8 +90,15 @@ final class PathResolver {
                 return true
             }
             guard accepted else { return }
-            DispatchQueue.main.async(execute: completion)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isCurrent(requestedGeneration) else { return }
+                completion()
+            }
         }
+    }
+
+    private func isCurrent(_ requestedGeneration: UInt64) -> Bool {
+        lock.withLock { generation == requestedGeneration }
     }
 
     func resolve(_ token: PathToken) -> Resolution {

@@ -171,7 +171,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
     }
 
     func markdownTextView(_ view: MarkdownTextView, didActivatePathToken token: PathToken, at range: NSRange) {
-        guard let resolution = pathResolver?.resolve(token), resolution.exists, let url = resolution.url else { return }
+        guard let resolution = pathResolution.resolve(token), resolution.exists, let url = resolution.url else { return }
         if resolution.isDirectory {
             authorizeLocalEffect(.launchPathOrEditor, target: url) {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
@@ -220,7 +220,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
         guard Preferences.shared.values.resolvePathTokens else { return true }
         // Decoration is a main-thread operation. A cold cache is neutral until
         // the revision-aware background warm completes and refreshes the view.
-        return pathResolver?.cachedResolution(for: token)?.exists ?? true
+        return pathResolution.cachedResolution(for: token)?.exists ?? true
     }
 
     func markdownTextViewShouldHandleSelectionChange(_ view: MarkdownTextView) -> Bool {
@@ -300,7 +300,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
     /// `didActivatePathToken` and the documented missing-path contract.
     @discardableResult
     func openPathTokenInEditor(_ token: PathToken) -> Bool {
-        guard let resolution = pathResolver?.resolve(token),
+        guard let resolution = pathResolution.resolve(token),
               resolution.exists,
               let url = resolution.url else { return false }
         authorizeLocalEffect(.launchPathOrEditor, target: url) {
@@ -313,7 +313,7 @@ extension DocumentWindowController: MarkdownTextViewDelegate {
     /// `openPathTokenInEditor`.
     @discardableResult
     func revealPathTokenInFinder(_ token: PathToken) -> Bool {
-        guard let resolution = pathResolver?.resolve(token),
+        guard let resolution = pathResolution.resolve(token),
               resolution.exists,
               let url = resolution.url else { return false }
         authorizeLocalEffect(.launchPathOrEditor, target: url) {
