@@ -3703,3 +3703,46 @@ todos:
       date: '2026-12-27'
       time: 14:33:11
       timezone: +01:00
+  - id: about-git-details
+    title: Show build Git details in About Downright and down --about
+    description:
+      short: |
+        About Downright shows only the version and build, and down --version
+        prints only the marketing version, so identifying which commit an
+        installed build came from requires inspecting or rebuilding the app.
+      long: |
+        Embed the build commit, branch, commit date and dirty state in the app's
+        Info.plist from the build scripts. Show the commit, branch and date
+        (plus a modified marker when the tree was dirty) in the About Downright
+        window, and add down --about (also down about, optional --app) to print
+        the installed app's version, build and Git details from the terminal.
+        Expected outcome: the About window and one CLI call identify the exact
+        commit and branch the deployed app was built from; builds without Git
+        metadata degrade cleanly.
+    status: todo
+    priority: medium
+    tags: [about, cli, git, release]
+    created:
+      date: "2026-12-27"
+      time: "16:07:37"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Scripts/embed-git-info.sh writes DownrightGitCommit, DownrightGitBranch, DownrightGitDate and DownrightGitDirty into Downright.app/Contents/Info.plist; bundle-app.sh, bundle-xcode-app.sh and the release workflow call it before signing.
+      - About Downright shows the short commit, branch, commit date and a Modified marker for dirty builds; missing metadata degrades cleanly.
+      - down --about [--app path] and down about print the installed app path, version (build) and the same Git details.
+      - Tests cover BuildInfo parsing and formatting, CLI parsing/about output, and About credits; the full source gate passes.
+      - The deployed /Applications/Downright.app and its embedded down CLI report the commit that was deployed.
+    related_files:
+      - Scripts/embed-git-info.sh
+      - Scripts/bundle-app.sh
+      - Scripts/bundle-xcode-app.sh
+      - .github/workflows/release.yml
+      - Sources/drdownright/BuildInfo.swift
+      - Sources/drdownright/MarkdownCLI.swift
+      - Sources/down/main.swift
+      - Sources/DownrightApp/Panels/AboutPanel.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Tests/MarkdownCLITests/BuildInfoTests.swift
+      - Tests/DownrightAppTests/AboutPanelTests.swift

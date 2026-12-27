@@ -3,7 +3,8 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos: []
+      todos:
+        - about-git-details
       wip_limit: 8
     - name: in-progress
       todos: []
