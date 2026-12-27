@@ -1597,7 +1597,8 @@ final class DocumentWindowController: NSWindowController {
         sidebarWidthConstraint?.constant = vertical
             ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : sidebar.expandedWidth)
             : 0
-        secondary.position = openSide == .left ? .right : .left
+        let secondarySide: VerticalTabsPosition = openSide == .left ? .right : .left
+        secondary.position = secondarySide
         secondary.isCollapsed = effectiveSecondarySidebarCollapsed
         secondary.isHidden = !showSecond
         secondary.setExpandedWidth(
@@ -1606,6 +1607,9 @@ final class DocumentWindowController: NSWindowController {
         secondarySidebarWidthConstraint?.constant = showSecond
             ? (effectiveSecondarySidebarCollapsed ? secondary.preferredWidth : secondary.expandedWidth)
             : 0
+        let widgetSettings = SidebarWidgetPreferences.resolved(values.sidebarWidgets)
+        sidebar.configureWidgets(side: openSide, settings: widgetSettings)
+        secondary.configureWidgets(side: secondarySide, settings: widgetSettings)
         // The sidebar no longer dictates the floor: below its own threshold it
         // collapses to the rail, so the window can be half a laptop screen wide.
         window?.minSize = NSSize(width: 520, height: 400)

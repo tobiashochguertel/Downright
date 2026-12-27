@@ -13,6 +13,8 @@ final class SecondarySidebarView: NSView {
             applyStyle()
             toggleButton.contentTintColor = styleSheet.textSecondary
             titleLabel.textColor = styleSheet.textSecondary
+            emptyLabel.textColor = styleSheet.textSecondary
+            widgetHost.styleSheet = styleSheet
         }
     }
 
@@ -21,6 +23,8 @@ final class SecondarySidebarView: NSView {
             guard isCollapsed != oldValue else { return }
             resizeHandle.isHidden = isCollapsed
             titleLabel.isHidden = isCollapsed
+            widgetHost.isCollapsed = isCollapsed
+            updateEmptyState()
             updateToggleButton()
             needsLayout = true
         }
@@ -54,10 +58,12 @@ final class SecondarySidebarView: NSView {
 
     var preferredWidth: CGFloat { isCollapsed ? Self.railWidth : expandedWidth }
 
+    let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
     private let header = NSView()
     private let toggleButton = NSButton()
     private let titleLabel = NSTextField(labelWithString: L10n.tr("Sidebar"))
+    private let emptyLabel = NSTextField(wrappingLabelWithString: L10n.tr("No widgets on this sidebar. Add them in Settings."))
     private let separator = NSView()
     private let resizeHandle = SidebarResizeHandle()
     private var separatorLeading: NSLayoutConstraint!
@@ -67,10 +73,12 @@ final class SecondarySidebarView: NSView {
 
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
+        self.widgetHost = SidebarWidgetHostView(styleSheet: styleSheet)
         super.init(frame: .zero)
         wantsLayer = true
 
         column.orientation = .vertical
+        column.alignment = .width
         column.spacing = 0
         column.detachesHiddenViews = true
         column.translatesAutoresizingMaskIntoConstraints = false
@@ -79,6 +87,15 @@ final class SecondarySidebarView: NSView {
         header.translatesAutoresizingMaskIntoConstraints = false
         header.heightAnchor.constraint(equalToConstant: 36).isActive = true
         column.addArrangedSubview(header)
+        column.addArrangedSubview(widgetHost)
+
+        emptyLabel.font = .systemFont(ofSize: 11)
+        emptyLabel.textColor = styleSheet.textSecondary
+        emptyLabel.alignment = .center
+        emptyLabel.maximumNumberOfLines = 3
+        emptyLabel.preferredMaxLayoutWidth = 180
+        column.addArrangedSubview(emptyLabel)
+        updateEmptyState()
 
         toggleButton.translatesAutoresizingMaskIntoConstraints = false
         toggleButton.isBordered = false
@@ -153,6 +170,21 @@ final class SecondarySidebarView: NSView {
     private func applyStyle() {
         layer?.backgroundColor = styleSheet.surface.cgColor
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
+    }
+
+    /// Applies the resolved widgets assigned to the physical side this
+    /// secondary sidebar occupies.
+    func configureWidgets(
+        side: VerticalTabsPosition,
+        settings: [SidebarWidgetSetting],
+        registry: SidebarWidgetRegistry = .shared
+    ) {
+        widgetHost.configure(settings: settings, side: side, registry: registry)
+        updateEmptyState()
+    }
+
+    private func updateEmptyState() {
+        emptyLabel.isHidden = isCollapsed || widgetHost.hasActiveWidgets
     }
 
     private func updateSeparatorSide() {
