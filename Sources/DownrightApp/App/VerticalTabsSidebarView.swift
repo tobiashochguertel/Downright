@@ -207,15 +207,15 @@ final class VerticalTabsSidebarView: NSView {
     /// Test seam: the persisted set currently driving the headers.
     var collapsedSectionIDsForTesting: Set<String> { collapsedSections }
     func activityCountForTesting(_ sectionID: String) -> Int { sectionActivity[sectionID] ?? 0 }
-    func sectionActivityBadgeForTesting(_ sectionID: String) -> String? {
-        (headers[sectionID] as? ProjectSectionHeaderView)?.activityBadgeValueForTesting
-    }
     /// The project section holding a document, when grouping is on.
     func projectSectionID(containing documentID: ObjectIdentifier) -> String? {
         sections.first { $0.isProject && $0.items.contains { $0.id == documentID } }?.id
     }
 
 #if DEBUG
+    func sectionActivityBadgeForTesting(_ sectionID: String) -> String? {
+        (headers[sectionID] as? ProjectSectionHeaderView)?.activityBadgeValueForTesting
+    }
     var actionButtonTitlesForTesting: [String] {
         actionButtons.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
     }
