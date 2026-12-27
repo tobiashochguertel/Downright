@@ -3,9 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - fix-selection-callback-released-surface-crash
-        - fix-path-warm-completion-released-surface-crash
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -92,5 +90,7 @@ board:
         - compact-opening-order-after-review
         - dual-sidebar-swap-open-documents
         - sidebar-widgets
+        - fix-selection-callback-released-surface-crash
+        - fix-path-warm-completion-released-surface-crash
       started: true
       finished: true

@@ -3599,7 +3599,7 @@ todos:
         Expected outcome: selection callbacks from a released or stale text view are
         dropped, and an external write adopted while the document is inactive
         updates the model without touching released chrome or crashing.
-    status: todo
+    status: done
     priority: high
     tags: [crash, selection, external-write, surfaces, bug]
     created:
@@ -3629,6 +3629,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Earlier guards for released surfaces on validation and breadcrumb scroll
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 14:33:08
+          timezone: +01:00
+        text: 'Fixed on branch fix/selection-callback-released-surface-crash (66103f7, pushed; integrated into fix/path-warm-completion-released-surface-crash aea76ee): released text views now detach from the shared document storage and clear markdownDelegate; selection callbacks require a live pane and status bar; model callbacks are bound to a DocumentInterfaceSession and cleared centrally; top-offset provider reports nil while released so persisted anchors survive. Tests: ReleasedSurfaceCommandTests (selection callback after release, external write while released) and InactiveSurfaceReleaseTests; full source gate passed 1090 tests in 139 suites.'
+    updated:
+      date: '2026-12-27'
+      time: 14:33:10
+      timezone: +01:00
   - id: fix-path-warm-completion-released-surface-crash
     title: Stop the path-token warm completion crashing after a document's surfaces are released
     description:
@@ -3653,7 +3663,7 @@ todos:
         interface is released or rebuilt is a harmless no-op, and the equivalent
         completions created from wireDocument and preference refreshes cannot reach
         a released surface.
-    status: todo
+    status: done
     priority: high
     tags: [crash, paths, surfaces, async, bug]
     created:
@@ -3683,3 +3693,13 @@ todos:
         kind: todo
         relation: relates-to
         title: Earlier guard for released surfaces on the scroll callback
+    comments:
+      - date:
+          date: '2026-12-27'
+          time: 14:33:09
+          timezone: +01:00
+        text: 'Fixed on branch fix/path-warm-completion-released-surface-crash (e7ba51d + merge aea76ee, pushed): extracted DocumentPathResolution owning the resolver, preference state and surface-generation-bound warm updates; release unbinds the surface so stale completions are dropped; PathResolver ignores completions after invalidation and rebuild syncs the preference. Tests: path warm completion after release and coordinator generation coverage in ReleasedSurfaceCommandTests; full source gate passed 1090 tests in 139 suites.'
+    updated:
+      date: '2026-12-27'
+      time: 14:33:11
+      timezone: +01:00
