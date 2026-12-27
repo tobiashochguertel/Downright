@@ -1,11 +1,11 @@
 board:
   columns:
     - name: backlog
-      todos:
-        - fix-path-warm-completion-released-surface-crash
-        - fix-selection-callback-released-surface-crash
-    - name: next
       todos: []
+    - name: next
+      todos:
+        - fix-selection-callback-released-surface-crash
+        - fix-path-warm-completion-released-surface-crash
       wip_limit: 8
     - name: in-progress
       todos: []
