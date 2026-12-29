@@ -48,10 +48,11 @@ enum TabSwitchTrace {
         guard let click = pending else { return }
         pending = nil
         guard click.at.duration(to: .now) < staleAfter else { return }
-        AppLog.timing(
+        PerformanceTrace.measure(
             "tabs",
             "switched source=\(click.source.rawValue) same=\(click.document == activated)",
-            click.at.duration(to: .now)
+            duration: click.at.duration(to: .now),
+            metadata: ["source": click.source.rawValue, "same": click.document == activated ? "true" : "false"]
         )
     }
 

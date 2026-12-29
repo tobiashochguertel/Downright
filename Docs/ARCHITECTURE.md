@@ -247,6 +247,20 @@ public; counts, durations, booleans and byte sizes are sufficient. Slow
 measurements above `AppLog.slowThreshold` are promoted to `SLOW` even when the
 level is `off`, so Release stalls stay visible.
 
+## Performance tracing
+
+`PerformanceTrace` (Sources/DownrightApp/Debugging/PerformanceTrace.swift)
+provides explicit scoped spans for user-visible transitions. Each span carries
+a `LogComponent` path, a stable operation name, optional metadata, an outcome
+and a count, and reports through the component logger (ADR 0003) plus an
+`OSSignposter` interval when the component is enabled. Disabled spans still
+measure with `ContinuousClock` so calls above `AppLog.slowThreshold` promote to
+`SLOW` at level `off`; fast disabled spans emit nothing and create no signpost
+state. Nested spans receive their parent's `PerformanceSpanID` through a
+task-local value, and `PerformanceTrace.measure` records externally started
+durations such as `TabSwitchTrace` and `WindowTrace`. See [ADR 0004](adr/0004-performance-instrumentation-aop-evaluation.md) for the AOP
+evaluation and rules for adding measurements.
+
 ## Document pipeline
 
 ```text
