@@ -11,7 +11,7 @@ final class SecondarySidebarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
             applyStyle()
-            emptyLabel.textColor = styleSheet.textSecondary
+            emptyState.styleSheet = styleSheet
             widgetHost.styleSheet = styleSheet
         }
     }
@@ -68,10 +68,12 @@ final class SecondarySidebarView: NSView {
     }
 
     var preferredWidth: CGFloat { isCollapsed ? collapseStrategy.collapsedWidth : expandedWidth }
+    var addWidgetButtonForTesting: NSButton { emptyState.addButton }
+    var emptyStateIsVisibleForTesting: Bool { !emptyState.isHidden }
 
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
-    private let emptyLabel = NSTextField(wrappingLabelWithString: L10n.tr("No widgets on this sidebar. Add them in Settings."))
+    private let emptyState: SidebarWidgetEmptyStateView
     private let separator = NSView()
     private let resizeHandle = SidebarResizeHandle()
     private var separatorLeading: NSLayoutConstraint!
@@ -82,6 +84,7 @@ final class SecondarySidebarView: NSView {
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
         self.widgetHost = SidebarWidgetHostView(styleSheet: styleSheet)
+        self.emptyState = SidebarWidgetEmptyStateView(styleSheet: styleSheet)
         super.init(frame: .zero)
         wantsLayer = true
 
@@ -94,12 +97,17 @@ final class SecondarySidebarView: NSView {
 
         column.addArrangedSubview(widgetHost)
 
-        emptyLabel.font = .systemFont(ofSize: 11)
-        emptyLabel.textColor = styleSheet.textSecondary
-        emptyLabel.alignment = .center
-        emptyLabel.maximumNumberOfLines = 3
-        emptyLabel.preferredMaxLayoutWidth = 180
-        column.addArrangedSubview(emptyLabel)
+        emptyState.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(emptyState)
+        emptyState.onAddWidget = { [weak self] in self?.presentWidgetPicker() }
+        widgetHost.onActiveWidgetsChange = { [weak self] in self?.updateEmptyState() }
+        NSLayoutConstraint.activate([
+            emptyState.centerXAnchor.constraint(equalTo: centerXAnchor),
+            emptyState.centerYAnchor.constraint(equalTo: centerYAnchor),
+            emptyState.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
+            emptyState.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -18),
+            emptyState.widthAnchor.constraint(lessThanOrEqualToConstant: 200),
+        ])
         updateEmptyState()
 
         separator.wantsLayer = true
@@ -165,8 +173,12 @@ final class SecondarySidebarView: NSView {
     }
 
     private func updateEmptyState() {
-        emptyLabel.isHidden = isCollapsed || widgetHost.hasActiveWidgets
-            || collapseStrategy.hidesSidebarWhenCollapsed
+        emptyState.isHidden = isCollapsed || widgetHost.hasActiveWidgets
+    }
+
+    private func presentWidgetPicker() {
+        guard !isCollapsed, !widgetHost.hasActiveWidgets else { return }
+        widgetHost.presentWidgetPicker(from: emptyState.addButton)
     }
 
     private func updateSeparatorSide() {

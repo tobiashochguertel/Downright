@@ -598,4 +598,153 @@ struct SidebarWidgetTests {
         #expect(plainWidget.rowCountForTesting == 0)
         #expect(plainWidget.emptyMessageForTesting == L10n.tr("No headings"))
     }
+
+    // MARK: - Widget picker, empty state and section headers
+
+    @Test func widgetPickerListsRegisteredWidgetsWithPreviewsAndSelects() throws {
+        let registry = SidebarWidgetRegistry()
+        let picker = SidebarWidgetPickerView(
+            definitions: registry.definitions,
+            activeIDs: [SidebarWidgetSetting.documentStatsID],
+            styleSheet: styles().light,
+            onSelect: { _ in }
+        )
+        #expect(picker.rowTitlesForTesting == [L10n.tr("Document statistics"), L10n.tr("Outline")])
+        #expect(picker.addedFlagsForTesting == [true, false])
+        let definitions = picker.rowDefinitionsForTesting
+        #expect(definitions.allSatisfy { !$0.summary.isEmpty && !$0.previewLines.isEmpty })
+        let preferred = picker.preferredSize
+        #expect(preferred.width == 340 && preferred.height > 120)
+        picker.layoutSubtreeIfNeeded()
+        #expect(picker.rowHeightsForTesting.count == 2)
+        #expect(picker.rowHeightsForTesting.allSatisfy { $0 > 40 })
+
+        var selected: [String] = []
+        let selecting = SidebarWidgetPickerView(
+            definitions: registry.definitions,
+            activeIDs: [],
+            styleSheet: styles().dark,
+            onSelect: { selected.append($0) }
+        )
+        selecting.selectRowForTesting(1)
+        #expect(selected == [SidebarWidgetSetting.outlineID])
+    }
+
+    @Test func emptySidebarOffersAddWidgetPickerAndAddsToThatSide() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update {
+            $0.tabPlacement = .verticalLeading
+            $0.verticalTabsCollapsed = false
+            $0.secondSidebarEnabled = true
+            $0.openDocumentsSidebarPosition = .left
+            $0.secondarySidebarCollapsed = false
+            $0.sidebarWidgets = SidebarWidgetSetting.defaults
+        }
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        let window = try #require(controller.window)
+        window.setContentSize(NSSize(width: 1200, height: 700))
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.verticalTabsSidebar)
+        let secondary = try #require(controller.secondarySidebar)
+        secondary.layoutSubtreeIfNeeded()
+
+        #expect(sidebar.emptyStateIsVisibleForTesting, "the primary sidebar has no documents or widgets yet")
+        #expect(secondary.emptyStateIsVisibleForTesting)
+        let button = secondary.addWidgetButtonForTesting
+        window.layoutIfNeeded()
+        secondary.layoutSubtreeIfNeeded()
+        let buttonFrame = button.convert(button.bounds, to: secondary)
+        #expect(abs(buttonFrame.midX - secondary.bounds.midX) < 2, "the add button is horizontally centered")
+        #expect(buttonFrame.midY > 0 && buttonFrame.midY < secondary.bounds.height)
+        #expect(button.title == L10n.tr("Add Widget"))
+        #expect(button.accessibilityLabel() == L10n.tr("Add Widget"))
+        #expect(button.target != nil && button.action != nil)
+        #expect(abs(secondary.preferredWidth - 220) < 1)
+
+        // The picker uses the secondary sidebar's registry and adds Outline to
+        // the right (secondary) side, then the empty state disappears.
+        let picker = secondary.widgetHost.makeWidgetPickerView()
+        picker.selectRowForTesting(1)
+        #expect(secondary.widgetHost.hasActiveWidgets)
+        #expect(secondary.widgetHost.cardTitlesForTesting == [L10n.tr("Outline")])
+        #expect(!secondary.emptyStateIsVisibleForTesting)
+        let saved = try #require(
+            Preferences.shared.values.sidebarWidgets.first { $0.id == SidebarWidgetSetting.outlineID }
+        )
+        #expect(saved.enabled)
+        #expect(saved.position == .right)
+
+        // A collapsed secondary sidebar and a populated primary sidebar hide
+        // their empty states; collapsing a widget keeps its section header.
+        Preferences.shared.update { $0.secondarySidebarCollapsed = true }
+        controller.applyVerticalTabsPreference()
+        window.layoutIfNeeded()
+        #expect(!secondary.emptyStateIsVisibleForTesting)
+
+        let tokens = [NSObject()]
+        sidebar.update(items: [
+            OpenDocumentsModel.Item(
+                id: ObjectIdentifier(tokens[0]), title: "Doc.md", subtitle: "project",
+                url: URL(fileURLWithPath: "/tmp/doc.md"), isActive: true
+            ),
+        ])
+        #expect(!sidebar.emptyStateIsVisibleForTesting)
+    }
+
+    @Test func sectionHeadersCollapseBodiesAndExposeWidgetActions() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        let registry = SidebarWidgetRegistry(definitions: [
+            stubDefinition("a", title: "Alpha widget"),
+            stubDefinition("b", title: "Beta widget"),
+        ])
+        let settings = [
+            SidebarWidgetSetting(id: "a", enabled: true, position: .left),
+            SidebarWidgetSetting(id: "b", enabled: true, position: .left),
+        ]
+        Preferences.shared.update { $0.sidebarWidgets = settings }
+        let host = SidebarWidgetHostView(styleSheet: styles().light)
+        host.configure(settings: settings, side: .left, registry: registry)
+        host.frame = NSRect(x: 0, y: 0, width: 240, height: host.fittingSize.height)
+        host.layoutSubtreeIfNeeded()
+
+        #expect(host.cardOverflowMenuTitlesForTesting("a") == [
+            L10n.tr("Add Widget…"),
+            L10n.tr("Move %@ up", "Alpha widget"),
+            L10n.tr("Move %@ down", "Alpha widget"),
+            L10n.tr("Remove from Sidebar"),
+        ])
+        #expect(host.cardOverflowMenuEnabledStatesForTesting("a") == [true, false, true, true])
+        #expect(host.cardHeaderIsVisibleForTesting("a") == true)
+        #expect(host.cardWidgetViewIsHiddenForTesting("a") == false)
+
+        let card = try #require(host.cardForTesting("a"))
+        host.layoutSubtreeIfNeeded()
+        let expandedHeight = card.frame.height
+        host.toggleCardSectionForTesting("a")
+        host.frame.size.height = host.fittingSize.height
+        host.layoutSubtreeIfNeeded()
+        #expect(host.cardIsCollapsedForTesting("a") == true)
+        #expect(host.cardHeaderIsVisibleForTesting("a") == true)
+        #expect(host.cardWidgetViewIsHiddenForTesting("a") == true)
+        #expect(card.frame.height < expandedHeight, "collapsing hides the body but keeps the section header")
+        host.toggleCardSectionForTesting("a")
+        host.frame.size.height = host.fittingSize.height
+        host.layoutSubtreeIfNeeded()
+        #expect(host.cardIsCollapsedForTesting("a") == false)
+        #expect(host.cardWidgetViewIsHiddenForTesting("a") == false)
+        #expect(abs(card.frame.height - expandedHeight) < 1)
+
+        host.performCardActionForTesting("a", .moveDown)
+        #expect(host.widgetIDsForTesting == ["b", "a"])
+        host.performCardActionForTesting("a", .remove)
+        #expect(host.widgetIDsForTesting == ["b"])
+        let saved = try #require(
+            Preferences.shared.values.sidebarWidgets.first { $0.id == "a" }
+        )
+        #expect(!saved.enabled)
+        #expect(host.widgetIDsForTesting == ["b"])
+    }
 }
