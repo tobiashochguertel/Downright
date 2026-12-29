@@ -1141,6 +1141,18 @@ final class DocumentWindowController: NSWindowController {
         verticalTabsSidebar.onCollapsedSectionsChange = { ids in
             Preferences.shared.update { $0.verticalSidebarCollapsedSections = ids.sorted() }
         }
+        verticalTabsSidebar.nestedFoldersEnabled =
+            Preferences.shared.values.verticalSidebarNestedFolders
+        verticalTabsSidebar.foldersVisible = Preferences.shared.values.verticalSidebarFoldersVisible
+        verticalTabsSidebar.restoreCollapsedFolders(
+            Set(Preferences.shared.values.verticalSidebarCollapsedFolders)
+        )
+        verticalTabsSidebar.onFoldersVisibleChange = { visible in
+            Preferences.shared.update { $0.verticalSidebarFoldersVisible = visible }
+        }
+        verticalTabsSidebar.onCollapsedFoldersChange = { ids in
+            Preferences.shared.update { $0.verticalSidebarCollapsedFolders = ids.sorted() }
+        }
         verticalTabsSidebar.autoExpandProjectOnOpen =
             Preferences.shared.values.verticalSidebarAutoExpandProjectOnOpen
         verticalTabsSidebar.showsProjectActivityBadges =
@@ -1724,6 +1736,9 @@ final class DocumentWindowController: NSWindowController {
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
         sidebar.documentSortOrder = values.verticalSidebarDocumentSort
         sidebar.restoreCollapsedSections(Set(values.verticalSidebarCollapsedSections))
+        sidebar.nestedFoldersEnabled = values.verticalSidebarNestedFolders
+        sidebar.foldersVisible = values.verticalSidebarFoldersVisible
+        sidebar.restoreCollapsedFolders(Set(values.verticalSidebarCollapsedFolders))
         sidebar.autoExpandProjectOnOpen = values.verticalSidebarAutoExpandProjectOnOpen
         sidebar.showsProjectActivityBadges = values.verticalSidebarProjectActivityBadges
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition

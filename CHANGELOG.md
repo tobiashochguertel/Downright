@@ -56,6 +56,14 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Opt-in nested project folders.** Settings → Projects gains **Show nested
+  project folders** (off by default). When enabled, each project section shows
+  its open documents under a collapsible folder tree derived from their paths
+  relative to the project root; when the feature is on, a folder button in the
+  sidebar action strip switches the folder tree on and off. Folder fold state
+  and the toggle choice persist across launches, root-level documents and
+  Non-project documents stay straightforward, and selection, refresh, drag and
+  context-menu behaviour keep working.
 - **Left and right sidebar header toggles.** The header now has a physical
   sidebar toggle on each side: the left button opens/collapses the left
   sidebar and the mirrored right button opens/collapses the right sidebar

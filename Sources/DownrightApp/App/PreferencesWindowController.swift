@@ -1183,6 +1183,12 @@ enum PreferencesForms {
                             $0.verticalSidebarDocumentSort = DocumentSortOrder.allCases[index]
                         }
                     }),
+            .toggle(L10n.tr("Show nested project folders"),
+                    help: L10n.tr("Show project folders as a collapsible tree inside each project section. Use the sidebar folder action to turn the folder tree on or off."),
+                    get: { Preferences.shared.values.verticalSidebarNestedFolders },
+                    set: { value in
+                        Preferences.shared.update { $0.verticalSidebarNestedFolders = value }
+                    }),
             .toggle(L10n.tr("Expand projects when a document opens"),
                     help: L10n.tr("When a document opens in a folded project, unfold that project section in the vertical sidebar."),
                     get: { Preferences.shared.values.verticalSidebarAutoExpandProjectOnOpen },
