@@ -2401,7 +2401,16 @@ public final class MarkdownTextView: NSTextView {
             if !fullRefresh, previousObject != currentObject {
                 objectRanges += [previousObject, currentObject].compactMap { $0?.range }
             }
-            for objectRange in objectRanges { invalidateObjectFragments(objectRange) }
+            if !objectRanges.isEmpty {
+                let anchor = captureViewportAnchor()
+                for objectRange in objectRanges { invalidateObjectFragments(objectRange) }
+                // A revealed block object has a different height from its
+                // rendered form (a long YAML front matter block, a table, a
+                // diagram). Invalidate the fragments and then let the document
+                // view grow or shrink to the new height; without this the
+                // frame kept the old height and clipped the revealed lines.
+                requestContentResize(.viewport, anchor: anchor)
+            }
         }
         var hidden = baseHiddenRanges
         var revealedForAttributes: [NSRange] = []
@@ -2609,7 +2618,9 @@ public final class MarkdownTextView: NSTextView {
         // from the stale offset.  It feeds only object reveal.
         fragmentContext.caret = nil
         fragmentContext.caretRevealedObject = nil
+        let anchor = captureViewportAnchor()
         invalidateObjectFragments(object.range)
+        requestContentResize(.viewport, anchor: anchor)
     }
 
     /// The block object `FragmentProvider` draws as source for this caret.
