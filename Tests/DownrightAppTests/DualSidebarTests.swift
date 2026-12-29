@@ -95,9 +95,9 @@ struct DualSidebarTests {
             let secondaryIdentity = ObjectIdentifier(secondary)
 
             #expect(x(of: sidebar, in: row) < x(of: documentArea, in: row))
-            #expect(x(of: documentArea, in: row) < x(of: secondary, in: row))
             #expect(abs(sidebar.frame.width - 240) < 1)
-            #expect(abs(secondary.frame.width - SecondarySidebarView.railWidth) < 1)
+            #expect(secondary.isHidden)
+            #expect(secondary.preferredWidth == 0)
 
             Preferences.shared.update { $0.openDocumentsSidebarPosition = .right }
             controller.applyVerticalTabsPreference()
@@ -107,10 +107,10 @@ struct DualSidebarTests {
             #expect(ObjectIdentifier(controller.secondarySidebar) == secondaryIdentity)
             #expect(sidebar.position == .right)
             #expect(secondary.position == .left)
-            #expect(x(of: secondary, in: row) < x(of: documentArea, in: row))
             #expect(x(of: documentArea, in: row) < x(of: sidebar, in: row))
             #expect(abs(sidebar.frame.width - 240) < 1)
-            #expect(abs(secondary.frame.width - SecondarySidebarView.railWidth) < 1)
+            #expect(secondary.isHidden)
+            #expect(secondary.preferredWidth == 0)
             #expect(Preferences.shared.values.verticalTabsSidebarWidth == 240)
             #expect(Preferences.shared.values.secondarySidebarWidth == 170)
             #expect(Preferences.shared.values.verticalTabsCollapsed == false)
@@ -147,7 +147,8 @@ struct DualSidebarTests {
             window.layoutIfNeeded()
             #expect(Preferences.shared.values.secondarySidebarCollapsed)
             #expect(!Preferences.shared.values.verticalTabsCollapsed)
-            #expect(abs(secondary.frame.width - SecondarySidebarView.railWidth) < 1)
+            #expect(secondary.isHidden)
+            #expect(secondary.preferredWidth == 0)
             #expect(abs(sidebar.frame.width - 220) < 1)
 
             sidebar.dragResizeForTesting(by: 30, finished: true)
@@ -167,16 +168,20 @@ struct DualSidebarTests {
             #expect(controller.effectiveSecondarySidebarCollapsed)
             let sidebar = try #require(controller.verticalTabsSidebar)
             let secondary = try #require(controller.secondarySidebar)
-            #expect(abs(sidebar.frame.width - VerticalTabsSidebarView.railWidth) < 1)
-            #expect(abs(secondary.frame.width - SecondarySidebarView.railWidth) < 1)
+            #expect(sidebar.isHidden)
+            #expect(secondary.isHidden)
+            #expect(sidebar.preferredWidth == 0)
+            #expect(secondary.preferredWidth == 0)
             #expect(controller.documentArea.frame.height > 500,
-                    "the document row must fill the window height when both rails collapse")
+                    "the document row must fill the window height when both sidebars collapse")
             #expect(!Preferences.shared.values.verticalTabsCollapsed,
                     "automatic collapse is transient")
 
             resize(controller, width: 1200)
             #expect(!controller.effectiveSidebarCollapsed)
             #expect(!controller.effectiveSecondarySidebarCollapsed)
+            #expect(!sidebar.isHidden)
+            #expect(!secondary.isHidden)
         }
     }
 
@@ -312,12 +317,14 @@ struct DualSidebarTests {
             window.layoutIfNeeded()
             #expect(Preferences.shared.values.secondarySidebarCollapsed)
             #expect(!right.isOn)
-            #expect(abs(controller.secondarySidebar.frame.width - SecondarySidebarView.railWidth) < 1)
+            #expect(controller.secondarySidebar.isHidden)
+            #expect(controller.secondarySidebar.preferredWidth == 0)
 
             right.performClick(nil)
             controller.applyVerticalTabsPreference()
             window.layoutIfNeeded()
             #expect(right.isOn)
+            #expect(!controller.secondarySidebar.isHidden)
 
             left.performClick(nil)
             controller.applyVerticalTabsPreference()

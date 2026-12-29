@@ -56,7 +56,7 @@ struct VerticalTabsTests {
         #expect(saved["verticalTabsPosition"] == nil, "the old side is not written again")
     }
 
-    @Test func aVerticalPlacementAddsTheSidebarAndCollapsingMakesARail() throws {
+    @Test func aVerticalPlacementAddsTheSidebarAndCollapsingHidesIt() throws {
         let previous = Preferences.shared.values
         defer { Preferences.shared.update { $0 = previous } }
         Preferences.shared.update {
@@ -77,8 +77,9 @@ struct VerticalTabsTests {
 
         Preferences.shared.update { $0.verticalTabsCollapsed = true }
         window.layoutIfNeeded()
-        #expect(abs(sidebar.frame.width - sidebar.preferredWidth) < 1)
-        #expect(sidebar.preferredWidth == 46)
+        #expect(sidebar.isHidden)
+        #expect(sidebar.preferredWidth == 0)
+        #expect(abs(sidebar.frame.width) < 1)
     }
 
     @Test func theExpandedSidebarWidthRoundTripsAndStaysInBounds() throws {
@@ -144,10 +145,12 @@ struct VerticalTabsTests {
 
         Preferences.shared.update { $0.verticalTabsCollapsed = true }
         window.layoutIfNeeded()
-        #expect(abs(sidebar.frame.width - 46) < 1)
+        #expect(sidebar.isHidden)
+        #expect(abs(sidebar.frame.width) < 1)
 
         Preferences.shared.update { $0.verticalTabsCollapsed = false }
         window.layoutIfNeeded()
+        #expect(!sidebar.isHidden)
         #expect(abs(sidebar.frame.width - 300) < 1, "expanding returns to the chosen width, not 220")
     }
 
@@ -257,6 +260,8 @@ struct VerticalTabsTests {
         #expect(sidebar.rowCountForTesting == 2)
         #expect(sidebar.preferredWidth == 220)
         sidebar.isCollapsed = true
+        #expect(sidebar.preferredWidth == 0)
+        sidebar.collapseStrategy = SidebarCollapseStrategies.iconRail
         #expect(sidebar.preferredWidth == 46)
     }
 

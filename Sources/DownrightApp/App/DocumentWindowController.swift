@@ -127,6 +127,15 @@ final class DocumentWindowController: NSWindowController {
     weak var toolbarLeftSidebarButton: ToolbarActionButton?
     weak var toolbarRightSidebarButton: ToolbarActionButton?
 
+    /// How a collapsed vertical sidebar is presented. Defaults to fully
+    /// hidden; the icon rail remains selectable as another strategy.
+    var sidebarCollapseStrategy: any SidebarCollapseStrategy = SidebarCollapseStrategies.hidden {
+        didSet {
+            guard sidebarCollapseStrategy.id != oldValue.id else { return }
+            applyVerticalTabsPreference()
+        }
+    }
+
     // Persistent chrome
     let breadcrumbView = BreadcrumbView()
     let densityGutterView = DensityGutterView()
@@ -1704,9 +1713,13 @@ final class DocumentWindowController: NSWindowController {
                 + " second=\(showSecond) openSide=\(openSide.rawValue)"
                 + " rows=\(OpenDocumentsModel.shared.items.count)"
         )
+        let collapseStrategy = sidebarCollapseStrategy
+        sidebar.collapseStrategy = collapseStrategy
+        secondary.collapseStrategy = collapseStrategy
         sidebar.position = openSide
         sidebar.isCollapsed = effectiveSidebarCollapsed
         sidebar.isHidden = !vertical
+            || (effectiveSidebarCollapsed && collapseStrategy.hidesSidebarWhenCollapsed)
         sidebar.groupsByProject = values.groupVerticalTabsByProject
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
         sidebar.documentSortOrder = values.verticalSidebarDocumentSort
@@ -1729,6 +1742,7 @@ final class DocumentWindowController: NSWindowController {
         secondary.position = secondarySide
         secondary.isCollapsed = effectiveSecondarySidebarCollapsed
         secondary.isHidden = !showSecond
+            || (effectiveSecondarySidebarCollapsed && collapseStrategy.hidesSidebarWhenCollapsed)
         secondary.setExpandedWidth(
             SecondarySidebarView.clampedWidth(values.secondarySidebarWidth)
         )

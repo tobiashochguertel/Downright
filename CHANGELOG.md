@@ -14,6 +14,12 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Collapsed sidebars hide completely.** Collapsing a vertical sidebar now
+  removes it from the window instead of leaving the narrow document-icon rail
+  behind, so switching documents means expanding the sidebar again. The
+  collapsed presentation is a strategy: the previous 46-point icon rail remains
+  available as a second implementation, and future collapse UX can be added
+  without branching the sidebar views.
 - **Opt-in compact opening order after viewing.** A Settings switch makes
   looking at an ordered document move it one place earlier and re-index the
   other opening numbers contiguously from 1; it stays off by default.

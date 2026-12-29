@@ -110,11 +110,14 @@ struct SidebarNarrowWindowTests {
             resize(controller, width: 700)
             #expect(controller.effectiveSidebarCollapsed)
             controller.window?.layoutIfNeeded()
-            #expect(abs((sidebar?.frame.width ?? 0) - 46) < 1)
+            #expect(sidebar?.isHidden == true)
+            #expect(sidebar?.preferredWidth == 0)
+            #expect(abs((sidebar?.frame.width ?? 0)) < 1)
 
             resize(controller, width: 900)
             #expect(!controller.effectiveSidebarCollapsed)
             controller.window?.layoutIfNeeded()
+            #expect(sidebar?.isHidden == false)
             #expect(abs((sidebar?.frame.width ?? 0) - 360) < 1,
                     "widening restores the chosen width, not the default")
         }
