@@ -4344,7 +4344,7 @@ todos:
         renders its safe paragraph/line break/link structure and shows the image
         (or its alt text before consent), with no raw HTML tag visible in Document
         view.
-    status: todo
+    status: done
     priority: high
     tags: [render, html, markdown, images]
     created:
@@ -4366,3 +4366,13 @@ todos:
         kind: todo
         relation: relates-to
         title: Existing inline HTML image annotation and heading support
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 23:16:45
+          timezone: +01:00
+        text: 'Implemented on branch feat/render-all-html-tags (fb1875b, merged as e02742d): SafeHTML now accepts the standard presentational vocabulary plus transparent unknown containers and benign attributes; native styling for lists, block quotes, pre/code, mark, del, ins, sub/sup, small/big and hr; block/list/rule display substitutions and ordered starts; Markdown inline formatting kept alongside HTML; code-span HTML excluded from parsing; remote HTML images fall back to alt text until consent and support percentage widths. Unsafe executable HTML, event handlers and unsafe URLs remain literal inert source. Docs/changelog updated; full source gate: 1139 tests in 146 suites (2058 test cases) passed.'
+    updated:
+      date: '2026-12-29'
+      time: 23:16:46
+      timezone: +01:00
