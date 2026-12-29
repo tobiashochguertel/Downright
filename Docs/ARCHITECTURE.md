@@ -258,8 +258,14 @@ measure with `ContinuousClock` so calls above `AppLog.slowThreshold` promote to
 `SLOW` at level `off`; fast disabled spans emit nothing and create no signpost
 state. Nested spans receive their parent's `PerformanceSpanID` through a
 task-local value, and `PerformanceTrace.measure` records externally started
-durations such as `TabSwitchTrace` and `WindowTrace`. See [ADR 0004](adr/0004-performance-instrumentation-aop-evaluation.md) for the AOP
-evaluation and rules for adding measurements.
+durations such as `TabSwitchTrace` and `WindowTrace`. Reader interactions
+instrumented today are sidebar fold/unfold and collapse-all/expand-all
+(`ui.sidebar`), search open/close (`ui.search`), the Tasks panel open/close
+(`panels.tasks`) and the actions overflow menu build/update (`menu.actions`);
+the recorded debug baseline lives in
+[Docs/Benchmarks/2026-12-29/interaction-baseline.md](Benchmarks/2026-12-29/interaction-baseline.md).
+See [ADR 0004](adr/0004-performance-instrumentation-aop-evaluation.md) for the
+AOP evaluation and rules for adding measurements.
 
 ## Document pipeline
 

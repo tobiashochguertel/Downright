@@ -2827,14 +2827,21 @@ final class DocumentWindowController: NSWindowController {
     }
 
     func toggleTaskPanel() {
-        // One floating inspector body owns Tasks, History, Document, and
-        // Search. A second press closes only when Tasks is the active section.
-        if floatingSurface != nil, inspectorHost?.selectedSection == .tasks {
-            closeTaskPanel()
-            return
+        let closing = floatingSurface != nil && inspectorHost?.selectedSection == .tasks
+        PerformanceTrace.span(
+            "panels.tasks",
+            closing ? "close" : "open",
+            metadata: ["trigger": "toggle"]
+        ) {
+            // One floating inspector body owns Tasks, History, Document, and
+            // Search. A second press closes only when Tasks is the active section.
+            if floatingSurface != nil, inspectorHost?.selectedSection == .tasks {
+                closeTaskPanel()
+                return
+            }
+            showInInspector(ensureTaskPanel(), section: .tasks)
+            progressRing.isActive = true
         }
-        showInInspector(ensureTaskPanel(), section: .tasks)
-        progressRing.isActive = true
     }
 
     /// The Tasks body, created once per window. The inspector's tab provider
@@ -2881,12 +2888,14 @@ final class DocumentWindowController: NSWindowController {
     /// Internal, like `closeInspector`, for the closures and tests that reach
     /// for it.
     func closeTaskPanel() {
-        guard taskPanel != nil else { return }
-        // The ring settles first, so the glyph is already un-lit while the
-        // glass pours back up toward the toolbar edge.
-        progressRing.isActive = false
-        closeInspector()
-        refreshToolbarSelectionState()
+        PerformanceTrace.span("panels.tasks", "close", metadata: ["trigger": "close"]) {
+            guard taskPanel != nil else { return }
+            // The ring settles first, so the glyph is already un-lit while the
+            // glass pours back up toward the toolbar edge.
+            progressRing.isActive = false
+            closeInspector()
+            refreshToolbarSelectionState()
+        }
     }
 
 
@@ -3091,6 +3100,10 @@ final class DocumentWindowController: NSWindowController {
     }
 
     func showFindBar(replace: Bool, queryAfterFocus: FindQuery? = nil) {
+        PerformanceTrace.span(
+            "ui.search", "open",
+            metadata: ["presentation": "bar", "replace": replace ? "true" : "false"]
+        ) {
         let previousBar = visibleFindBar
         let selection = selectionForFind()
         let scope = selection ?? (previousBar == nil ? nil : findSelectionScope)
@@ -3186,9 +3199,14 @@ final class DocumentWindowController: NSWindowController {
             }
         }
         refreshToolbarSelectionState()
+        }
     }
 
     func showFindInspector(replace: Bool) {
+        PerformanceTrace.span(
+            "ui.search", "open",
+            metadata: ["presentation": "inspector", "replace": replace ? "true" : "false"]
+        ) {
         let selection = selectionForFind()
         let transferredQuery = searchInspector == nil ? visibleFindBar?.currentQuery : nil
         let previousScope = findSelectionScope
@@ -3218,9 +3236,12 @@ final class DocumentWindowController: NSWindowController {
         inspector.showsReplace = replace
         showInInspector(inspector, section: .search)
         inspector.findBar.focusSearchField()
+        }
     }
 
     func dismissFindBar() {
+        let exitStartedAt = PerformanceTrace.now()
+        let presentation = searchInspector != nil ? "inspector" : "bar"
         cancelSiblingSearch()
         guard let leaving = findBar else { return }
 
@@ -3243,6 +3264,11 @@ final class DocumentWindowController: NSWindowController {
                 leaving,
                 inspector: leavingInspector,
                 generation: generation
+            )
+            PerformanceTrace.measure(
+                "ui.search", "close",
+                duration: exitStartedAt.duration(to: PerformanceTrace.now()),
+                metadata: ["presentation": presentation]
             )
         }
         if activeStyleSheet.reduceMotion || leaving.superview == nil {

@@ -514,16 +514,23 @@ final class VerticalTabsSidebarView: NSView {
     }
 
     private func toggleSection(_ id: String) {
-        if collapsedSections.contains(id) {
-            collapsedSections.remove(id)
-        } else {
-            collapsedSections.insert(id)
+        let collapsing = !collapsedSections.contains(id)
+        PerformanceTrace.span(
+            "ui.sidebar",
+            collapsing ? "fold" : "unfold",
+            metadata: ["section": id]
+        ) {
+            if collapsedSections.contains(id) {
+                collapsedSections.remove(id)
+            } else {
+                collapsedSections.insert(id)
+            }
+            if sectionActivity[id] != nil {
+                sectionActivity[id] = nil
+            }
+            onCollapsedSectionsChange?(collapsedSections)
+            update(items: items)
         }
-        if sectionActivity[id] != nil {
-            sectionActivity[id] = nil
-        }
-        onCollapsedSectionsChange?(collapsedSections)
-        update(items: items)
     }
 
     /// Reorders arranged subviews without removing them from the hierarchy:
@@ -623,20 +630,24 @@ final class VerticalTabsSidebarView: NSView {
 
     /// Folds every rendered project and the Non-project section at once.
     @objc func collapseAllSections() {
-        let ids = Set(sections.map(\.id))
-        guard !ids.isEmpty else { return }
-        collapsedSections.formUnion(ids)
-        onCollapsedSectionsChange?(collapsedSections)
-        update(items: items)
+        PerformanceTrace.span("ui.sidebar", "collapse-all") {
+            let ids = Set(sections.map(\.id))
+            guard !ids.isEmpty else { return }
+            collapsedSections.formUnion(ids)
+            onCollapsedSectionsChange?(collapsedSections)
+            update(items: items)
+        }
     }
 
     /// Unfolds every section, including any persisted folded project that is
     /// not currently rendered.
     @objc func expandAllSections() {
-        guard !collapsedSections.isEmpty else { return }
-        collapsedSections.removeAll()
-        onCollapsedSectionsChange?(collapsedSections)
-        update(items: items)
+        PerformanceTrace.span("ui.sidebar", "expand-all") {
+            guard !collapsedSections.isEmpty else { return }
+            collapsedSections.removeAll()
+            onCollapsedSectionsChange?(collapsedSections)
+            update(items: items)
+        }
     }
 
     @objc private func toggleSortOrder() {

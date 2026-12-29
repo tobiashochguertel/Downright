@@ -708,6 +708,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     }
 
     private func makeOverflowMenu() -> NSMenu {
+        PerformanceTrace.span("menu.actions", "build") {
         let menu = NSMenu(title: L10n.tr("More"))
         menu.delegate = self
 
@@ -746,6 +747,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         exportItem.submenu = export
         menu.addItem(exportItem)
         return menu
+        }
     }
 
     private func sectionHeader(_ title: String) -> NSMenuItem {
@@ -809,6 +811,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        PerformanceTrace.span("menu.actions", "update", metadata: ["items": "\(menu.items.count)"]) {
         MainMenu.refreshKeyEquivalents(in: menu)
         for item in menu.items {
             switch item.identifier?.rawValue {
@@ -821,6 +824,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             }
         }
         updateCommandStates(in: menu)
+        }
     }
 
     private func updateCommandStates(in menu: NSMenu) {
