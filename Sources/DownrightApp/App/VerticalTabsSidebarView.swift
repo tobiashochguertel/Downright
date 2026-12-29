@@ -220,6 +220,9 @@ final class VerticalTabsSidebarView: NSView {
         actionButtons.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
     }
     var actionButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
+    var actionButtonViewsForTesting: [NSButton] {
+        actionButtons.arrangedSubviews.compactMap { $0 as? NSButton }
+    }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
@@ -593,7 +596,7 @@ final class VerticalTabsSidebarView: NSView {
 
         configure(
             collapseAllButton,
-            symbol: "chevron.up.square",
+            symbol: Self.collapseAllSymbol,
             tooltip: L10n.tr("Collapse all projects")
         )
         collapseAllButton.target = self
@@ -601,7 +604,7 @@ final class VerticalTabsSidebarView: NSView {
 
         configure(
             expandAllButton,
-            symbol: "chevron.down.square",
+            symbol: Self.expandAllSymbol,
             tooltip: L10n.tr("Expand all projects")
         )
         expandAllButton.target = self
@@ -662,14 +665,24 @@ final class VerticalTabsSidebarView: NSView {
         onDocumentSortOrderChange?(documentSortOrder)
     }
 
-    private func updateDocumentSortButton() {
-        let symbol: String
-        switch documentSortOrder {
-        case .workspace: symbol = "list.bullet"
-        case .openOrder: symbol = "arrow.up"
-        case .openOrderDescending: symbol = "arrow.down"
-        case .title: symbol = "textformat.abc"
+    static let collapseAllSymbol = "rectangle.compress.vertical"
+    static let expandAllSymbol = "rectangle.expand.vertical"
+
+    static func documentSortSymbol(for order: DocumentSortOrder) -> String {
+        switch order {
+        case .workspace: return "list.bullet"
+        case .openOrder: return "number.square"
+        case .openOrderDescending: return "arrow.down.circle"
+        case .title: return "textformat.abc"
         }
+    }
+
+    static func projectSortActionSymbol(for order: ProjectSortOrder) -> String {
+        order == .alphabetical ? "clock.arrow.circlepath" : "arrow.up.arrow.down"
+    }
+
+    private func updateDocumentSortButton() {
+        let symbol = Self.documentSortSymbol(for: documentSortOrder)
         documentSortButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         let tooltip = L10n.tr("Document order: %@", documentSortOrder.localizedTitle)
         documentSortButton.toolTip = tooltip
@@ -681,7 +694,7 @@ final class VerticalTabsSidebarView: NSView {
     private func updateSortButton() {
         let alphabetical = projectSortOrder == .alphabetical
         sortButton.image = NSImage(
-            systemSymbolName: alphabetical ? "textformat.abc" : "clock.arrow.circlepath",
+            systemSymbolName: Self.projectSortActionSymbol(for: projectSortOrder),
             accessibilityDescription: nil
         )
         let tooltip = alphabetical

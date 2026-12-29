@@ -672,4 +672,46 @@ struct VerticalSidebarProjectTests {
         sidebar.cycleDocumentSortForTesting()
         #expect(reported == .openOrder)
     }
+
+    @Test func actionBarGlyphsAreDistinctAndSemantic() throws {
+        #expect(VerticalTabsSidebarView.collapseAllSymbol == "rectangle.compress.vertical")
+        #expect(VerticalTabsSidebarView.expandAllSymbol == "rectangle.expand.vertical")
+        #expect(VerticalTabsSidebarView.collapseAllSymbol != VerticalTabsSidebarView.expandAllSymbol)
+
+        let documentSymbols = DocumentSortOrder.allCases.map {
+            VerticalTabsSidebarView.documentSortSymbol(for: $0)
+        }
+        #expect(Set(documentSymbols).count == DocumentSortOrder.allCases.count,
+                "each document order needs its own glyph")
+        #expect(!documentSymbols.contains(VerticalTabsSidebarView.collapseAllSymbol))
+        #expect(!documentSymbols.contains(VerticalTabsSidebarView.expandAllSymbol))
+
+        let projectSymbols = ProjectSortOrder.allCases.map {
+            VerticalTabsSidebarView.projectSortActionSymbol(for: $0)
+        }
+        #expect(Set(projectSymbols).count == 2)
+        #expect(Set(documentSymbols).isDisjoint(with: Set(projectSymbols)),
+                "project and document sort must not show the same glyph")
+        #expect(!projectSymbols.contains("textformat.abc"),
+                "alphabetical project sort must not duplicate the Name glyph")
+
+        for symbol in documentSymbols + projectSymbols + [
+            VerticalTabsSidebarView.collapseAllSymbol,
+            VerticalTabsSidebarView.expandAllSymbol,
+        ] {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil,
+                    "\(symbol) must exist")
+        }
+
+        // The sidebar action strip still updates the document sort button's
+        // tooltip/accessibility label for every mode.
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        for order in DocumentSortOrder.allCases {
+            sidebar.documentSortOrder = order
+            let button = try #require(
+                sidebar.actionButtonViewsForTesting.first { $0.toolTip == L10n.tr("Document order: %@", order.localizedTitle) }
+            )
+            #expect(button.accessibilityLabel() == L10n.tr("Document order: %@", order.localizedTitle))
+        }
+    }
 }
