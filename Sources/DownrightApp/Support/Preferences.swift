@@ -130,6 +130,12 @@ final class Preferences {
         /// globally so a project stays folded across document opens, window
         /// rebuilds, crashes and relaunches.
         var verticalSidebarCollapsedSections: [String] = []
+        /// Opt-in: show project documents under their nested folder tree.
+        var verticalSidebarNestedFolders: Bool = false
+        /// Runtime toggle for the nested folder tree (shown when enabled).
+        var verticalSidebarFoldersVisible: Bool = true
+        /// Folder ids (section + relative path) the reader folded.
+        var verticalSidebarCollapsedFolders: [String] = []
         /// Opt-in: when a document opens in a folded project section, unfold
         /// that project instead of keeping it collapsed.
         var verticalSidebarAutoExpandProjectOnOpen: Bool = false
@@ -262,6 +268,9 @@ final class Preferences {
             verticalSidebarProjectSort = get(.verticalSidebarProjectSort, .openedFirst)
             verticalSidebarDocumentSort = get(.verticalSidebarDocumentSort, .workspace)
             verticalSidebarCollapsedSections = get(.verticalSidebarCollapsedSections, [])
+            verticalSidebarNestedFolders = get(.verticalSidebarNestedFolders, false)
+            verticalSidebarFoldersVisible = get(.verticalSidebarFoldersVisible, true)
+            verticalSidebarCollapsedFolders = get(.verticalSidebarCollapsedFolders, [])
             verticalSidebarAutoExpandProjectOnOpen = get(.verticalSidebarAutoExpandProjectOnOpen, false)
             verticalSidebarProjectActivityBadges = get(.verticalSidebarProjectActivityBadges, false)
             compactOpeningOrderAfterViewing = get(.compactOpeningOrderAfterViewing, false)

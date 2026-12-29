@@ -584,6 +584,21 @@ watch callbacks a clear lifecycle and stop them when the document closes.
 Cancel stale parse and render work before applying newer results. Apply results
 only when their document revision still matches the active revision.
 
+## Sidebar project folders
+
+When `groupVerticalTabsByProject` is on, the opt-in `verticalSidebarNestedFolders`
+setting makes each project section render the nested folder tree computed by
+`VerticalSidebarTree.outline(section:collapsedFolders:)`
+(Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift). Folder rows are
+derived from each document's path relative to the project root (resolved
+symlinks, normalized paths), sorted alphabetically before sibling documents;
+depth drives row indentation. Folder fold state persists in
+`verticalSidebarCollapsedFolders` keyed by `sectionID::relativePath`, and the
+sidebar action strip shows a folder toggle (persisted in
+`verticalSidebarFoldersVisible`) whenever the opt-in setting is enabled.
+Turning folders off or disabling grouping restores the flat project list;
+Non-project documents stay flat.
+
 ## Sidebar collapse strategies
 
 `SidebarCollapseStrategy` (Sources/DownrightApp/App/SidebarCollapseStrategy.swift)

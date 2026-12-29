@@ -512,10 +512,16 @@ struct VerticalSidebarProjectTests {
             $0.verticalSidebarRefreshAfterTimer = true
         }
         let rows = PreferencesForms.projectGrouping()
-        // Header, opt-in, project order, document order, auto-expand, activity
-        // badges, compact order, button position, focus, timer, visual, sound,
-        // interval.
-        #expect(rows.count == 13)
+        // Header, opt-in, nested folders, project order, document order,
+        // auto-expand, activity badges, compact order, button position, focus,
+        // timer, visual, sound, interval.
+        #expect(rows.count == 14)
+        #expect(rows.contains {
+            if case .toggle(let title, _, _, _) = $0 {
+                return title == L10n.tr("Show nested project folders")
+            }
+            return false
+        })
         #expect(rows.contains {
             if case .stepper(let title, _, _, _, _, _) = $0 { return title == L10n.tr("Refresh interval") }
             return false

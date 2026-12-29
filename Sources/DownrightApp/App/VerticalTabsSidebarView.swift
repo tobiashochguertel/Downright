@@ -74,6 +74,26 @@ final class VerticalTabsSidebarView: NSView {
     /// Reports a document order chosen in the sidebar so the host persists it.
     var onDocumentSortOrderChange: ((DocumentSortOrder) -> Void)?
 
+    /// Opt-in nested folder tree inside project sections.
+    var nestedFoldersEnabled: Bool = false {
+        didSet {
+            guard nestedFoldersEnabled != oldValue else { return }
+            update(items: items)
+            updateFoldersToggleButton()
+        }
+    }
+    /// Action-bar toggle for showing or hiding the nested folder tree.
+    var foldersVisible: Bool = true {
+        didSet {
+            guard foldersVisible != oldValue else { return }
+            update(items: items)
+            updateFoldersToggleButton()
+        }
+    }
+    var onFoldersVisibleChange: ((Bool) -> Void)?
+    var onCollapsedFoldersChange: ((Set<String>) -> Void)?
+    private var collapsedFolders: Set<String> = []
+
     var actionPosition: SidebarActionPosition = .top {
         didSet {
             guard actionPosition != oldValue else { return }
@@ -147,6 +167,9 @@ final class VerticalTabsSidebarView: NSView {
     private var groupingActive: Bool {
         groupsByProject && (!isCollapsed || collapseStrategy.showsProjectGrouping)
     }
+    private var nestingActive: Bool {
+        groupingActive && nestedFoldersEnabled && foldersVisible
+    }
 
     /// Widgets assigned to this sidebar's physical side, below the action strip
     /// and above the open-document list.
@@ -157,6 +180,7 @@ final class VerticalTabsSidebarView: NSView {
     private let refreshButton = SidebarActionButton()
     private let sortButton = SidebarActionButton()
     private let documentSortButton = SidebarActionButton()
+    private let foldersToggleButton = SidebarActionButton()
     private let collapseAllButton = SidebarActionButton()
     private let expandAllButton = SidebarActionButton()
     private let clearOrderButton = SidebarActionButton()
@@ -255,6 +279,16 @@ final class VerticalTabsSidebarView: NSView {
     func expandAllSectionsForTesting() { expandAllSections() }
     func clearOpeningOrderForTesting() { clearOpeningOrder() }
     var clearOrderButtonIsEnabledForTesting: Bool { clearOrderButton.isEnabled }
+    var foldersButtonIsPresentForTesting: Bool {
+        actionButtons.arrangedSubviews.contains { $0 === foldersToggleButton }
+    }
+    func folderHeaderViewForTesting(_ id: String) -> NSView? { headers[id] }
+    func toggleFolderForTesting(_ id: String) { toggleFolder(id) }
+    func toggleFoldersVisibleForTesting() { toggleFoldersVisible() }
+    var collapsedFolderIDsForTesting: Set<String> { collapsedFolders }
+    func rowIndentationForTesting(_ id: ObjectIdentifier) -> CGFloat? {
+        rows.first { $0.id == id }?.indentationForTesting
+    }
     var documentSortButtonCountForTesting: Int { actionButtons.arrangedSubviews.count }
     func setRowHoveredForTesting(_ id: ObjectIdentifier, _ hovered: Bool) {
         rows.first { $0.id == id }?.setHoveredForTesting(hovered)
@@ -429,6 +463,23 @@ final class VerticalTabsSidebarView: NSView {
             if !items.isEmpty { hasPrimedActivity = true }
         }
 
+        var outlines: [String: [SidebarOutlineEntry]] = [:]
+        var depthByItem: [ObjectIdentifier: Int] = [:]
+        if nestingActive {
+            for section in sections where section.isProject {
+                let entries = VerticalSidebarTree.outline(
+                    section: section,
+                    collapsedFolders: collapsedFolders
+                )
+                outlines[section.id] = entries
+                for entry in entries {
+                    if case .document(let id, let depth, _) = entry {
+                        depthByItem[id] = depth
+                    }
+                }
+            }
+        }
+
         let existing = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var nextRows: [VerticalTabRowView] = []
         nextRows.reserveCapacity(items.count)
@@ -446,9 +497,12 @@ final class VerticalTabsSidebarView: NSView {
                 row.onClose = { [weak self] id in self?.onClose?(id) }
                 row.contextMenuProvider = { [weak self] id in self?.contextMenuProvider?(id) }
             }
-            row.indentation = groupingActive ? 14 : 0
+            row.indentation = groupingActive
+                ? 14 + CGFloat(depthByItem[item.id] ?? 0) * 12
+                : 0
             nextRows.append(row)
         }
+        let rowByID = Dictionary(uniqueKeysWithValues: nextRows.map { ($0.id, $0) })
         let retained = Set(nextRows.map(\.id))
         for row in rows where !retained.contains(row.id) {
             row.widthConstraint?.isActive = false
@@ -479,11 +533,6 @@ final class VerticalTabsSidebarView: NSView {
         var orderedViews: [NSView] = []
         var liveHeaderIDs: Set<String> = []
         if groupingActive {
-            // `sections` and `nextRows` are built from the same flat item order,
-            // so walk them in step. A dictionary keyed by document id would
-            // collapse duplicate ids (defensive: ids identify controllers and
-            // are unique in production) and lose a row.
-            var rowIndex = 0
             for section in sections {
                 liveHeaderIDs.insert(section.id)
                 let header = headers[section.id] ?? makeHeader(for: section)
@@ -495,16 +544,33 @@ final class VerticalTabsSidebarView: NSView {
                     activityCount: showsProjectActivityBadges ? sectionActivity[section.id, default: 0] : 0
                 )
                 orderedViews.append(header)
-                for _ in section.items {
-                    guard rowIndex < nextRows.count else { break }
-                    let row = nextRows[rowIndex]
-                    rowIndex += 1
-                    row.isHidden = collapsed
-                    orderedViews.append(row)
+                let entries = outlines[section.id] ?? section.items.map {
+                    SidebarOutlineEntry.document(id: $0.id, depth: 0, isHiddenByFold: false)
+                }
+                for entry in entries {
+                    switch entry {
+                    case .folder(let folder):
+                        liveHeaderIDs.insert(folder.id)
+                        let folderHeader = headers[folder.id] ?? makeFolderHeader(for: folder)
+                        folderHeader.update(
+                            title: folder.title,
+                            documentCount: folder.documentCount,
+                            isCollapsed: folder.isCollapsed,
+                            activityCount: 0,
+                            indentation: CGFloat(folder.depth) * 12
+                        )
+                        folderHeader.isHidden = collapsed || folder.isHiddenByFold
+                        orderedViews.append(folderHeader)
+                    case .document(let id, let depth, let hiddenByFold):
+                        guard let row = rowByID[id] else { continue }
+                        row.isHidden = collapsed || hiddenByFold
+                        row.indentation = 14 + CGFloat(depth) * 12
+                        orderedViews.append(row)
+                    }
                 }
             }
         } else {
-            nextRows.forEach { $0.isHidden = false }
+            nextRows.forEach { $0.isHidden = false; $0.indentation = 0 }
             orderedViews = nextRows
         }
         for (id, header) in headers where !liveHeaderIDs.contains(id) {
@@ -517,6 +583,19 @@ final class VerticalTabsSidebarView: NSView {
         for button in [refreshButton, sortButton, documentSortButton, collapseAllButton, expandAllButton] {
             button.isHidden = !groupingActive
         }
+        let showsFoldersAction = nestedFoldersEnabled && groupingActive
+        let foldersInStrip = actionButtons.arrangedSubviews.contains { $0 === foldersToggleButton }
+        if showsFoldersAction && !foldersInStrip {
+            actionButtons.insertArrangedSubview(
+                foldersToggleButton,
+                at: min(3, actionButtons.arrangedSubviews.count)
+            )
+        } else if !showsFoldersAction && foldersInStrip {
+            actionButtons.removeArrangedSubview(foldersToggleButton)
+            foldersToggleButton.removeFromSuperview()
+        }
+        foldersToggleButton.isHidden = !showsFoldersAction
+        updateFoldersToggleButton()
         clearOrderButton.isEnabled = items.contains { $0.openOrder > 0 }
         collapseAllButton.isEnabled = !sections.isEmpty
         expandAllButton.isEnabled = !collapsedSections.isEmpty
@@ -550,6 +629,22 @@ final class VerticalTabsSidebarView: NSView {
     func restoreCollapsedSections(_ ids: Set<String>) {
         guard collapsedSections != ids else { return }
         collapsedSections = ids
+        update(items: items)
+    }
+
+    func restoreCollapsedFolders(_ ids: Set<String>) {
+        guard collapsedFolders != ids else { return }
+        collapsedFolders = ids
+        update(items: items)
+    }
+
+    private func toggleFolder(_ id: String) {
+        if collapsedFolders.contains(id) {
+            collapsedFolders.remove(id)
+        } else {
+            collapsedFolders.insert(id)
+        }
+        onCollapsedFoldersChange?(collapsedFolders)
         update(items: items)
     }
 
@@ -602,7 +697,12 @@ final class VerticalTabsSidebarView: NSView {
         actionButtons.translatesAutoresizingMaskIntoConstraints = false
         actionStrip.addSubview(actionButtons)
 
-        func configure(_ button: SidebarActionButton, symbol: String, tooltip: String) {
+        func configure(
+            _ button: SidebarActionButton,
+            symbol: String,
+            tooltip: String,
+            addToStack: Bool = true
+        ) {
             button.translatesAutoresizingMaskIntoConstraints = false
             button.styleSheet = styleSheet
             button.isBordered = false
@@ -613,7 +713,9 @@ final class VerticalTabsSidebarView: NSView {
             button.setAccessibilityLabel(tooltip)
             button.widthAnchor.constraint(equalToConstant: 24).isActive = true
             button.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            actionButtons.addArrangedSubview(button)
+            if addToStack {
+                actionButtons.addArrangedSubview(button)
+            }
         }
 
         configure(refreshButton, symbol: "arrow.clockwise", tooltip: L10n.tr("Refresh"))
@@ -630,6 +732,16 @@ final class VerticalTabsSidebarView: NSView {
         documentSortButton.target = self
         documentSortButton.action = #selector(cycleDocumentSort)
         updateDocumentSortButton()
+
+        configure(
+            foldersToggleButton,
+            symbol: "folder.fill",
+            tooltip: L10n.tr("Hide folders"),
+            addToStack: false
+        )
+        foldersToggleButton.target = self
+        foldersToggleButton.action = #selector(toggleFoldersVisible)
+        updateFoldersToggleButton()
 
         configure(
             collapseAllButton,
@@ -700,6 +812,33 @@ final class VerticalTabsSidebarView: NSView {
         let index = all.firstIndex(of: documentSortOrder) ?? 0
         documentSortOrder = all[(index + 1) % all.count]
         onDocumentSortOrderChange?(documentSortOrder)
+    }
+
+    @objc func toggleFoldersVisible() {
+        let next = !foldersVisible
+        foldersVisible = next
+        onFoldersVisibleChange?(next)
+    }
+
+    private func updateFoldersToggleButton() {
+        foldersToggleButton.image = NSImage(
+            systemSymbolName: foldersVisible ? "folder.fill" : "folder",
+            accessibilityDescription: nil
+        )
+        let tooltip = foldersVisible ? L10n.tr("Hide folders") : L10n.tr("Show folders")
+        foldersToggleButton.toolTip = tooltip
+        foldersToggleButton.setAccessibilityLabel(tooltip)
+    }
+
+    private func makeFolderHeader(for folder: SidebarFolderRow) -> ProjectSectionHeaderView {
+        let header = ProjectSectionHeaderView(sectionID: folder.id, styleSheet: styleSheet)
+        header.onToggle = { [weak self] id in self?.toggleFolder(id) }
+        stack.addArrangedSubview(header)
+        let width = header.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -6)
+        width.isActive = true
+        header.widthConstraint = width
+        headers[folder.id] = header
+        return header
     }
 
     static let collapseAllSymbol = "rectangle.compress.vertical"
@@ -863,6 +1002,14 @@ private final class ProjectSectionHeaderView: NSView {
     var styleSheet: StyleSheet { didSet { applyStyle() } }
     var widthConstraint: NSLayoutConstraint?
     var onToggle: ((String) -> Void)?
+    var chevronLeading: NSLayoutConstraint!
+    var indentation: CGFloat = 0 {
+        didSet {
+            guard indentation != oldValue else { return }
+            chevronLeading?.constant = 8 + indentation
+            needsLayout = true
+        }
+    }
 
     private let chevron = NSImageView()
     private let iconView = NSImageView()
@@ -913,9 +1060,10 @@ private final class ProjectSectionHeaderView: NSView {
         }
         activityBadgeWidth = activityBadge.widthAnchor.constraint(equalToConstant: 0)
         countBadgeWidth = countLabel.widthAnchor.constraint(equalToConstant: 0)
+        chevronLeading = chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 28),
-            chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            chevronLeading,
             chevron.centerYAnchor.constraint(equalTo: centerYAnchor),
             chevron.widthAnchor.constraint(equalToConstant: 10),
             iconView.leadingAnchor.constraint(equalTo: chevron.trailingAnchor, constant: 5),
@@ -940,7 +1088,14 @@ private final class ProjectSectionHeaderView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(title: String, documentCount: Int, isCollapsed: Bool, activityCount: Int = 0) {
+    func update(
+        title: String,
+        documentCount: Int,
+        isCollapsed: Bool,
+        activityCount: Int = 0,
+        indentation: CGFloat = 0
+    ) {
+        self.indentation = indentation
         titleLabel.stringValue = title
         let shownCount = max(0, documentCount)
         countLabel.stringValue = "\(shownCount)"
@@ -1257,6 +1412,7 @@ private final class VerticalTabRowView: NSView {
 
     func clearHoverHighlight() { isHovered = false }
     var badgeTextForTesting: String { orderBadge.stringValue }
+    var indentationForTesting: CGFloat { indentation }
 
 #if DEBUG
     func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }

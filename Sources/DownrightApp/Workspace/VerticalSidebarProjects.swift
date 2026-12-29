@@ -194,3 +194,130 @@ enum VerticalSidebarTree {
         return sorted.map(\.element)
     }
 }
+
+/// One nested folder row in a project section.
+struct SidebarFolderRow: Equatable {
+    let id: String
+    let title: String
+    let relativePath: String
+    let depth: Int
+    let documentCount: Int
+    let isCollapsed: Bool
+    let isHiddenByFold: Bool
+}
+
+/// A display entry in a project section, either a nested folder header or a
+/// document row with its folder depth and whether an ancestor folder is folded.
+enum SidebarOutlineEntry: Equatable {
+    case folder(SidebarFolderRow)
+    case document(id: ObjectIdentifier, depth: Int, isHiddenByFold: Bool)
+}
+
+extension VerticalSidebarTree {
+    static func folderID(sectionID: String, relativePath: String) -> String {
+        sectionID + "::" + relativePath
+    }
+
+    /// Builds the nested folder outline for one project section from each
+    /// document's path relative to the project root. Folders sort before
+    /// documents at each level; child folders and documents keep the section's
+    /// document sort. Non-project sections and flat mode stay flat in the view.
+    static func outline(
+        section: VerticalSidebarSection,
+        collapsedFolders: Set<String> = []
+    ) -> [SidebarOutlineEntry] {
+        final class FolderBuilder {
+            let name: String
+            let path: String
+            var children: [String: FolderBuilder] = [:]
+            var items: [OpenDocumentsModel.Item] = []
+            init(name: String, path: String) {
+                self.name = name
+                self.path = path
+            }
+        }
+
+        let root = FolderBuilder(name: "", path: "")
+        let rootPath = URL(fileURLWithPath: section.id, isDirectory: true)
+            .standardizedFileURL.resolvingSymlinksInPath().path
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+
+        for item in section.items {
+            let components: [String]
+            if let url = item.url, url.isFileURL {
+                let docPath = url.standardizedFileURL.resolvingSymlinksInPath().path
+                if docPath.hasPrefix(prefix) {
+                    let relative = String(docPath.dropFirst(prefix.count))
+                    let parts = relative.split(separator: "/").map(String.init)
+                    components = parts.count > 1 ? Array(parts.dropLast()) : []
+                } else {
+                    components = []
+                }
+            } else {
+                components = []
+            }
+            var node = root
+            var pathParts: [String] = []
+            for component in components {
+                pathParts.append(component)
+                let path = pathParts.joined(separator: "/")
+                if let child = node.children[component] {
+                    node = child
+                } else {
+                    let child = FolderBuilder(name: component, path: path)
+                    node.children[component] = child
+                    node = child
+                }
+            }
+            node.items.append(item)
+        }
+
+        func documentCount(_ node: FolderBuilder) -> Int {
+            node.items.count + node.children.values.reduce(0) { $0 + documentCount($1) }
+        }
+
+        func visit(
+            _ node: FolderBuilder,
+            depth: Int,
+            hiddenAncestor: Bool,
+            into entries: inout [SidebarOutlineEntry]
+        ) {
+            let folders = node.children.values.sorted { lhs, rhs in
+                let comparison = lhs.name.localizedStandardCompare(rhs.name)
+                return comparison == .orderedSame
+                    ? lhs.path < rhs.path
+                    : comparison == .orderedAscending
+            }
+            for folder in folders {
+                let id = folderID(sectionID: section.id, relativePath: folder.path)
+                let collapsed = collapsedFolders.contains(id)
+                entries.append(.folder(SidebarFolderRow(
+                    id: id,
+                    title: folder.name,
+                    relativePath: folder.path,
+                    depth: depth,
+                    documentCount: documentCount(folder),
+                    isCollapsed: collapsed,
+                    isHiddenByFold: hiddenAncestor
+                )))
+                visit(
+                    folder,
+                    depth: depth + 1,
+                    hiddenAncestor: hiddenAncestor || collapsed,
+                    into: &entries
+                )
+            }
+            for item in node.items {
+                entries.append(.document(
+                    id: item.id,
+                    depth: depth,
+                    isHiddenByFold: hiddenAncestor
+                ))
+            }
+        }
+
+        var entries: [SidebarOutlineEntry] = []
+        visit(root, depth: 0, hiddenAncestor: false, into: &entries)
+        return entries
+    }
+}
