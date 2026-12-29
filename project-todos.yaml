@@ -4458,7 +4458,3 @@ todos:
         kind: todo
         relation: relates-to
         title: Existing sidebar widget registry, host and Settings management
-      - target: sidebar-outline-widget
-        kind: todo
-        relation: relates-to
-        title: Built-in Outline widget for active document headings
