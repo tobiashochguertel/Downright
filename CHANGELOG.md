@@ -135,6 +135,11 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **Clearer sidebar action icons.** Collapse All and Expand All use compress and
+  expand glyphs, each document sort mode has a distinct semantic icon, and the
+  `Abc` glyph is no longer duplicated when Name sorting is active for both
+  projects and documents. Project sort shows the action it will perform and
+  its tooltip/localization stay in sync.
 - **No empty band below the header.** The document view no longer reserves a
   14-point blank strip for transient bars when none is showing; the sidebar
   action row and document content now meet the header directly, while conflict
