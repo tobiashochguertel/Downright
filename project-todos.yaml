@@ -4142,3 +4142,45 @@ todos:
       - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+  - id: sidebar-nested-project-folders
+    title: Show sidebar projects with nested folders as an opt-in feature
+    description:
+      short: The grouped sidebar shows each project as one flat list of documents. Add an opt-in setting that shows the project's folder hierarchy as nested, collapsible folders, plus an action-bar button to toggle folder display on and off when the feature is enabled.
+      long: 'Build a nested folder tree for documents inside each project section using their paths relative to the project root, while keeping the existing flat project-grouped sidebar as the default when the option is off. Expose the opt-in preference in the configuration/Settings dialog (default off) and persist it. When enabled, show a toggle button in the sidebar action strip that turns nested folders on/off in the sidebar (switching between the nested folder tree and the flat per-project document list), with current state reflected in the button, tooltip and accessibility label. Nested folders should be collapsible/expandable, remember their fold state (separate from project-section fold state if needed), work for left/right/dual sidebars and the planned collapse strategies, preserve document selection/activation/reordering/context-menu behaviour, sort documents and folders deterministically, and degrade cleanly for Non-project documents (for example by relative path or a flat list). Expected outcome: with the setting enabled the reader can navigate large projects as a folder tree and quickly toggle folders back off from the action bar.'
+    status: todo
+    priority: medium
+    tags:
+      - sidebar
+      - projects
+      - folders
+      - settings
+      - tree
+      - feature
+    created:
+      date: '2026-12-29'
+      time: 16:09:15
+      timezone: +01:00
+    notes: "Acceptance criteria:\n- Opt-in preference (default off) in the Settings/configuration dialog with help text, localization and persistence; toggling it updates existing sidebars immediately.\n- When enabled, project sections render nested folders derived from open documents' relative paths with collapsible/expandable folder rows, deterministic sorting, and documents in the project root still shown correctly.\n- A sidebar action-bar toggle button appears when the feature is enabled and switches nested folders on/off; its icon/tooltip/accessibility label reflect the current state and the choice persists.\n- Folder fold state, project fold state, document selection, activation, reorder/drag, context menu, refresh and session/crash restore keep working; collapsed/rail and dual-sidebar placements remain consistent and accessible.\n- Tests cover tree building (nested, root-level, Non-project, path edge cases), preference/toggle persistence, folding/expanding, action-bar visibility/labels, and row stability across refreshes."
+    related_files:
+      - Sources/DownrightApp/Workspace/VerticalSidebarProjects.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/OpenDocumentsModel.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+      - Docs/ARCHITECTURE.md
+    references:
+      - target: vertical-sidebar-project-tree-model
+        kind: todo
+        relation: relates-to
+        title: Existing project-grouped sidebar tree model
+      - target: persist-sidebar-project-collapse-state
+        kind: todo
+        relation: relates-to
+        title: Persisted project section fold state
+    updated:
+      date: '2026-12-29'
+      time: 16:09:18
+      timezone: +01:00

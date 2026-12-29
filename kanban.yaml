@@ -4,6 +4,7 @@ board:
       todos:
         - sidebar-folder-count-badge
         - sidebar-action-hover-quick-tooltips
+        - sidebar-nested-project-folders
     - name: next
       todos:
         - path-based-component-logging
