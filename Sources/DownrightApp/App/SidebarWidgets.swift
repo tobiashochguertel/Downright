@@ -149,6 +149,15 @@ final class SidebarWidgetHostView: NSStackView {
         }
     }
 
+    /// A fully hidden sidebar suppresses widgets entirely instead of showing
+    /// compact rail items. Internal to the collapse strategy integration.
+    var isSuppressedByCollapse: Bool = false {
+        didSet {
+            guard isSuppressedByCollapse != oldValue else { return }
+            rebuild()
+        }
+    }
+
     private(set) var side: VerticalTabsPosition = .left
     private var registry: SidebarWidgetRegistry = .shared
     private var activeDefinitions: [SidebarWidgetDefinition] = []
@@ -235,7 +244,7 @@ final class SidebarWidgetHostView: NSStackView {
         widgets.removeAll()
         cards.removeAll()
         railItems.removeAll()
-        guard !activeDefinitions.isEmpty else {
+        guard !activeDefinitions.isEmpty, !isSuppressedByCollapse else {
             isHidden = true
             invalidateIntrinsicContentSize()
             return

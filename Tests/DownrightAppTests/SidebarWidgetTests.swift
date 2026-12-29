@@ -275,7 +275,9 @@ struct SidebarWidgetTests {
         let cardFrame = card.convert(card.bounds, to: sidebar)
         #expect(cardFrame.minX >= -1 && cardFrame.maxX <= sidebar.bounds.width + 1)
 
-        // The collapsed 46 pt rail keeps a compact icon with its title.
+        // The selectable icon-rail strategy keeps the collapsed 46 pt rail
+        // with a compact icon and its title.
+        controller.sidebarCollapseStrategy = SidebarCollapseStrategies.iconRail
         Preferences.shared.update { $0.verticalTabsCollapsed = true }
         controller.applyVerticalTabsPreference()
         window.layoutIfNeeded()

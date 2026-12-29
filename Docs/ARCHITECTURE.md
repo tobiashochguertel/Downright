@@ -584,6 +584,21 @@ watch callbacks a clear lifecycle and stop them when the document closes.
 Cancel stale parse and render work before applying newer results. Apply results
 only when their document revision still matches the active revision.
 
+## Sidebar collapse strategies
+
+`SidebarCollapseStrategy` (Sources/DownrightApp/App/SidebarCollapseStrategy.swift)
+owns the collapsed presentation of the vertical sidebars. The default
+`HiddenSidebarCollapseStrategy` reports width 0, hides documents, project
+grouping, the action strip, widgets, separator and resize handle, and removes
+the sidebar from the content row; expanding it from the header restores the
+previous width. `IconRailSidebarCollapseStrategy` preserves the earlier 46 pt
+flat document/widget rail as a selectable alternative. The
+`DocumentWindowController.sidebarCollapseStrategy` property re-applies the
+chosen strategy to both the open-documents and secondary sidebars, and both
+views read width/visibility from the strategy instead of scattering
+collapsed-state branches. Automatic collapse for narrow windows uses the same
+strategy (transiently, without changing the reader's saved collapse choice).
+
 ## Failure handling and tests
 
 Use plain text fallback when decoding or rendering fails. Never overwrite the

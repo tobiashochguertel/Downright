@@ -18,9 +18,18 @@ final class VerticalTabsSidebarView: NSView {
     var isCollapsed: Bool = false {
         didSet {
             guard isCollapsed != oldValue else { return }
-            rows.forEach { $0.isCollapsed = isCollapsed }
-            resizeHandle.isHidden = isCollapsed
-            widgetHost.isCollapsed = isCollapsed
+            applyCollapsePresentation()
+            update(items: items)
+            needsLayout = true
+        }
+    }
+
+    /// How the collapsed state is presented. Defaults to fully hidden so the
+    /// sidebar no longer leaves a document icon rail behind a collapse.
+    var collapseStrategy: any SidebarCollapseStrategy = SidebarCollapseStrategies.hidden {
+        didSet {
+            guard collapseStrategy.id != oldValue.id else { return }
+            applyCollapsePresentation()
             update(items: items)
             needsLayout = true
         }
@@ -136,7 +145,9 @@ final class VerticalTabsSidebarView: NSView {
     /// Test seam for the sound; production plays the system Pop.
     var playRefreshSound: () -> Void = { NSSound(named: "Pop")?.play() }
     private var refreshFeedbackWorkItem: DispatchWorkItem?
-    private var groupingActive: Bool { groupsByProject && !isCollapsed }
+    private var groupingActive: Bool {
+        groupsByProject && (!isCollapsed || collapseStrategy.showsProjectGrouping)
+    }
 
     /// Widgets assigned to this sidebar's physical side, below the action strip
     /// and above the open-document list.
@@ -160,7 +171,7 @@ final class VerticalTabsSidebarView: NSView {
     private var handleLeading: NSLayoutConstraint!
     private var handleTrailing: NSLayoutConstraint!
 
-    var preferredWidth: CGFloat { isCollapsed ? Self.railWidth : expandedWidth }
+    var preferredWidth: CGFloat { isCollapsed ? collapseStrategy.collapsedWidth : expandedWidth }
     var rowCountForTesting: Int { rows.count }
 
     /// Applies the resolved widget settings for the physical side this sidebar
@@ -224,6 +235,9 @@ final class VerticalTabsSidebarView: NSView {
         actionButtons.arrangedSubviews.compactMap { $0 as? NSButton }
     }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
+    var collapseStrategyIDForTesting: String { collapseStrategy.id }
+    var documentListIsVisibleForTesting: Bool { !scrollView.isHidden }
+    var widgetsAreVisibleForTesting: Bool { !widgetHost.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
     func collapseAllSectionsForTesting() { collapseAllSections() }
@@ -331,6 +345,7 @@ final class VerticalTabsSidebarView: NSView {
         ])
         updateSeparatorSide()
         applyStyle()
+        applyCollapsePresentation()
         setAccessibilityRole(.group)
         setAccessibilityLabel(L10n.tr("Open tabs"))
     }
@@ -487,7 +502,7 @@ final class VerticalTabsSidebarView: NSView {
             headers[id] = nil
         }
         reconcileOrder(orderedViews)
-        actionStrip.isHidden = isCollapsed
+        actionStrip.isHidden = isCollapsed && !collapseStrategy.showsActionStrip
         for button in [refreshButton, sortButton, documentSortButton, collapseAllButton, expandAllButton] {
             button.isHidden = !groupingActive
         }
@@ -495,6 +510,17 @@ final class VerticalTabsSidebarView: NSView {
         collapseAllButton.isEnabled = !sections.isEmpty
         expandAllButton.isEnabled = !collapsedSections.isEmpty
         needsLayout = true
+    }
+
+    private func applyCollapsePresentation() {
+        let compactRows = isCollapsed && collapseStrategy.showsDocuments
+        rows.forEach { $0.isCollapsed = compactRows }
+        scrollView.isHidden = isCollapsed && !collapseStrategy.showsDocuments
+        actionStrip.isHidden = isCollapsed && !collapseStrategy.showsActionStrip
+        resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
+        separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
+        widgetHost.isCollapsed = compactRows && collapseStrategy.showsWidgets
+        widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
     }
 
     private func makeHeader(for section: VerticalSidebarSection) -> ProjectSectionHeaderView {

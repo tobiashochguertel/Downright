@@ -21,13 +21,29 @@ final class SecondarySidebarView: NSView {
     var isCollapsed: Bool = false {
         didSet {
             guard isCollapsed != oldValue else { return }
-            resizeHandle.isHidden = isCollapsed
-            titleLabel.isHidden = isCollapsed
-            widgetHost.isCollapsed = isCollapsed
+            applyCollapsePresentation()
             updateEmptyState()
             updateToggleButton()
             needsLayout = true
         }
+    }
+
+    var collapseStrategy: any SidebarCollapseStrategy = SidebarCollapseStrategies.hidden {
+        didSet {
+            guard collapseStrategy.id != oldValue.id else { return }
+            applyCollapsePresentation()
+            updateEmptyState()
+            needsLayout = true
+        }
+    }
+
+    private func applyCollapsePresentation() {
+        resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
+        titleLabel.isHidden = isCollapsed && !collapseStrategy.showsDocuments
+        toggleButton.isHidden = isCollapsed && !collapseStrategy.showsActionStrip
+        separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
+        widgetHost.isCollapsed = isCollapsed && collapseStrategy.showsWidgets
+        widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
     }
 
     var position: VerticalTabsPosition = .left {
@@ -56,7 +72,7 @@ final class SecondarySidebarView: NSView {
         needsLayout = true
     }
 
-    var preferredWidth: CGFloat { isCollapsed ? Self.railWidth : expandedWidth }
+    var preferredWidth: CGFloat { isCollapsed ? collapseStrategy.collapsedWidth : expandedWidth }
 
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
@@ -159,6 +175,7 @@ final class SecondarySidebarView: NSView {
             resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         updateSeparatorSide()
+        applyCollapsePresentation()
         updateToggleButton()
         applyStyle()
         setAccessibilityRole(.group)
@@ -185,6 +202,7 @@ final class SecondarySidebarView: NSView {
 
     private func updateEmptyState() {
         emptyLabel.isHidden = isCollapsed || widgetHost.hasActiveWidgets
+            || collapseStrategy.hidesSidebarWhenCollapsed
     }
 
     private func updateSeparatorSide() {
