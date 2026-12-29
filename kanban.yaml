@@ -1,11 +1,11 @@
 board:
   columns:
     - name: backlog
+      todos: []
+    - name: next
       todos:
         - fix-scrollbar-top-offset
         - sidebar-widget-picker-and-section-headers
-    - name: next
-      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
