@@ -132,11 +132,14 @@ resolves the caret's object per paragraph, as `FragmentProvider` does, so an
 inline payload inside it (math in a table cell) cannot hide it; it records the
 object on every caret presentation and full rebuild, including the return
 from Source Focus, and invalidates every paragraph of the object it enters or
-leaves. Identity is the object's kind and start offset, so typing inside a
-table does not re-render it. A selection made inside the revealed object keeps
-it revealed but never reveals one. Programmatic selection (navigation, history,
-document replacement) retires a reveal it moves away from without revealing
-its destination. A plain click that opens an image keeps the caret on the
+leaves. That transition also requests a content resize, because an object's
+rendered and source forms have different heights and the old frame would clip
+the revealed lines. Identity is the object's kind and start offset, so typing
+inside a table does not re-render it. A selection made inside the revealed
+object keeps it revealed but never reveals one. Programmatic selection
+(navigation, history, document replacement) retires a reveal it moves away
+from without revealing its destination. A plain click that opens an image
+keeps the caret on the
 image's leading edge, so the image stays drawn behind the lightbox;
 Option-click edits it.
 
