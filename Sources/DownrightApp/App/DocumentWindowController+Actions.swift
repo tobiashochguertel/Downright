@@ -405,23 +405,22 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             return item
 
         case Self.verticalTabsItem:
-            let values = Preferences.shared.values
             let button = ToolbarActionButton(
-                symbol: values.tabPlacement == .verticalTrailing ? "sidebar.right" : "sidebar.left",
-                label: L10n.tr("Toggle Vertical Tabs"),
-                help: L10n.tr("Show or collapse the vertical tab sidebar"),
+                symbol: "sidebar.left",
+                label: L10n.tr("Toggle Left Sidebar"),
+                help: L10n.tr("Show or collapse the left sidebar"),
                 target: self,
-                action: #selector(toolbarToggleVerticalTabs(_:))
+                action: #selector(toolbarToggleLeftSidebar(_:))
             )
             button.styleSheet = activeStyleSheet
-            button.isOn = values.tabPlacement.isVertical && !values.verticalTabsCollapsed
-            toolbarVerticalTabsButton = button
+            toolbarLeftSidebarButton = button
+            refreshSidebarToggleButtons()
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = button
             item.isBordered = false
-            item.label = L10n.tr("Vertical Tabs")
+            item.label = L10n.tr("Left Sidebar")
             item.visibilityPriority = .high
-            wireToolbarAction(item, title: L10n.tr("Toggle Vertical Tabs"), action: #selector(toolbarToggleVerticalTabs(_:)))
+            wireToolbarAction(item, title: L10n.tr("Toggle Left Sidebar"), action: #selector(toolbarToggleLeftSidebar(_:)))
             return item
 
         case Self.modeItem:
@@ -459,12 +458,24 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             // for everything behind `···` that control is this button.
             let overflowButton = ToolbarMenuButton(menu: makeOverflowMenu())
             toolbarOverflowButton = overflowButton
+            let rightSidebarButton = ToolbarActionButton(
+                symbol: "sidebar.right",
+                label: L10n.tr("Toggle Right Sidebar"),
+                help: L10n.tr("Show or collapse the right sidebar"),
+                target: self,
+                action: #selector(toolbarToggleRightSidebar(_:)),
+                usesGlassSurface: true
+            )
+            rightSidebarButton.styleSheet = activeStyleSheet
+            toolbarRightSidebarButton = rightSidebarButton
+            refreshSidebarToggleButtons()
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = ToolbarTrailingCluster(views: [
                 activityIndicator,
                 findButton,
                 progressRing,
                 pill,
+                rightSidebarButton,
                 overflowButton,
             ])
             item.isBordered = false
@@ -687,6 +698,14 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         toggleVerticalTabs()
     }
 
+    @objc private func toolbarToggleLeftSidebar(_ sender: Any?) {
+        toggleSidebar(on: .left)
+    }
+
+    @objc private func toolbarToggleRightSidebar(_ sender: Any?) {
+        toggleSidebar(on: .right)
+    }
+
     @objc private func toolbarToggleSourceFocus(_ sender: Any?) {
         changePresentation(to: primaryContainer.textView.sourceFocus == .none ? 1 : 0)
     }
@@ -805,7 +824,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     /// control that opens a panel and then says nothing about it is how a
     /// toolbar stops being trustworthy.
     func refreshToolbarPanelButtons() {
-        toolbarVerticalTabsButton?.styleSheet = activeStyleSheet
+        refreshSidebarToggleButtons()
         toolbarFindButton?.styleSheet = activeStyleSheet
         toolbarFindButton?.isOn = findBar != nil
     }

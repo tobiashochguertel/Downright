@@ -279,4 +279,146 @@ struct DualSidebarTests {
             return false
         })
     }
+
+    @Test func headerSidebarTogglesOpenTheEmptyRightSidebarAndControlEachSide() throws {
+        try withController(configure: {
+            $0.secondSidebarEnabled = false
+            $0.tabPlacement = .verticalLeading
+            $0.verticalTabsCollapsed = false
+            $0.verticalTabsSidebarWidth = 200
+            $0.secondarySidebarWidth = 160
+        }) { controller, window in
+            window.layoutIfNeeded()
+            let left = try #require(controller.toolbarLeftSidebarButton)
+            let right = try #require(controller.toolbarRightSidebarButton)
+            #expect(left.accessibilityLabel() == "Toggle Left Sidebar")
+            #expect(right.accessibilityLabel() == "Toggle Right Sidebar")
+            #expect(left.isOn)
+            #expect(!right.isOn)
+            #expect(controller.secondarySidebar.isHidden)
+
+            right.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.secondSidebarEnabled)
+            #expect(Preferences.shared.values.openDocumentsSidebarPosition == .left)
+            #expect(!controller.secondarySidebar.isHidden)
+            #expect(!Preferences.shared.values.secondarySidebarCollapsed)
+            #expect(abs(controller.secondarySidebar.frame.width - 160) < 1)
+            #expect(right.isOn)
+
+            right.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.secondarySidebarCollapsed)
+            #expect(!right.isOn)
+            #expect(abs(controller.secondarySidebar.frame.width - SecondarySidebarView.railWidth) < 1)
+
+            right.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(right.isOn)
+
+            left.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.verticalTabsCollapsed)
+            #expect(!left.isOn)
+            #expect(!Preferences.shared.values.secondarySidebarCollapsed)
+
+            left.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(!Preferences.shared.values.verticalTabsCollapsed)
+            #expect(left.isOn)
+        }
+    }
+
+    @Test func sideTogglesFollowThePhysicalSideWhenOpenDocumentsMoveRight() throws {
+        try withController(configure: {
+            $0.secondSidebarEnabled = true
+            $0.openDocumentsSidebarPosition = .right
+            $0.verticalTabsCollapsed = false
+            $0.secondarySidebarCollapsed = true
+        }) { controller, window in
+            window.layoutIfNeeded()
+            let left = try #require(controller.toolbarLeftSidebarButton)
+            let right = try #require(controller.toolbarRightSidebarButton)
+            #expect(!left.isOn, "the collapsed left secondary sidebar is not showing")
+            #expect(right.isOn, "the right sidebar hosts the expanded open documents")
+
+            left.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(!Preferences.shared.values.secondarySidebarCollapsed)
+            #expect(left.isOn)
+            #expect(abs(controller.secondarySidebar.frame.width - 220) < 1)
+
+            right.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.verticalTabsCollapsed)
+            #expect(!right.isOn)
+            #expect(left.isOn, "collapsing the right sidebar leaves the left one alone")
+        }
+    }
+
+    @Test func leftToggleOpensTheLeftSidebarWhileDocumentsStayOnTheRight() throws {
+        try withController(configure: {
+            $0.secondSidebarEnabled = false
+            $0.tabPlacement = .verticalTrailing
+            $0.verticalTabsCollapsed = false
+        }) { controller, window in
+            window.layoutIfNeeded()
+            let left = try #require(controller.toolbarLeftSidebarButton)
+            let right = try #require(controller.toolbarRightSidebarButton)
+            let row = try #require(controller.contentRow)
+            #expect(!left.isOn)
+            #expect(right.isOn)
+            #expect(controller.secondarySidebar.isHidden)
+
+            left.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.secondSidebarEnabled)
+            #expect(Preferences.shared.values.openDocumentsSidebarPosition == .right)
+            #expect(!Preferences.shared.values.secondarySidebarCollapsed)
+            #expect(!controller.secondarySidebar.isHidden)
+            #expect(controller.secondarySidebar.position == .left)
+            #expect(controller.verticalTabsSidebar.position == .right)
+            #expect(x(of: controller.secondarySidebar, in: row) < x(of: controller.documentArea, in: row))
+            #expect(x(of: controller.documentArea, in: row) < x(of: controller.verticalTabsSidebar, in: row))
+            #expect(left.isOn)
+            #expect(right.isOn)
+        }
+    }
+
+    @Test func headerSidebarTogglesEnterVerticalPlacementFromHorizontal() throws {
+        try withController(configure: {
+            $0.secondSidebarEnabled = false
+            $0.tabPlacement = .horizontal
+        }) { controller, window in
+            window.layoutIfNeeded()
+            let left = try #require(controller.toolbarLeftSidebarButton)
+            let right = try #require(controller.toolbarRightSidebarButton)
+            #expect(!left.isOn)
+            #expect(!right.isOn)
+
+            right.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.tabPlacement == .verticalTrailing)
+            #expect(!Preferences.shared.values.verticalTabsCollapsed)
+            #expect(right.isOn)
+            #expect(!left.isOn)
+
+            Preferences.shared.update { $0.tabPlacement = .horizontal }
+            controller.applyVerticalTabsPreference()
+            left.performClick(nil)
+            controller.applyVerticalTabsPreference()
+            window.layoutIfNeeded()
+            #expect(Preferences.shared.values.tabPlacement == .verticalLeading)
+            #expect(left.isOn)
+        }
+    }
 }

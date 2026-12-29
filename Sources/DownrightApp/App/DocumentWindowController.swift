@@ -124,7 +124,8 @@ final class DocumentWindowController: NSWindowController {
     private var sidebarHeightConstraint: NSLayoutConstraint?
     private var secondarySidebarHeightConstraint: NSLayoutConstraint?
     private var horizontalTabsBarHeight: NSLayoutConstraint!
-    weak var toolbarVerticalTabsButton: ToolbarActionButton?
+    weak var toolbarLeftSidebarButton: ToolbarActionButton?
+    weak var toolbarRightSidebarButton: ToolbarActionButton?
 
     // Persistent chrome
     let breadcrumbView = BreadcrumbView()
@@ -596,7 +597,8 @@ final class DocumentWindowController: NSWindowController {
         toolbarGlassBand = nil
         toolbarPresentationControl = nil
         toolbarDocumentIdentityView = nil
-        toolbarVerticalTabsButton = nil
+        toolbarLeftSidebarButton = nil
+        toolbarRightSidebarButton = nil
         toolbarFindButton = nil
         toolbarOverflowButton = nil
         updateStatusPill = nil
@@ -1577,6 +1579,79 @@ final class DocumentWindowController: NSWindowController {
         }
     }
 
+    /// Toggles the sidebar on a physical side (left or right of the document).
+    /// With two sidebars enabled each button controls whatever occupies its
+    /// side; with a single sidebar, the side without one opens the secondary
+    /// sidebar so the documents sidebar can stay where the reader placed it.
+    func toggleSidebar(on side: VerticalTabsPosition) {
+        let values = Preferences.shared.values
+        guard values.tabPlacement.isVertical else {
+            Preferences.shared.update {
+                $0.tabPlacement = side == .left ? .verticalLeading : .verticalTrailing
+                $0.verticalTabsCollapsed = false
+            }
+            return
+        }
+        if let surface = sidebarSurface(on: side, values: values) {
+            switch surface {
+            case .openDocuments:
+                Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
+            case .secondary:
+                Preferences.shared.update { $0.secondarySidebarCollapsed.toggle() }
+            }
+            return
+        }
+        // A single sidebar lives on the opposite side. Open an empty second
+        // sidebar on the requested side while keeping documents where they are.
+        Preferences.shared.update {
+            $0.secondSidebarEnabled = true
+            $0.openDocumentsSidebarPosition = side == .left ? .right : .left
+            $0.secondarySidebarCollapsed = false
+        }
+    }
+
+    private enum SidebarSurface {
+        case openDocuments
+        case secondary
+    }
+
+    private func sidebarSurface(
+        on side: VerticalTabsPosition,
+        values: Preferences.Values
+    ) -> SidebarSurface? {
+        guard values.tabPlacement.isVertical else { return nil }
+        if values.secondSidebarEnabled {
+            return values.openDocumentsSidebarPosition == side ? .openDocuments : .secondary
+        }
+        return values.tabPlacement.sidebarPosition == side ? .openDocuments : nil
+    }
+
+    func refreshSidebarToggleButtons() {
+        let values = Preferences.shared.values
+        let vertical = values.tabPlacement.isVertical
+        let openSide: VerticalTabsPosition = values.secondSidebarEnabled
+            ? values.openDocumentsSidebarPosition
+            : values.tabPlacement.sidebarPosition
+        toolbarLeftSidebarButton?.styleSheet = activeStyleSheet
+        toolbarRightSidebarButton?.styleSheet = activeStyleSheet
+        toolbarLeftSidebarButton?.isOn = sidebarIsShowing(on: .left, vertical: vertical, openSide: openSide, values: values)
+        toolbarRightSidebarButton?.isOn = sidebarIsShowing(on: .right, vertical: vertical, openSide: openSide, values: values)
+    }
+
+    private func sidebarIsShowing(
+        on side: VerticalTabsPosition,
+        vertical: Bool,
+        openSide: VerticalTabsPosition,
+        values: Preferences.Values
+    ) -> Bool {
+        guard vertical else { return false }
+        if openSide == side {
+            return !effectiveSidebarCollapsed
+        }
+        guard values.secondSidebarEnabled else { return false }
+        return !effectiveSecondarySidebarCollapsed
+    }
+
     /// Collapses the sidebar while the window is too narrow to hold it, and
     /// expands it again on the way back.
     ///
@@ -1693,10 +1768,7 @@ final class DocumentWindowController: NSWindowController {
                 sidebarHeightConstraint?.isActive = true
             }
         }
-        toolbarVerticalTabsButton?.isOn = vertical && !effectiveSidebarCollapsed
-        toolbarVerticalTabsButton?.setSymbol(
-            openSide == .right ? "sidebar.right" : "sidebar.left"
-        )
+        refreshSidebarToggleButtons()
         horizontalTabsBar?.isHidden = vertical
         horizontalTabsBarHeight?.constant = vertical ? 0 : 32
         updateTabSurfaces()
