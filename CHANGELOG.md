@@ -14,6 +14,11 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Scrollbars span the full pane height.** The vertical scrollers for the
+  sidebar and the document pane now reach the top of their panes instead of
+  starting below the action-strip and breadcrumb lanes; content keeps its
+  existing start position and the scroller thumbs sit flush with the top of
+  their tracks at the top scroll position.
 - **Responsive sidebar action buttons.** Buttons in the sidebar action strip
   now show theme-aware hover/pressed feedback, brighten on hover, and show their
   description in a compact quick tooltip after a short delay instead of waiting

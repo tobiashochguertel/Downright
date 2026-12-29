@@ -175,6 +175,9 @@ final class VerticalTabsSidebarView: NSView {
     /// and above the open-document list.
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
+    private let footerColumn = NSStackView()
+    private var columnTrailingConstraint: NSLayoutConstraint?
+    private var footerTrailingConstraint: NSLayoutConstraint?
     private let actionStrip = NSView()
     private let actionButtons = NSStackView()
     private let refreshButton = SidebarActionButton()
@@ -184,7 +187,7 @@ final class VerticalTabsSidebarView: NSView {
     private let collapseAllButton = SidebarActionButton()
     private let expandAllButton = SidebarActionButton()
     private let clearOrderButton = SidebarActionButton()
-    private let scrollView = NSScrollView()
+    private let scrollView = PaneScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
     private let separator = NSView()
@@ -205,6 +208,7 @@ final class VerticalTabsSidebarView: NSView {
         registry: SidebarWidgetRegistry = .shared
     ) {
         widgetHost.configure(settings: settings, side: side, registry: registry)
+        needsLayout = true
     }
 
     /// Test seam: a point in the row's leading padding, in window coordinates.
@@ -272,6 +276,7 @@ final class VerticalTabsSidebarView: NSView {
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     var collapseStrategyIDForTesting: String { collapseStrategy.id }
     var documentListIsVisibleForTesting: Bool { !scrollView.isHidden }
+    var documentScrollViewForTesting: NSScrollView { scrollView }
     var widgetsAreVisibleForTesting: Bool { !widgetHost.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
@@ -314,23 +319,31 @@ final class VerticalTabsSidebarView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
 
-        column.orientation = .vertical
-        column.alignment = .width
-        column.spacing = 0
-        column.detachesHiddenViews = true
-        column.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(column)
-
-        configureActionStrip()
-        column.addArrangedSubview(actionStrip)
-        column.addArrangedSubview(widgetHost)
-        column.addArrangedSubview(scrollView)
+        for stack in [column, footerColumn] {
+            stack.orientation = .vertical
+            stack.alignment = .width
+            stack.spacing = 0
+            stack.detachesHiddenViews = true
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            stack.wantsLayer = true
+            stack.setContentHuggingPriority(.required, for: .vertical)
+        }
 
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
+        scrollView.automaticallyAdjustsContentInsets = false
         scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scrollView)
+        addSubview(column)
+        addSubview(footerColumn)
+
+        configureActionStrip()
+        column.addArrangedSubview(widgetHost)
+        layoutActionStrip()
+
+        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
 
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -366,11 +379,26 @@ final class VerticalTabsSidebarView: NSView {
         separatorTrailing = separator.trailingAnchor.constraint(equalTo: trailingAnchor)
         handleLeading = resizeHandle.leadingAnchor.constraint(equalTo: leadingAnchor)
         handleTrailing = resizeHandle.trailingAnchor.constraint(equalTo: trailingAnchor)
+        let scrollerLane = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay)
+        let columnTrailing = column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -scrollerLane)
+        let footerTrailing = footerColumn.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -scrollerLane)
+        columnTrailingConstraint = columnTrailing
+        footerTrailingConstraint = footerTrailing
         NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+
             column.leadingAnchor.constraint(equalTo: leadingAnchor),
-            column.trailingAnchor.constraint(equalTo: trailingAnchor),
+            columnTrailing,
             column.topAnchor.constraint(equalTo: topAnchor),
-            column.bottomAnchor.constraint(equalTo: bottomAnchor),
+            column.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+
+            footerColumn.leadingAnchor.constraint(equalTo: leadingAnchor),
+            footerTrailing,
+            footerColumn.bottomAnchor.constraint(equalTo: bottomAnchor),
+            footerColumn.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
 
             documentView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
             documentView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
@@ -398,6 +426,25 @@ final class VerticalTabsSidebarView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
+
+    override func layout() {
+        let lane = isCollapsed
+            ? 0 : NSScroller.scrollerWidth(for: .regular, scrollerStyle: scrollView.scrollerStyle)
+        if columnTrailingConstraint?.constant != -lane {
+            columnTrailingConstraint?.constant = -lane
+            footerTrailingConstraint?.constant = -lane
+        }
+        super.layout()
+        let topInset = column.isHidden ? 0 : min(bounds.height, max(0, column.frame.maxY - bounds.minY))
+        let bottomInset = footerColumn.isHidden
+            ? 0 : min(bounds.height, max(0, bounds.maxY - footerColumn.frame.minY))
+        if abs(scrollView.contentInsets.top - topInset) > 0.5
+            || abs(scrollView.contentInsets.bottom - bottomInset) > 0.5 {
+            scrollView.contentInsets = NSEdgeInsets(
+                top: topInset, left: 0, bottom: bottomInset, right: 0
+            )
+        }
+    }
 
     /// Reuses the row view for a document across changes to its title or
     /// active state. Rebuilding every row during a mouse-down destroyed the
@@ -907,20 +954,26 @@ final class VerticalTabsSidebarView: NSView {
     }
 
     private func layoutActionStrip() {
-        guard column.arrangedSubviews.contains(actionStrip) else { return }
-        column.removeArrangedSubview(actionStrip)
-        column.removeArrangedSubview(scrollView)
-        if actionPosition == .top {
-            column.addArrangedSubview(actionStrip)
-            column.addArrangedSubview(scrollView)
-        } else {
-            column.addArrangedSubview(scrollView)
-            column.addArrangedSubview(actionStrip)
+        if column.arrangedSubviews.contains(actionStrip) {
+            column.removeArrangedSubview(actionStrip)
+            actionStrip.removeFromSuperview()
         }
+        if footerColumn.arrangedSubviews.contains(actionStrip) {
+            footerColumn.removeArrangedSubview(actionStrip)
+            actionStrip.removeFromSuperview()
+        }
+        if actionPosition == .top {
+            column.insertArrangedSubview(actionStrip, at: 0)
+        } else {
+            footerColumn.addArrangedSubview(actionStrip)
+        }
+        needsLayout = true
     }
 
     private func applyStyle() {
         layer?.backgroundColor = styleSheet.surface.cgColor
+        column.layer?.backgroundColor = styleSheet.surface.cgColor
+        footerColumn.layer?.backgroundColor = styleSheet.surface.cgColor
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
         for button in [refreshButton, sortButton, documentSortButton, collapseAllButton, expandAllButton, clearOrderButton] {
             button.styleSheet = styleSheet
