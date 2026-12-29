@@ -198,6 +198,16 @@ the CommonMark "breaks" option: each source line of a paragraph is rendered on
 its own line in the viewer and in HTML/PDF export, instead of being joined with
 spaces. The file is never changed, and explicit hard breaks keep working.
 
+**Render citations and bibliography** in **Settings → Editor** is off by
+default. When enabled, a document's YAML front matter can name
+`bibliography: references.bib` and optionally `csl: ieee.csl` beside the file.
+BibTeX, CSL JSON, and CSL YAML bibliographies are supported, and numeric CSL
+styles render `[@key]`, `[@a; @b]`, and locators as `[1]`, `[2]`, … with a
+reference list below the document. Clicking a numbered citation moves to its
+entry; HTML and PDF export include linked citations and the reference list.
+Source bytes stay exact, and with the switch off `[@key]` remains literal.
+Files resolve only inside the document's own folder.
+
 In **Settings → General**, When the last document closes offers **Show start
 window**, **Quit Downright**, and **Do nothing**. The default remains Show start
 window; closing a document with unsaved changes still offers the normal save

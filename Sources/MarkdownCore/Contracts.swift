@@ -13,6 +13,10 @@ public struct ParseOptions: Sendable {
     public var detectWikilinks: Bool
     public var detectPathTokens: Bool
     public var detectMermaid: Bool
+    /// Parses Pandoc-style bracketed citation groups into the inline AST.
+    /// Rendering still depends on the host enabling citations and supplying a
+    /// bibliography, so parsing this syntax changes no output by itself.
+    public var detectCitations: Bool
     /// Beyond this UTF-16 length the parser stops running the optional
     /// extension passes so very large files still open promptly (§15 Q4).
     public var extensionPassLimit: Int
@@ -24,6 +28,7 @@ public struct ParseOptions: Sendable {
         detectWikilinks: Bool = true,
         detectPathTokens: Bool = true,
         detectMermaid: Bool = true,
+        detectCitations: Bool = true,
         extensionPassLimit: Int = 5_000_000
     ) {
         self.detectFrontMatter = detectFrontMatter
@@ -32,6 +37,7 @@ public struct ParseOptions: Sendable {
         self.detectWikilinks = detectWikilinks
         self.detectPathTokens = detectPathTokens
         self.detectMermaid = detectMermaid
+        self.detectCitations = detectCitations
         self.extensionPassLimit = extensionPassLimit
     }
 
@@ -39,13 +45,15 @@ public struct ParseOptions: Sendable {
     /// Everything off but the structure — used by the thumbnail generator.
     public static let structureOnly = ParseOptions(
         detectFrontMatter: true, detectMath: false, detectCallouts: true,
-        detectWikilinks: false, detectPathTokens: false, detectMermaid: false
+        detectWikilinks: false, detectPathTokens: false, detectMermaid: false,
+        detectCitations: false
     )
     /// Lean parse for the optional workspace index: headings, front matter,
     /// and both markdown / wiki links — no math, mermaid, or path tokens.
     public static let workspaceIndex = ParseOptions(
         detectFrontMatter: true, detectMath: false, detectCallouts: false,
-        detectWikilinks: true, detectPathTokens: false, detectMermaid: false
+        detectWikilinks: true, detectPathTokens: false, detectMermaid: false,
+        detectCitations: false
     )
 }
 

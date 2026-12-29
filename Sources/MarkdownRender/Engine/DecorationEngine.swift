@@ -32,6 +32,17 @@ public struct DecorationResult: Sendable {
 public final class DecorationEngine {
     public var rendersPlantUML = false
 
+    /// Resolved citation text for the current document. Setting it drops the
+    /// block program cache because cached attributes can carry citation
+    /// decoration. Nil leaves `[@key]` spans as ordinary literal text.
+    public var citationResolution: CitationResolution? {
+        didSet {
+            guard citationResolution != oldValue else { return }
+            programCache.removeAll(keepingCapacity: true)
+            programSeen.removeAll(keepingCapacity: true)
+        }
+    }
+
     // MARK: Configuration
 
     /// Assigning always rebuilds the derived styles and drops the cache.
@@ -946,6 +957,20 @@ public final class DecorationEngine {
                     attributes[.font] = blockFont.withSize(blockFont.pointSize * 0.62)
                 }
                 apply(attributes, to: span.range, state: &state)
+            case .citation:
+                // Only the attribute carrier lives on the source range; the
+                // visible `[1]` comes from the display substitution. When the
+                // host has not resolved a bibliography, the source stays plain.
+                guard !discardsTypography,
+                      let display = citationResolution?.group(atSourceRange: span.range) else { break }
+                apply([
+                    .drCitation: display.keys.joined(separator: "\n"),
+                    .foregroundColor: styleSheet.link,
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                    .underlineColor: styleSheet.link.withAlphaComponent(
+                        styleSheet.increaseContrast ? 0.75 : 0.35
+                    ),
+                ], to: span.range, state: &state)
             case .inlineHTML:
                 apply([.foregroundColor: styleSheet.textFaint], to: span.range, state: &state)
             case .text, .softBreak, .lineBreak:
@@ -1279,6 +1304,7 @@ public final class DecorationEngine {
         // which the range-shifted recorder cannot resolve.  Rare enough that
         // skipping the cache for those paragraphs costs nothing measurable.
         guard !Self.containsInlineMath(block.inlines) else { return nil }
+        guard !Self.containsCitation(block.inlines) else { return nil }
         let key = ProgramKey(hash: block.subtreeHash, kind: BlockStyleFactory.kindCode(block.content),
                              listDepth: context.listDepth, quoteDepth: context.quoteDepth,
                              length: block.range.length, task: context.task,
@@ -1331,6 +1357,14 @@ public final class DecorationEngine {
         for span in spans {
             if case .inlineMath = span.kind { return true }
             if containsInlineMath(span.children) { return true }
+        }
+        return false
+    }
+
+    private static func containsCitation(_ spans: [InlineSpan]) -> Bool {
+        for span in spans {
+            if case .citation = span.kind { return true }
+            if containsCitation(span.children) { return true }
         }
         return false
     }

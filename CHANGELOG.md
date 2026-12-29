@@ -40,6 +40,15 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Opt-in numbered citations and bibliography.** Settings → Editor gains
+  **Render citations and bibliography**, off by default. With YAML front matter
+  `bibliography:` (BibTeX `.bib`, CSL JSON `.json`, or CSL YAML) and optional
+  `csl:` naming a numeric CSL style inside the document's folder, `[@key]`,
+  multi-citation groups and locators render as `[1]`, `[2]`, … with a generated
+  reference list below the document. Inline click moves to the matching entry;
+  HTML and PDF export include linked citations and references. Source bytes are
+  never changed, reads stay local to the document folder, and with the switch
+  off every document stays literal. Quick Look keeps the source syntax.
 - **Build details are visible.** **About Downright** now shows the Git commit,
   branch and commit date of the installed build (and a Modified marker when the
   tree had uncommitted changes). `down --about` (also `down about`) prints the

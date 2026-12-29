@@ -288,6 +288,7 @@ struct VisualDebuggerModel: Sendable {
         case .inlineMath: "inline math"
         case .pathToken: "path token"
         case .footnoteReference: "footnote reference"
+        case .citation: "citation"
         case .softBreak: "soft break"
         case .lineBreak: "line break"
         case .inlineHTML: "inline HTML"

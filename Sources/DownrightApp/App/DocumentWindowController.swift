@@ -385,6 +385,39 @@ final class DocumentWindowController: NSWindowController {
         AppTheme.styleSheet(theme: theme, appearance: appearance)
     }
 
+    let citationLoader = CitationLibraryLoader()
+    var citationResolution: CitationResolution?
+
+    /// Current citation resolution for the open document, or nil when the
+    /// opt-in setting is off or no bibliography covers the document's path.
+    func currentCitationResolution() -> CitationResolution? {
+        guard Preferences.shared.values.renderCitations else { return nil }
+        return citationLoader.resolution(
+            for: markdownDocument.parsed,
+            documentURL: markdownDocument.url ?? pendingOpen?.url
+        )
+    }
+
+    /// Re-resolves citations after open, reparse, a settings change, or a
+    /// split pane rebuild. Panes share one resolution value.
+    func refreshCitationResolution() {
+        let resolution = currentCitationResolution()
+        citationResolution = resolution
+        for pane in documentPanes where pane.textView.citationResolution != resolution {
+            pane.textView.citationResolution = resolution
+        }
+    }
+
+    /// Computes the reparse's resolution before the view commits it, so
+    /// decoration sees the new numbering without a second whole-document pass.
+    func stageCitationResolutionForReparse() {
+        let resolution = currentCitationResolution()
+        citationResolution = resolution
+        for pane in documentPanes {
+            pane.textView.stageCitationResolution(resolution)
+        }
+    }
+
     private var renderConfiguration: MarkdownRenderConfiguration {
         MarkdownRenderConfiguration(
             showInvisibles: Preferences.shared.values.showInvisibles,
@@ -615,6 +648,7 @@ final class DocumentWindowController: NSWindowController {
         view.foldedHeadingSlugs = markdownDocument.state.foldedHeadings
         applyMode(mode)
         applyRenderConfiguration()
+        refreshCitationResolution()
         view.update(document: parsed, dirty: .wholesale)
         let sourceLength = markdownDocument.storage.length
         let location = min(max(0, markdownDocument.state.selectionLocation), sourceLength)
@@ -740,6 +774,7 @@ final class DocumentWindowController: NSWindowController {
         OpenDocumentsModel.shared.refresh()
         applyMode(requestedMode)
         applyRenderConfiguration()
+        refreshCitationResolution()
         primaryContainer.textView.zoomLevel = markdownDocument.state.zoomLevel
         primaryContainer.textView.foldedHeadingSlugs = markdownDocument.state.foldedHeadings
         // The full initial tree is ready before the first decoration.
@@ -1389,9 +1424,11 @@ final class DocumentWindowController: NSWindowController {
             if controller.splitContainer != nil {
                 for pane in controller.documentPanes { pane.textView.prepareForSharedDocumentUpdate() }
             }
+            controller.stageCitationResolutionForReparse()
             primary.textView.update(document: parsed, dirty: dirty)
             controller.splitContainer?.textView.update(document: parsed, dirty: dirty)
             controller.synchronizePanes(from: primary.textView)
+            controller.refreshCitationResolution()
             if controller.pathResolution.resolvesPathTokens {
                 controller.pathResolution.warm(parsed.pathTokens.map(\.token))
             } else if controller.pathResolution.isClearingDisabledState {
@@ -1696,6 +1733,7 @@ final class DocumentWindowController: NSWindowController {
         applyStatusBarPreference()
         rebuildSiblingScannerIfFoldersChanged()
         syncPathResolutionPreference()
+        refreshCitationResolution()
     }
 
     private func syncPathResolutionPreference() {

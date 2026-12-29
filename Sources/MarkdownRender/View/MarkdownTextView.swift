@@ -168,6 +168,7 @@ public final class MarkdownTextView: NSTextView {
             // back to the theme width and the container would re-centre on the
             // next layout, which makes the left rail jump on Document↔Source.
             rebuildEverything()
+            updateCitationFooterLayout()
             requestContentResize(.viewport, anchor: anchor)
             setSourceSelectedRanges(selection)
             restoreViewport(to: anchor)
@@ -253,6 +254,7 @@ public final class MarkdownTextView: NSTextView {
             } else {
                 restyleAttributesPreservingGeometry()
             }
+            updateCitationFooterLayout()
             requestContentResize(.viewport, anchor: anchor)
         }
     }
@@ -401,6 +403,56 @@ public final class MarkdownTextView: NSTextView {
             refreshInlineImages()
         }
     }
+    private var storedCitationResolution: CitationResolution?
+    /// Host-resolved citations for the current document. Nil leaves `[@key]`
+    /// literal. The render layer never reads bibliography files itself.
+    public var citationResolution: CitationResolution? {
+        get { storedCitationResolution }
+        set {
+            guard newValue != storedCitationResolution else { return }
+            storedCitationResolution = newValue
+            engine.citationResolution = newValue
+            citationDecorationNeedsRefresh = false
+            let anchor = captureViewportAnchor()
+            if updateGeneration > 0 { rebuildEverything() }
+            updateCitationFooterLayout()
+            requestContentResize(.viewport, anchor: anchor)
+        }
+    }
+
+    private var citationDecorationNeedsRefresh = false
+
+    private func citationDecorationSignature(_ resolution: CitationResolution?) -> Int {
+        var hasher = Hasher()
+        if let resolution {
+            for group in resolution.groups {
+                hasher.combine(group.displayText)
+                hasher.combine(group.keys.joined(separator: "\u{1F}"))
+                hasher.combine(group.missingKeys.joined(separator: "\u{1F}"))
+            }
+            for entry in resolution.entries {
+                hasher.combine(entry.key)
+                hasher.combine(entry.text)
+            }
+        }
+        return hasher.finalize()
+    }
+
+    /// Stages a resolution immediately before the host calls `update(document:dirty:)`.
+    /// The upcoming parse commit already rebuilds display maps and dirty
+    /// blocks, so no second wholesale decoration pass is needed. A change in
+    /// rendered wording still forces the next commit to refresh attributes so
+    /// a citation that turned back into literal prose cannot keep link colour.
+    public func stageCitationResolution(_ resolution: CitationResolution?) {
+        guard resolution != storedCitationResolution else { return }
+        let previous = citationDecorationSignature(storedCitationResolution)
+        storedCitationResolution = resolution
+        engine.citationResolution = resolution
+        if citationDecorationSignature(resolution) != previous {
+            citationDecorationNeedsRefresh = true
+        }
+    }
+
     private var installedPlantUMLRenderer: PlantUMLRendering?
     public var plantUMLRenderer: PlantUMLRendering? {
         get { installedPlantUMLRenderer }
@@ -458,6 +510,7 @@ public final class MarkdownTextView: NSTextView {
         }
     }
     private let inlineImages = InlineImageContext()
+    private let citationFooterView = CitationFooterView()
     private var animationOverlays: [ImagePlaybackAnchor: AnimatedImagePlaybackView] = [:]
     private var imagePlaybackIntent: Set<ImagePlaybackAnchor> = []
     private var imagePresentationGeneration = 0
@@ -887,6 +940,9 @@ public final class MarkdownTextView: NSTextView {
         fragmentProvider = FragmentProvider(context: fragmentContext)
         markdownLayoutManager.delegate = fragmentProvider
         fragmentContext.textView = self
+        citationFooterView.attach(to: self)
+        citationFooterView.isHidden = true
+        addSubview(citationFooterView)
 
         isVerticallyResizable = true
         isHorizontallyResizable = false
@@ -1043,6 +1099,8 @@ public final class MarkdownTextView: NSTextView {
         parsedDocument = source.parsedDocument
         firstUnparsedSourceEdit = source.firstUnparsedSourceEdit
         installedRemoteImageLoader = source.remoteImageLoader
+        storedCitationResolution = source.citationResolution
+        engine.citationResolution = storedCitationResolution
         installedPlantUMLRenderer = source.plantUMLRenderer
         fragmentContext.plantUMLRenderer = installedPlantUMLRenderer
         engine.rendersPlantUML = installedPlantUMLRenderer != nil
@@ -1176,7 +1234,9 @@ public final class MarkdownTextView: NSTextView {
         let isWholesaleUpdate = isInitialUpdate || dirty.isWholesale
         let refreshesPresentation = pendingPresentationRefresh
         pendingPresentationRefresh = false
-        let isFullRefresh = isWholesaleUpdate || refreshesPresentation
+        let citationDecorationChanged = citationDecorationNeedsRefresh
+        citationDecorationNeedsRefresh = false
+        let isFullRefresh = isWholesaleUpdate || refreshesPresentation || citationDecorationChanged
         let decorationDirty: DirtySet = isFullRefresh ? .wholesale : dirty
         let dirtyScopes = isFullRefresh ? [] : sourceScopes(for: dirty)
         parsedDocument = document
@@ -1667,6 +1727,74 @@ public final class MarkdownTextView: NSTextView {
         max(frame.width, (textContainer?.size.width ?? 0) + 2 * textContainerInset.width)
     }
 
+    // MARK: - Citation bibliography footer
+
+    private var citationFooterWidth: CGFloat {
+        max(1, (textContainer?.size.width ?? styleSheet.measureWidth) - RenderMetrics.codeBleed)
+    }
+
+    private func citationFooterHeight(forWidth width: CGFloat) -> CGFloat {
+        guard mode != .source, let resolution = citationResolution, !resolution.entries.isEmpty else {
+            return 0
+        }
+        let height = citationFooterView.configure(
+            resolution: resolution, styleSheet: styleSheet, width: width
+        )
+        guard height > 0 else { return 0 }
+        return height + styleSheet.lineHeight * 1.8
+    }
+
+    private func updateCitationFooterLayout() {
+        let width = citationFooterWidth
+        let height: CGFloat
+        if mode != .source, citationResolution != nil {
+            height = citationFooterView.configure(
+                resolution: citationResolution, styleSheet: styleSheet, width: width
+            )
+        } else {
+            height = 0
+        }
+        guard height > 0 else {
+            citationFooterView.isHidden = true
+            return
+        }
+        let origin = textContainerOrigin
+        let used = textLayoutManager?.usageBoundsForTextContainer.maxY ?? 0
+        let gap = styleSheet.lineHeight * 1.8
+        citationFooterView.frame = NSRect(
+            x: origin.x,
+            y: origin.y + used + gap,
+            width: width,
+            height: height
+        )
+        citationFooterView.isHidden = false
+        citationFooterView.needsDisplay = true
+    }
+
+    @discardableResult
+    func revealCitation(keys: [String]) -> Bool {
+        guard !citationFooterView.isHidden,
+              let scrollView = enclosingScrollView else { return false }
+        for key in keys {
+            guard let entry = citationFooterView.rect(forKey: key) else { continue }
+            let inView = citationFooterView.convert(entry, to: self)
+            let visibleHeight = scrollView.contentView.bounds.height
+            guard visibleHeight > 0 else { return false }
+            let maxY = max(0, frame.height - visibleHeight)
+            let targetY = min(max(0, inView.midY - visibleHeight / 2), maxY)
+            scrollView.contentView.scroll(to: NSPoint(
+                x: scrollView.contentView.bounds.origin.x,
+                y: targetY
+            ))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            return true
+        }
+        return false
+    }
+
+    var citationFooterFrameForTesting: NSRect { citationFooterView.frame }
+    var citationFooterIsHiddenForTesting: Bool { citationFooterView.isHidden }
+
     private enum ContentLayoutScope {
         case viewport
         case document
@@ -1722,26 +1850,40 @@ public final class MarkdownTextView: NSTextView {
         }
         if exceedsEagerLayoutBudget {
             let viewportHeight = enclosingScrollView?.contentView.bounds.height ?? 0
+            let footerHeight = citationFooterHeight(forWidth: citationFooterWidth)
+            let footerBottomPad = footerHeight > 0 ? styleSheet.lineHeight * 2 : 0
             let estimated = max(
                 viewportHeight,
                 CGFloat(max(1, paragraphIndex.starts.count)) * styleSheet.lineHeight
-                    + textContainerInset.height * 2 + viewportHeight * 0.40
+                    + textContainerInset.height * 2 + footerHeight + footerBottomPad + viewportHeight * 0.40
             )
-            guard abs(frame.height - estimated) > 0.5 else { return }
+            guard abs(frame.height - estimated) > 0.5 else {
+                updateCitationFooterLayout()
+                return
+            }
             if preservingReadingPosition, estimated < frame.height, viewportIsPinnedToBottom, !applyingPendingShrinkRepair {
                 deferShrinkRepair()
                 return
             }
             setFrameSize(NSSize(width: frameWidthContainingText, height: estimated),
                          preservingReadingPosition: preservingReadingPosition && estimated < frame.height)
+            updateCitationFooterLayout()
             return
         }
         layoutManager.ensureLayout(for: layoutManager.documentRange)
 
         let used = layoutManager.usageBoundsForTextContainer
         let viewportHeight = enclosingScrollView?.contentView.bounds.height ?? 0
-        let height = max(used.maxY + textContainerInset.height + viewportHeight * 0.40, viewportHeight)
-        guard abs(frame.height - height) > 0.5 else { return }
+        let footerHeight = citationFooterHeight(forWidth: citationFooterWidth)
+        let footerBottomPad = footerHeight > 0 ? styleSheet.lineHeight * 2 : 0
+        let height = max(
+            used.maxY + textContainerInset.height + footerHeight + footerBottomPad + viewportHeight * 0.40,
+            viewportHeight
+        )
+        guard abs(frame.height - height) > 0.5 else {
+            updateCitationFooterLayout()
+            return
+        }
         // Never shrink the document under the reader's hands without an anchor.
         // The repair path below deliberately bypasses this guard only after it
         // has captured the source position that must survive the clamp.
@@ -1750,6 +1892,7 @@ public final class MarkdownTextView: NSTextView {
             return
         }
         setFrameSize(NSSize(width: frameWidthContainingText, height: height), preservingReadingPosition: preservingReadingPosition && height < frame.height)
+        updateCitationFooterLayout()
     }
 
     private func deferShrinkRepair() {
@@ -1833,18 +1976,24 @@ public final class MarkdownTextView: NSTextView {
         )
         layoutManager.ensureLayout(for: viewportBounds)
 
+        let footerHeight = citationFooterHeight(forWidth: citationFooterWidth)
+        let footerBottomPad = footerHeight > 0 ? styleSheet.lineHeight * 2 : 0
         let estimated = CGFloat(max(1, paragraphIndex.starts.count)) * styleSheet.lineHeight
-            + textContainerInset.height * 2 + viewportHeight * 0.40
+            + textContainerInset.height * 2 + footerHeight + footerBottomPad + viewportHeight * 0.40
         let used = layoutManager.usageBoundsForTextContainer.maxY
-            + textContainerInset.height + viewportHeight * 0.40
+            + textContainerInset.height + footerHeight + footerBottomPad + viewportHeight * 0.40
         // Content-anchored only.  A `visible.maxY`-based term overshoots at the
         // document's end: with the caret pinned to the bottom it grows the frame
         // by another viewport fraction, and the next document-scope repair
         // (scrollRepair / lineCount) shrinks it back — clamping the clip view and
         // dropping the whole page under the user's hands on every keystroke.
         let height = max(frame.height, estimated, used, viewportHeight)
-        guard height - frame.height > 0.5 else { return }
+        guard height - frame.height > 0.5 else {
+            updateCitationFooterLayout()
+            return
+        }
         setFrameSize(NSSize(width: frameWidthContainingText, height: height))
+        updateCitationFooterLayout()
     }
 
     /// Schedules a height pass. Structural updates run now. Semantic parse
@@ -2019,6 +2168,7 @@ public final class MarkdownTextView: NSTextView {
         inlineImages.displayScale = window?.backingScaleFactor ?? 2
         inlineImages.imageDidArrive = { [weak self] in self?.scheduleInlineImageRefresh() }
         inlineImages.animatedItems.removeAll(keepingCapacity: true)
+        let currentStorage = textStorage
         let maps = PresentationMaps.base(
             document: document,
             engine: engine,
@@ -2027,10 +2177,16 @@ public final class MarkdownTextView: NSTextView {
             excluding: sourceFocus.range,
             reflowHardWrappedParagraphs: configuration.reflowHardWrappedParagraphs,
             preserveSoftLineBreaks: configuration.preserveSoftLineBreaks,
-            text: (textStorage?.string ?? "") as NSString,
+            text: (currentStorage?.string ?? "") as NSString,
             paragraphIndex: paragraphIndex,
             inlineImages: inlineImages,
-            joinsHTMLParagraphs: true
+            joinsHTMLParagraphs: true,
+            citationResolution: citationResolution,
+            citationFont: { range in
+                guard let storage = currentStorage, storage.length > 0 else { return nil }
+                let index = min(max(0, range.location), storage.length - 1)
+                return storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont
+            }
         )
         baseHiddenRanges = maps.hidden
         hardWrapRanges = maps.hardWrapRanges

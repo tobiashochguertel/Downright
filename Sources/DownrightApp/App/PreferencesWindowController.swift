@@ -1700,6 +1700,12 @@ enum PreferencesForms {
             .toggle(L10n.tr("Focus mode on open"), help: L10n.tr("Hide the surrounding chrome and panels for a single-column writing surface."),
                     get: { Preferences.shared.values.focusMode },
                     set: { value in Preferences.shared.update { $0.focusMode = value } }),
+            .section(L10n.tr("Citations")),
+            .toggle(L10n.tr("Render citations and bibliography"),
+                    help: L10n.tr("Read bibliography and csl paths from YAML front matter, show [@key] as numbered citations, and draw a reference list at the end. Off leaves every document literal. Paths resolve only inside the document’s folder."),
+                    get: { Preferences.shared.values.renderCitations },
+                    set: { value in Preferences.shared.update { $0.renderCitations = value } }),
+            .note(L10n.tr("Use front matter such as bibliography: references.bib and csl: ieee.csl. Bibliography files may be BibTeX (.bib), CSL JSON (.json), or CSL YAML (.yaml/.yml); numeric CSL styles are supported.")),
             .choice(L10n.tr("Default mode"), help: L10n.tr("How a document looks when you open it."),
                     options: RenderMode.userFacingModes.map(L10n.renderModeTitle),
                     get: {

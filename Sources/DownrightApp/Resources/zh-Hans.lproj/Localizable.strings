@@ -1304,3 +1304,7 @@
 "Move %@ up" = "上移 %@";
 "Move %@ down" = "下移 %@";
 "No widgets on this sidebar. Add them in Settings." = "此侧边栏没有小组件。请在设置中添加。";
+"Citations" = "引用";
+"Render citations and bibliography" = "渲染引用与参考文献";
+"Read bibliography and csl paths from YAML front matter, show [@key] as numbered citations, and draw a reference list at the end. Off leaves every document literal. Paths resolve only inside the document’s folder." = "从 YAML 前置元数据读取 bibliography 与 csl 路径，将 [@key] 显示为编号引用，并在文末绘制参考文献列表。关闭时所有文档保持原样。路径仅在文档所在文件夹内解析。";
+"Use front matter such as bibliography: references.bib and csl: ieee.csl. Bibliography files may be BibTeX (.bib), CSL JSON (.json), or CSL YAML (.yaml/.yml); numeric CSL styles are supported." = "使用例如 bibliography: references.bib 与 csl: ieee.csl 的前置元数据。参考文献文件可以是 BibTeX（.bib）、CSL JSON（.json）或 CSL YAML（.yaml/.yml）；支持数字编号类 CSL 样式。";
