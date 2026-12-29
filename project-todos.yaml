@@ -3761,7 +3761,7 @@ todos:
     description:
       short: The document count at the end of each project/folder header is plain faint text and does not draw attention like a macOS Dock app badge. Show it as a small red circular count badge so active folders are easier to spot.
       long: 'Apply a compact red circular/pill count badge (like the macOS Dock/Mail unread badge) to project/folder headers in the vertical sidebar, including the Non-project bucket, using the existing document count. Decide whether zero/muted counts stay subtle and how the badge interacts with the existing opt-in project-activity badge (`sidebar-project-activity-badge`) so two red badges do not collide or read as duplicates. Keep the fold chevron, title and activity semantics intact. Expected outcome: folder document counts read as clear, theme-aware, accessible badges (compact in narrow states) and update immediately as documents open/close/move.'
-    status: todo
+    status: done
     priority: medium
     tags:
       - sidebar
@@ -3790,6 +3790,16 @@ todos:
         kind: file
         relation: relates-to
         title: ProjectSectionHeaderView countLabel and activityBadge
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:44:36
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-folder-count-badge (9857e7f, merged as 63fe6d9): project/folder header counts render as red Dock-style badge using calloutDanger with white text, accessibility label includes open document count, optional activity badge uses accent so badges are distinct; localized string and tests added.'
+    updated:
+      date: '2026-12-29'
+      time: 17:44:39
+      timezone: +01:00
   - id: path-based-component-logging
     title: Add path-based component logging with per-component configuration
     description:
@@ -4113,7 +4123,7 @@ todos:
     description:
       short: Sidebar action strip buttons lack a hover effect and their help tooltips take too long to appear. Make the controls feel interactive and explain themselves promptly.
       long: "Give the sidebar action strip buttons (Refresh, project sort, document sort, Collapse All, Expand All, clear opening order) a consistent hover/pressed background and quick help-tag/tooltip response, following the toolbar's hover plate/motion language and Reduce Motion/theme tokens. Investigate AppKit tooltip delay (`NSView.toolTip` / `.help` tracking) and implement a prompt hover tooltip or accessible description without blocking clicks or stealing focus; ensure hidden/disabled states and 46 pt rail behavior remain correct. Expected outcome: moving over a sidebar action immediately shows subtle hover feedback, and its description appears promptly and accurately."
-    status: todo
+    status: done
     priority: low
     tags:
       - sidebar
@@ -4132,6 +4142,16 @@ todos:
       - DESIGN.md
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
       - Tests/DownrightAppTests/ToolbarGlyphCentringTests.swift
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:44:36
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-action-hover-quick-tooltips (0533ca6, merged as ee08eca): added SidebarActionButton with theme-aware hover/pressed feedback, prompt nonactivating help popover (0.18s delay), live tooltip updates on state changes and tests.'
+    updated:
+      date: '2026-12-29'
+      time: 17:44:39
+      timezone: +01:00
   - id: header-sidebar-toggle-buttons
     title: Add a right-side header button for the secondary sidebar and keep both side toggles working
     description:
@@ -4215,7 +4235,7 @@ todos:
     description:
       short: The grouped sidebar shows each project as one flat list of documents. Add an opt-in setting that shows the project's folder hierarchy as nested, collapsible folders, plus an action-bar button to toggle folder display on and off when the feature is enabled.
       long: 'Build a nested folder tree for documents inside each project section using their paths relative to the project root, while keeping the existing flat project-grouped sidebar as the default when the option is off. Expose the opt-in preference in the configuration/Settings dialog (default off) and persist it. When enabled, show a toggle button in the sidebar action strip that turns nested folders on/off in the sidebar (switching between the nested folder tree and the flat per-project document list), with current state reflected in the button, tooltip and accessibility label. Nested folders should be collapsible/expandable, remember their fold state (separate from project-section fold state if needed), work for left/right/dual sidebars and the planned collapse strategies, preserve document selection/activation/reordering/context-menu behaviour, sort documents and folders deterministically, and degrade cleanly for Non-project documents (for example by relative path or a flat list). Expected outcome: with the setting enabled the reader can navigate large projects as a folder tree and quickly toggle folders back off from the action bar.'
-    status: todo
+    status: done
     priority: medium
     tags:
       - sidebar
@@ -4250,14 +4270,20 @@ todos:
         title: Persisted project section fold state
     updated:
       date: '2026-12-29'
-      time: 16:09:18
+      time: 17:44:38
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:44:37
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-nested-project-folders (a8662f6, merged as 40532fa): opt-in Settings toggle Show nested project folders, VerticalSidebarTree.outline nested folder model with relative paths/counts/depths, persisted collapsed folders and folders-visible toggle, action-bar folder button, localization/docs/changelog and tests.'
   - id: investigate-tasks-panel-close-latency
     title: Investigate and fix the slow Tasks panel close path
     description:
       short: The interaction baseline recorded panels.tasks close taking ~1.6 s on a 2,000-line / 200-task document in a Debug test build, far above the other measured interactions. Split the close path with child spans, find the dominant cost and fix it.
       long: Docs/Benchmarks/2026-12-29/interaction-baseline.md records closeTaskPanel() -> closeInspector() at ~1.6 s twice in a row in Debug on the representative fixture, while opening was ~148 ms and sidebar/search/menu interactions were tens of milliseconds. Instrument the close path with child performance spans (floating surface dismissal, InspectorHostView content removal, TaskPanelView teardown, document layout/refit, progress-ring/toolbar state) and reproduce at the same 2,000-line/200-task size. Identify the dominant cost and fix it (or document why the Debug number is an artifact and add a Release measurement). Keep the close behavior, focus restoration and viewport stability intact, add a deterministic regression/budget check, and update the baseline doc/tests.
-    status: todo
+    status: done
     priority: high
     tags:
       - performance
@@ -4287,3 +4313,13 @@ todos:
         kind: documentation
         relation: relates-to
         title: Measured interaction baseline
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:44:35
+          timezone: +01:00
+        text: 'Completed on branch fix/investigate-tasks-panel-close-latency (ec4e2cd, merged as f4652fc): child spans isolated the ~1.6 s Debug close to close.makeKey triggering deferred initial reading restore because the baseline fixture had never keyed the document window; realistic keyed-window fixture now measures 0.5 ms close (makeKey 0.011 ms), baseline doc updated with before/after, child spans kept and regression assertion (<250 ms plus child span presence) added.'
+    updated:
+      date: '2026-12-29'
+      time: 17:44:40
+      timezone: +01:00

@@ -3,11 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - sidebar-nested-project-folders
-        - sidebar-folder-count-badge
-        - sidebar-action-hover-quick-tooltips
-        - investigate-tasks-panel-close-latency
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -105,5 +101,9 @@ board:
         - sidebar-action-icon-semantics
         - header-sidebar-toggle-buttons
         - sidebar-collapse-strategy
+        - sidebar-nested-project-folders
+        - sidebar-folder-count-badge
+        - sidebar-action-hover-quick-tooltips
+        - investigate-tasks-panel-close-latency
       started: true
       finished: true
