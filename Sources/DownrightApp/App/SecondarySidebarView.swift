@@ -11,7 +11,6 @@ final class SecondarySidebarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
             applyStyle()
-            titleLabel.textColor = styleSheet.textSecondary
             emptyLabel.textColor = styleSheet.textSecondary
             widgetHost.styleSheet = styleSheet
         }
@@ -37,7 +36,6 @@ final class SecondarySidebarView: NSView {
 
     private func applyCollapsePresentation() {
         resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
-        titleLabel.isHidden = isCollapsed && !collapseStrategy.showsDocuments
         separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
         widgetHost.isCollapsed = isCollapsed && collapseStrategy.showsWidgets
         widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
@@ -73,8 +71,6 @@ final class SecondarySidebarView: NSView {
 
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
-    private let header = NSView()
-    private let titleLabel = NSTextField(labelWithString: L10n.tr("Sidebar"))
     private let emptyLabel = NSTextField(wrappingLabelWithString: L10n.tr("No widgets on this sidebar. Add them in Settings."))
     private let separator = NSView()
     private let resizeHandle = SidebarResizeHandle()
@@ -96,9 +92,6 @@ final class SecondarySidebarView: NSView {
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
 
-        header.translatesAutoresizingMaskIntoConstraints = false
-        header.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        column.addArrangedSubview(header)
         column.addArrangedSubview(widgetHost)
 
         emptyLabel.font = .systemFont(ofSize: 11)
@@ -108,12 +101,6 @@ final class SecondarySidebarView: NSView {
         emptyLabel.preferredMaxLayoutWidth = 180
         column.addArrangedSubview(emptyLabel)
         updateEmptyState()
-
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.textColor = styleSheet.textSecondary
-        header.addSubview(titleLabel)
 
         separator.wantsLayer = true
         separator.translatesAutoresizingMaskIntoConstraints = false
@@ -144,10 +131,6 @@ final class SecondarySidebarView: NSView {
             column.trailingAnchor.constraint(equalTo: trailingAnchor),
             column.topAnchor.constraint(equalTo: topAnchor),
             column.bottomAnchor.constraint(equalTo: bottomAnchor),
-
-            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 8),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -8),
-            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
 
             separator.widthAnchor.constraint(equalToConstant: 1),
             separator.topAnchor.constraint(equalTo: topAnchor),
@@ -207,9 +190,8 @@ final class SecondarySidebarView: NSView {
     }
 
 #if DEBUG
-    var headerButtonCountForTesting: Int {
-        header.subviews.compactMap { $0 as? NSButton }.count
-    }
+    var headerButtonCountForTesting: Int { 0 }
+    var headerTitleForTesting: String? { nil }
     func toggleCollapseForTesting() { toggleCollapse() }
     func dragResizeForTesting(by delta: CGFloat, finished: Bool = true) {
         resizeHandle.dragForTesting(by: delta, finished: finished)
