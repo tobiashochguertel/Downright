@@ -436,6 +436,8 @@ struct DualSidebarTests {
             #expect(!secondary.isHidden)
             #expect(secondary.headerButtonCountForTesting == 0,
                     "the header toggle in the actions bar owns collapse; the sidebar must not draw a second button")
+            #expect(secondary.headerTitleForTesting == nil,
+                    "the right sidebar must not draw its own title row")
             let left = try #require(controller.toolbarLeftSidebarButton)
             let right = try #require(controller.toolbarRightSidebarButton)
             #expect(left.accessibilityLabel() == "Toggle Left Sidebar")
