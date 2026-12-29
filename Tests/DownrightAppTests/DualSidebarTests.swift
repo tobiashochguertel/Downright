@@ -428,4 +428,18 @@ struct DualSidebarTests {
             #expect(left.isOn)
         }
     }
+
+    @Test func secondarySidebarHeaderHasNoDuplicateCollapseButton() throws {
+        try withController { controller, window in
+            window.layoutIfNeeded()
+            let secondary = try #require(controller.secondarySidebar)
+            #expect(!secondary.isHidden)
+            #expect(secondary.headerButtonCountForTesting == 0,
+                    "the header toggle in the actions bar owns collapse; the sidebar must not draw a second button")
+            let left = try #require(controller.toolbarLeftSidebarButton)
+            let right = try #require(controller.toolbarRightSidebarButton)
+            #expect(left.accessibilityLabel() == "Toggle Left Sidebar")
+            #expect(right.accessibilityLabel() == "Toggle Right Sidebar")
+        }
+    }
 }

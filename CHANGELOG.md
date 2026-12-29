@@ -166,6 +166,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **No duplicate collapse button inside the right sidebar.** The secondary
+  sidebar header now shows only its title; collapsing and expanding it lives in
+  the header actions bar beside Find, so the sidebar no longer draws a second
+  toggle button.
 - **Clearer sidebar action icons.** Collapse All and Expand All use compress and
   expand glyphs, each document sort mode has a distinct semantic icon, and the
   `Abc` glyph is no longer duplicated when Name sorting is active for both

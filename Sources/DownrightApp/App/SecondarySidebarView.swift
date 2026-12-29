@@ -11,7 +11,6 @@ final class SecondarySidebarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
             applyStyle()
-            toggleButton.contentTintColor = styleSheet.textSecondary
             titleLabel.textColor = styleSheet.textSecondary
             emptyLabel.textColor = styleSheet.textSecondary
             widgetHost.styleSheet = styleSheet
@@ -23,7 +22,6 @@ final class SecondarySidebarView: NSView {
             guard isCollapsed != oldValue else { return }
             applyCollapsePresentation()
             updateEmptyState()
-            updateToggleButton()
             needsLayout = true
         }
     }
@@ -40,7 +38,6 @@ final class SecondarySidebarView: NSView {
     private func applyCollapsePresentation() {
         resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
         titleLabel.isHidden = isCollapsed && !collapseStrategy.showsDocuments
-        toggleButton.isHidden = isCollapsed && !collapseStrategy.showsActionStrip
         separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
         widgetHost.isCollapsed = isCollapsed && collapseStrategy.showsWidgets
         widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
@@ -77,7 +74,6 @@ final class SecondarySidebarView: NSView {
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
     private let header = NSView()
-    private let toggleButton = NSButton()
     private let titleLabel = NSTextField(labelWithString: L10n.tr("Sidebar"))
     private let emptyLabel = NSTextField(wrappingLabelWithString: L10n.tr("No widgets on this sidebar. Add them in Settings."))
     private let separator = NSView()
@@ -112,16 +108,6 @@ final class SecondarySidebarView: NSView {
         emptyLabel.preferredMaxLayoutWidth = 180
         column.addArrangedSubview(emptyLabel)
         updateEmptyState()
-
-        toggleButton.translatesAutoresizingMaskIntoConstraints = false
-        toggleButton.isBordered = false
-        toggleButton.title = ""
-        toggleButton.imagePosition = .imageOnly
-        toggleButton.target = self
-        toggleButton.action = #selector(toggleCollapse)
-        toggleButton.contentTintColor = styleSheet.textSecondary
-        toggleButton.setAccessibilityLabel(L10n.tr("Collapse sidebar"))
-        header.addSubview(toggleButton)
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
@@ -159,11 +145,7 @@ final class SecondarySidebarView: NSView {
             column.topAnchor.constraint(equalTo: topAnchor),
             column.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            toggleButton.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 8),
-            toggleButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            toggleButton.widthAnchor.constraint(equalToConstant: 24),
-            toggleButton.heightAnchor.constraint(equalToConstant: 22),
-            titleLabel.leadingAnchor.constraint(equalTo: toggleButton.trailingAnchor, constant: 4),
+            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 8),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -8),
             titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
 
@@ -176,7 +158,6 @@ final class SecondarySidebarView: NSView {
         ])
         updateSeparatorSide()
         applyCollapsePresentation()
-        updateToggleButton()
         applyStyle()
         setAccessibilityRole(.group)
         setAccessibilityLabel(L10n.tr("Sidebar"))
@@ -221,19 +202,14 @@ final class SecondarySidebarView: NSView {
         resizeHandle.window?.invalidateCursorRects(for: resizeHandle)
     }
 
-    private func updateToggleButton() {
-        let symbol = isCollapsed
-            ? (position == .left ? "sidebar.left" : "sidebar.right")
-            : (position == .left ? "sidebar.left" : "sidebar.right")
-        toggleButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        toggleButton.setAccessibilityLabel(isCollapsed ? L10n.tr("Expand sidebar") : L10n.tr("Collapse sidebar"))
-    }
-
-    @objc private func toggleCollapse() {
+    private func toggleCollapse() {
         onToggleCollapse?()
     }
 
 #if DEBUG
+    var headerButtonCountForTesting: Int {
+        header.subviews.compactMap { $0 as? NSButton }.count
+    }
     func toggleCollapseForTesting() { toggleCollapse() }
     func dragResizeForTesting(by delta: CGFloat, finished: Bool = true) {
         resizeHandle.dragForTesting(by: delta, finished: finished)
