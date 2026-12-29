@@ -619,6 +619,15 @@ and `refreshBreadcrumb()` posts `.sidebarOutlineActiveHeadingDidChange` as the
 visible heading moves, so scrolling updates the highlight without rebuilding
 the tree.
 
+## Pane scrollbars
+
+`PaneScrollView` extends its vertical scroller across the full pane height
+while `contentInsets` reserve top or bottom room for fixed chrome — the
+breadcrumb lane in `MarkdownContainerView` and the action strip/header lane in
+`VerticalTabsSidebarView`. Content keeps its existing inset below the chrome,
+while the scroller thumb starts at the top of its track rather than below the
+lane.
+
 ## Sidebar collapse strategies
 
 `SidebarCollapseStrategy` (Sources/DownrightApp/App/SidebarCollapseStrategy.swift)

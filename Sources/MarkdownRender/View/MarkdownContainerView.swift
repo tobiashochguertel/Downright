@@ -17,12 +17,17 @@ public final class MarkdownContainerView: NSView {
     private let footnoteMargin: FootnoteMarginView
     private let backgroundOverlay: MarkdownDecorationOverlay
     private let foregroundOverlay: MarkdownDecorationOverlay
+    /// Masks document content while it scrolls under the reserved top lane
+    /// (the breadcrumb's stable safe area). The trailing scroller lane stays
+    /// uncovered so the vertical scroller spans the full container height.
+    private let topLaneMask = NSView()
 
     public var styleSheet: StyleSheet {
         get { textView.styleSheet }
         set {
             textView.styleSheet = newValue
             scrollView.backgroundColor = newValue.background
+            topLaneMask.layer?.backgroundColor = newValue.background.cgColor
             needsDisplay = true
             needsLayout = true
         }
@@ -89,7 +94,7 @@ public final class MarkdownContainerView: NSView {
         let initialStorage = source == nil ? storage : NSTextStorage()
         textView = MarkdownTextView(frame: NSRect(x: 0, y: 0, width: styleSheet.measureWidth, height: 100),
                                     storage: initialStorage, styleSheet: styleSheet, sharingPresentationOf: source)
-        scrollView = NSScrollView(frame: .zero)
+        scrollView = PaneScrollView(frame: .zero)
         gutter = GutterRailView(textView: textView)
         footnoteMargin = FootnoteMarginView(textView: textView)
         backgroundOverlay = MarkdownDecorationOverlay(textView: textView, phase: .background)
@@ -131,6 +136,10 @@ public final class MarkdownContainerView: NSView {
         // never scrolls horizontally away from the text it annotates.
         addSubview(gutter)
         addSubview(footnoteMargin, positioned: .above, relativeTo: scrollView)
+        topLaneMask.wantsLayer = true
+        topLaneMask.layer?.backgroundColor = styleSheet.background.cgColor
+        topLaneMask.isHidden = true
+        addSubview(topLaneMask, positioned: .above, relativeTo: scrollView)
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self,
@@ -227,9 +236,13 @@ public final class MarkdownContainerView: NSView {
         trailingAccessory?.frame = NSRect(x: bounds.width - trailingWidth, y: 0,
                                           width: trailingWidth, height: bounds.height)
 
-        scrollView.frame = NSRect(x: leadingWidth, y: topLaneHeight,
+        // The scroller fills the whole pane below the window header. The
+        // breadcrumb lane is reserved through contentInsets.top instead of
+        // shrinking the scroll view, so the vertical scroller thumb starts at
+        // the top of the pane rather than below the lane.
+        scrollView.frame = NSRect(x: leadingWidth, y: 0,
                                   width: contentWidth,
-                                  height: max(0, bounds.height - topLaneHeight))
+                                  height: bounds.height)
 
         // The text column is centred in the measure (§11.1). The document map
         // stays on the window wall: moving it beside the reading measure makes
@@ -277,7 +290,7 @@ public final class MarkdownContainerView: NSView {
         let textLeft = max(gutterWidth + RenderMetrics.revealSlack, opticalLeft)
         let columnOrigin = textLeft - RenderMetrics.revealSlack
         textView.minSize = NSSize(width: column + RenderMetrics.revealSlack * 2, height: 0)
-        scrollView.contentInsets = NSEdgeInsets(top: 0, left: columnOrigin, bottom: 0, right: 0)
+        scrollView.contentInsets = NSEdgeInsets(top: topLaneHeight, left: columnOrigin, bottom: 0, right: 0)
 
         let textOrigin = scrollView.frame.minX + textLeft
         let noteX = textOrigin + column + noteGap
@@ -286,9 +299,9 @@ public final class MarkdownContainerView: NSView {
         footnoteMargin.isHidden = !showsNoteLane || resolvedNoteWidth < 100
         footnoteMargin.frame = NSRect(
             x: noteX,
-            y: scrollView.frame.minY,
+            y: topLaneHeight,
             width: resolvedNoteWidth,
-            height: scrollView.frame.height
+            height: max(0, scrollView.frame.height - topLaneHeight)
         )
         topAccessory?.frame = NSRect(
             x: textOrigin,
@@ -296,11 +309,20 @@ public final class MarkdownContainerView: NSView {
             width: min(measure, max(0, bounds.width - textOrigin - trailingWidth)),
             height: max(topHeight, 0)
         )
+        let scrollerLane = NSScroller.scrollerWidth(
+            for: .regular, scrollerStyle: scrollView.scrollerStyle
+        )
+        topLaneMask.frame = NSRect(
+            x: 0, y: 0,
+            width: max(0, scrollView.frame.maxX - scrollerLane),
+            height: topLaneHeight
+        )
+        topLaneMask.isHidden = topLaneHeight <= 0
         if topAccessoryOverlaysContent, let topAccessory {
             addSubview(topAccessory, positioned: .above, relativeTo: nil)
         }
         gutter.frame = NSRect(x: max(0, textOrigin - gutterWidth), y: topLaneHeight,
-                              width: gutterWidth, height: scrollView.frame.height)
+                              width: gutterWidth, height: max(0, scrollView.frame.height - topLaneHeight))
 
         if let densityMap {
             // Sticky full-height map on the selected wall. The mark stack is

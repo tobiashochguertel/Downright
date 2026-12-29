@@ -211,7 +211,7 @@ struct RenderSmokeTests {
     }
 
     @Test("Breadcrumb lane keeps navigation out of the document viewport")
-    func breadcrumbReservesDocumentSafeArea() {
+    func breadcrumbReservesDocumentSafeArea() throws {
         let container = MarkdownContainerView(storage: NSTextStorage(string: "# Heading\n\nText"))
         let breadcrumb = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
         container.topAccessory = breadcrumb
@@ -219,13 +219,20 @@ struct RenderSmokeTests {
         container.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
         container.layoutSubtreeIfNeeded()
 
-        #expect(container.scrollView.frame.minY > 0)
+        #expect(container.scrollView.frame.minY == 0)
+        #expect(container.scrollView.contentInsets.top > 0)
+        let contentTop = container.scrollView.frame.minY
+            + container.scrollView.contentInsets.top
         let textOrigin = container.scrollView.frame.minX
             + container.scrollView.contentInsets.left
             + RenderMetrics.revealSlack
         #expect(abs(breadcrumb.frame.minX - textOrigin) < 0.5)
-        #expect(breadcrumb.frame.maxY <= container.scrollView.frame.minY)
+        #expect(breadcrumb.frame.maxY <= contentTop)
         #expect(container.scrollView.frame.maxY == container.bounds.maxY)
+        let scroller = try? #require(container.scrollView.verticalScroller)
+        #expect(scroller?.frame.minY == 0, "the scroller spans the full pane height, including the breadcrumb lane")
+        #expect(scroller?.frame.height ?? 0 > container.scrollView.bounds.height - container.scrollView.contentInsets.top,
+                "stretching the scroller must not shrink it by the top lane")
     }
 
     @Test("Top-visible offset samples text, not empty container padding")
