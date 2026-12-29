@@ -28,10 +28,20 @@ enum DebugLogging {
 final class AppDebugLog {
     static let shared = AppDebugLog()
 
-    private static let logger = Logger(
-        subsystem: AppPaths.bundleIdentifier,
-        category: "Debug"
-    )
+    private static let loggerLock = NSLock()
+    nonisolated(unsafe) private static var loggers: [String: Logger] = [:]
+
+    /// One OSLog category per component path lets Console and `log` filter to
+    /// the component being investigated.
+    private static func logger(for category: String) -> Logger {
+        let key = category.isEmpty ? "Debug" : category
+        loggerLock.lock()
+        defer { loggerLock.unlock() }
+        if let existing = loggers[key] { return existing }
+        let created = Logger(subsystem: AppPaths.bundleIdentifier, category: key)
+        loggers[key] = created
+        return created
+    }
 
     /// Rotation size. A test shrinks this instead of writing megabytes.
     static var maxLogBytes: UInt64 = 5 * 1024 * 1024
@@ -55,7 +65,7 @@ final class AppDebugLog {
     func record(_ message: String, category: String, type: OSLogType = .debug) {
         // Only the line that goes to the file carries a timestamp; the unified
         // log adds its own and rejects embedded privacy-sensitive strings.
-        Self.logger.log(level: type, "\(message, privacy: .public)")
+        Self.logger(for: category).log(level: type, "\(message, privacy: .public)")
         guard DebugLogging.isEnabled else { return }
         let line = "\(Self.timestamp()) [\(category)] \(message)\n"
         let url = logFileURL
