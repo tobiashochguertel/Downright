@@ -74,6 +74,10 @@ struct FrontMatterRevealHeightTests {
 
         #expect(try fragment(at: 0, in: view) is FrontMatterFragment)
         view.resizeToFitContent()
+        // The shrink repair can be deferred one main-queue turn when the view
+        // was bottom-pinned; drain it so the assertion observes the settled
+        // document height.
+        await drainMainQueue()
         #expect(view.frame.height < revealedHeight,
                 "the card restored after leaving the block must fit in a shorter frame")
     }
