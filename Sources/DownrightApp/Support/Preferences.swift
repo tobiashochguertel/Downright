@@ -90,6 +90,10 @@ final class Preferences {
         var keepTablesRendered: Bool = false
         /// The same opt-out for Mermaid and PlantUML diagrams.
         var keepDiagramsRendered: Bool = false
+        /// Opt-in: resolve Pandoc-style `[@key]` citations from a document-local
+        /// bibliography named in front matter and draw a reference list at the
+        /// end. Off leaves every document's source literal.
+        var renderCitations: Bool = false
         var typewriterScrolling: Bool = false
         var focusMode: Bool = false
 
@@ -231,6 +235,7 @@ final class Preferences {
             preserveSoftLineBreaks = get(.preserveSoftLineBreaks, false)
             keepTablesRendered = get(.keepTablesRendered, false)
             keepDiagramsRendered = get(.keepDiagramsRendered, false)
+            renderCitations = get(.renderCitations, false)
             typewriterScrolling = get(.typewriterScrolling, false)
             focusMode = get(.focusMode, false)
             codeBlockCollapseThreshold = get(.codeBlockCollapseThreshold, 20)

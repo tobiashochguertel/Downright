@@ -7,10 +7,42 @@ HTML. The Contents / Outline compatibility view can compare the open document
 with GitHub, CommonMark, and other built-in targets without changing the file.
 
 Downright extensions include math, Mermaid, callouts, wikilinks, front matter,
-footnotes, path tokens, and additional document extensions. They are ordinary
-source syntax, never a required proprietary dialect. Unsupported targets are
-reported with exact ranges and reversible proposals where a safe conversion is
-available; Downright does not silently normalize an extension away.
+footnotes, opt-in citations, path tokens, and additional document extensions.
+They are ordinary source syntax, never a required proprietary dialect.
+Unsupported targets are reported with exact ranges and reversible proposals
+where a safe conversion is available; Downright does not silently normalize an
+extension away.
+
+## Citations
+
+Settings → Editor → **Render citations and bibliography** is off by default.
+When it is on, YAML front matter names the bibliography and optional style:
+
+```yaml
+---
+bibliography: references.bib
+csl: ieee.csl
+---
+```
+
+`bibliography:` accepts BibTeX (`.bib`), CSL JSON (`.json`), CSL YAML
+(`.yaml` or `.yml`), and a comma-separated list. `csl:` accepts a numeric CSL
+XML style; without it, or when the style is not numeric, Downright uses its
+built-in numeric style. Paths resolve inside the document's folder only.
+
+Bracketed Pandoc citations render as numbered links in Document view and HTML
+or PDF export: `[@doe2020]`, `[@doe2020; @smith2021]`,
+`[see @doe2020, p. 33]`, and `[-@smith2021]`. Numbers follow first appearance
+in the document. The selected style controls group punctuation — for example
+`[1, 2]` with the built-in style and `[1], [2]` with IEEE. Missing keys display
+`?` and are reported in the tooltip.
+
+The reference list below the document is presentation-only. Source bytes,
+Source view, Copy as Markdown, Quick Look previews, and Spotlight metadata keep
+the original `[@key]` syntax. Code spans, fenced code, math, raw HTML, and
+wikilinks are never scanned as citations. `link-citations` in front matter is
+not needed: numbered inline citations link to the generated reference list in
+exported HTML and jump to the entry in the app.
 
 ## Math
 

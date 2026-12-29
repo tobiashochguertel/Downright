@@ -111,6 +111,32 @@ are documented in [Vendor/PlantUML](../Vendor/PlantUML/README.md).
 Quick Look never installs the worker adapter and keeps these fences as code.
 Mermaid continues to use its existing native renderer on both surfaces.
 
+## Citations and bibliography
+
+Settings → Editor → **Render citations and bibliography** is off by default.
+`CitationScanner` runs as an inline extension pass and records bracketed
+Pandoc citation groups as `InlineKind.citation` without touching source
+characters; code spans, math, links, wikilinks, and HTML never reach it.
+
+When the setting is on, `CitationLibraryLoader` reads `bibliography:` and
+`csl:` from the document's front matter. Paths are resolved only inside the
+document folder (including after following symlinks), with bounded per-file
+and total sizes. BibTeX, CSL JSON, and the small CSL YAML subset produce one
+`CitationItem` model; `CSLStyle` parses numeric CSL XML locally and falls back
+to the built-in numeric style when a style is absent, unreadable, or not
+numeric. `CitationProcessor` numbers known keys in first-appearance order and
+returns inline group text, tooltips, and bibliography entries.
+
+The renderer keeps the source bytes exact: `CitationDisplay` replaces each
+group with its numbered text in the `DisplayMap`, applies `.drCitation` source
+attributes for hit testing, and `CitationFooterView` draws the presentation-only
+reference list as a child of the text view below the last text line. The view's
+frame height accounts for that footer, and clicking a numbered citation scrolls
+to its entry. Source mode and scoped source lenses show the raw `[@key]`.
+HTML and PDF export use the same resolution for linked inline citations and a
+`References` section. Quick Look and Spotlight never load citation files and
+keep the source syntax.
+
 ## Math
 
 `MathScanner` and math fences find formulas. `MathRenderer` is the only route

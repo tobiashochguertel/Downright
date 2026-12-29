@@ -28,7 +28,9 @@ enum PresentationMaps {
         text source: NSString,
         paragraphIndex: ParagraphIndex,
         inlineImages: InlineImageContext? = nil,
-        joinsHTMLParagraphs: Bool = false
+        joinsHTMLParagraphs: Bool = false,
+        citationResolution: CitationResolution? = nil,
+        citationFont: ((NSRange) -> NSFont?)? = nil
     ) -> BaseDisplayMaps {
         var hidden = engine.hiddenRanges(document: document, caret: nil, selections: [])
         if let focus = excludedRange {
@@ -91,6 +93,17 @@ enum PresentationMaps {
             )
             : []
 
+        let citationSubstitutions = policy.rendersFragments
+            ? (citationResolution.map {
+                CitationDisplay.substitutions(
+                    in: $0, styleSheet: styleSheet, excluding: excludedRange, font: citationFont
+                )
+            } ?? [])
+            : []
+        if !citationSubstitutions.isEmpty {
+            hidden = Self.removingOverlaps(hidden, with: citationSubstitutions.map(\.sourceRange))
+        }
+
         let softBreakSubstitutions = policy.rendersFragments && preserveSoftLineBreaks
             ? Self.softLineBreakSubstitutions(in: document, excluding: excludedRange)
             : []
@@ -125,6 +138,7 @@ enum PresentationMaps {
                 + mathSubstitutions
                 + inlineImageSubstitutions
                 + footnoteSubstitutions
+                + citationSubstitutions
                 + lineBreakSubstitutions
                 + softBreakSubstitutions
                 + hardWrapSubstitutions

@@ -218,7 +218,8 @@ extension DocumentWindowController {
             baseDirectory: markdownDocument.url?.deletingLastPathComponent(),
             imageProvider: NativeFragmentImageProvider(styleSheet: currentStyleSheet),
             preserveSoftLineBreaks: Preferences.shared.values.preserveSoftLineBreaks,
-            forPrint: forPrint
+            forPrint: forPrint,
+            citationResolution: currentCitationResolution()
         )
     }
 

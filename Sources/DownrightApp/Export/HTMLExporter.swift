@@ -29,6 +29,9 @@ struct HTMLExporter {
     /// Print-oriented stylesheet: a document set for paper, not a screenshot of
     /// the screen theme (§9.5).
     var forPrint: Bool = false
+    /// Resolved citations for the document. Present only when the user opted
+    /// in and a bibliography was loaded; absent keeps `[@key]` as literal text.
+    var citationResolution: CitationResolution? = nil
 
     /// Largest local asset inlined as a data URI.  Beyond this the exporter
     /// renders the source path instead of embedding, so a hostile (or merely
@@ -40,6 +43,7 @@ struct HTMLExporter {
         for child in document.root.children {
             body += render(block: child)
         }
+        body += renderReferences()
         return """
         <!doctype html>
         <html lang="en">
@@ -272,6 +276,15 @@ struct HTMLExporter {
             return "<code class=\"path\">\(escape(token.rawPath))</code>"
         case .footnoteReference(let identifier):
             return "<sup><a href=\"#fn-\(escape(identifier))\">\(escape(identifier))</a></sup>"
+        case .citation:
+            guard let display = citationResolution?.group(atSourceRange: span.range) else {
+                return escape(document.substring(span.range))
+            }
+            let linkedKey = display.keys.first { citationResolution?.entry(forKey: $0) != nil }
+            if let linkedKey {
+                return "<a class=\"citation\" href=\"#ref-\(escape(linkedKey))\">\(escape(display.displayText))</a>"
+            }
+            return "<span class=\"citation\">\(escape(display.displayText))</span>"
         case .softBreak:
             return preserveSoftLineBreaks ? "<br>\n" : "\n"
         case .lineBreak:
@@ -282,6 +295,21 @@ struct HTMLExporter {
             // its content and an untrusted markdown file cannot inject script.
             return escape(document.substring(span.range))
         }
+    }
+
+    private func renderReferences() -> String {
+        guard let resolution = citationResolution, !resolution.entries.isEmpty else { return "" }
+        let entries = resolution.entries.map { entry in
+            "<div class=\"reference\" id=\"ref-\(escape(entry.key))\">\(escape(entry.text))</div>"
+        }.joined(separator: "\n")
+        return """
+
+        <section class="references">
+        <h2>References</h2>
+        \(entries)
+        </section>
+
+        """
     }
 
     private func resolveHref(_ destination: String) -> String {
@@ -605,6 +633,16 @@ struct HTMLExporter {
         .fm-key { color: \(hex(palette.textSecondary)); min-width: 7em; }
         .footnote { font-size: 0.88em; color: \(hex(palette.textSecondary)); }
         .footnote sup { margin-right: 0.4em; color: \(hex(palette.accent)); }
+        .citation { text-decoration: none; }
+        .references {
+          margin-top: 3.2em; padding-top: 1.2em;
+          border-top: 1px solid \(hex(palette.rule));
+        }
+        .references h2 { font-size: \(size(exponent: 0.5)); margin-top: 0; }
+        .reference {
+          margin: 0 0 0.75em; padding-left: 2.2em; text-indent: -2.2em;
+          font-size: 0.94em;
+        }
         \(pageRule)
         """
     }

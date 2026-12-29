@@ -346,6 +346,10 @@ public indirect enum InlineKind: Sendable {
     case inlineMath(latexRange: NSRange)
     case pathToken(PathToken)
     case footnoteReference(identifier: String)
+    /// Pandoc-style bracketed citations such as `[@doe2020]` or
+    /// `[see @doe2020, p. 33; @smith2021]`. Rendered only when the host opts
+    /// in and supplies a resolved bibliography; otherwise source stays literal.
+    case citation(CitationGroup)
     case softBreak
     case lineBreak
     case inlineHTML
@@ -353,7 +357,7 @@ public indirect enum InlineKind: Sendable {
     /// Whether the caret entering this span should reveal its markers (§6.1b).
     public var revealsMarkers: Bool {
         switch self {
-        case .text, .softBreak, .lineBreak, .inlineHTML, .pathToken: return false
+        case .text, .softBreak, .lineBreak, .inlineHTML, .pathToken, .citation: return false
         default: return true
         }
     }

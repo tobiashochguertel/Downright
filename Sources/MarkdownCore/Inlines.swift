@@ -270,7 +270,7 @@ struct InlineBuilder {
         return [InlineSpan(kind: .pathToken(match.token), range: match.range, contentRange: match.range)]
     }
 
-    private enum Pass { case math, footnote, wikilink, path }
+    private enum Pass { case math, footnote, wikilink, citation, path }
 
     /// Runs the text-level extension passes in a fixed order.  Each one only
     /// ever splits `.text` spans, so later passes see the leftovers and can
@@ -281,6 +281,7 @@ struct InlineBuilder {
         if options.detectMath { result = split(result, pass: .math) }
         if !footnoteIdentifiers.isEmpty { result = split(result, pass: .footnote) }
         if options.detectWikilinks { result = split(result, pass: .wikilink) }
+        if options.detectCitations { result = split(result, pass: .citation) }
         if options.detectPathTokens { result = split(result, pass: .path) }
         return result
     }
@@ -364,6 +365,18 @@ struct InlineBuilder {
                     contentRange: content,
                     leadingMarkerRange: NSRange(location: match.range.location, length: leadingLength),
                     trailingMarkerRange: NSRange(location: inner.upperBound, length: 2)
+                )
+            }
+
+        case .citation:
+            let matches = CitationScanner.matches(in: text, range: range)
+            guard !matches.isEmpty else { return [] }
+            return interleave(range, matches.map(\.range)) { index in
+                let match = matches[index]
+                return InlineSpan(
+                    kind: .citation(match.group),
+                    range: match.range,
+                    contentRange: match.range
                 )
             }
 

@@ -103,7 +103,7 @@ extension MarkdownTextView {
         at point: NSPoint,
         sourceOffset offset: Int
     ) -> (value: Any, range: NSRange)? {
-        let pointSensitive = key == .drLink || key == .drPathToken || key == .drReference
+        let pointSensitive = key == .drLink || key == .drPathToken || key == .drReference || key == .drCitation
         guard let storage = textStorage, storage.length > 0 else { return nil }
         for candidate in [offset, offset - 1]
             where candidate >= 0 && candidate < storage.length {
@@ -200,6 +200,7 @@ extension MarkdownTextView {
         let offset = sourceOffset(at: point)
         let payload = fragmentPayload(atSourceOffset: offset)?.payload
         let linkHit = attribute(.drLink, at: point, sourceOffset: offset)
+        let citationHit = attribute(.drCitation, at: point, sourceOffset: offset)
 
         // Code blocks reveal a copy button; images reveal that they open; tables
         // zebra the row under the pointer (§7.1, §11.3).
@@ -265,6 +266,9 @@ extension MarkdownTextView {
                   let footnote = parsedDocument.footnotes[identifier] {
             nextToolTip = parsedDocument.substring(footnote.contentRange)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if let hit = citationHit, let raw = hit.value as? String {
+            let keys = raw.split(separator: "\n").map(String.init)
+            nextToolTip = citationResolution?.tooltip(forKeys: keys) ?? raw
         } else if let destination = linkHit?.value as? String {
             nextToolTip = destination
         } else {
@@ -302,6 +306,7 @@ extension MarkdownTextView {
             return attribute(.drCheckbox, at: point, sourceOffset: offset) != nil
                 || attribute(.drLink, at: point, sourceOffset: offset) != nil
                 || attribute(.drReference, at: point, sourceOffset: offset) != nil
+                || attribute(.drCitation, at: point, sourceOffset: offset) != nil
                 || attribute(.drPathToken, at: point, sourceOffset: offset) != nil
                 || fragmentPayload(atSourceOffset: offset)?.payload.kind == .image
                 || (canEditFrontMatter && fragmentPayload(atSourceOffset: offset)?.payload.kind == .frontMatter)
@@ -309,6 +314,7 @@ extension MarkdownTextView {
         guard mode == .read else { return false }
         return attribute(.drLink, at: point, sourceOffset: offset) != nil
             || attribute(.drReference, at: point, sourceOffset: offset) != nil
+            || attribute(.drCitation, at: point, sourceOffset: offset) != nil
             || attribute(.drPathToken, at: point, sourceOffset: offset) != nil
             || fragmentPayload(atSourceOffset: offset)?.payload.kind == .image
             || (canEditFrontMatter && fragmentPayload(atSourceOffset: offset)?.payload.kind == .frontMatter)
@@ -466,6 +472,13 @@ extension MarkdownTextView {
                     at: hit.range,
                     modifiers: modifiers
                 )
+            }
+        }
+        if let hit = attribute(.drCitation, at: point), let raw = hit.value as? String,
+           clickActivates(hit.range, modifiers: modifiers, clickCount: event.clickCount) {
+            activateAfterTracking = { [weak self] in
+                let keys = raw.split(separator: "\n").map(String.init)
+                _ = self?.revealCitation(keys: keys)
             }
         }
         if let hit = attribute(.drReference, at: point),
@@ -1534,7 +1547,7 @@ extension MarkdownTextView {
 
     static let privateAttributeKeys: [NSAttributedString.Key] = [
         .drHidden, .drMarker, .drFragment, .drHeading, .drLink, .drPathToken,
-        .drPathExists, .drCheckbox, .drChange, .drReference, .drElided, .drGutterMarker,
+        .drPathExists, .drCheckbox, .drChange, .drReference, .drCitation, .drElided, .drGutterMarker,
         .drSearchHit, .drCurrentSearchHit, .drSpeechHighlight, .drInlineCode,
         .drSourceFocus,
     ]

@@ -196,6 +196,9 @@ extension NSAttributedString.Key {
     public static let drChangeGhost = NSAttributedString.Key("drChangeGhost")
     /// Footnote or reference-link identifier, for hover popovers.
     public static let drReference = NSAttributedString.Key("drReference")
+    /// Newline-separated citation keys under a rendered `[n]` citation. Used
+    /// for hover tooltips and to jump to the generated bibliography entry.
+    public static let drCitation = NSAttributedString.Key("drCitation")
     /// `CGFloat` — on an inline image's attachment, its height in points.  A
     /// paragraph holding one taller than its line lets that line grow instead
     /// of clipping the picture to the baseline grid.
