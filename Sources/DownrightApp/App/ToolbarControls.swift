@@ -1359,9 +1359,11 @@ final class ToolbarMenuButton: ToolbarInteractiveButton {
     }
 
     private func presentMenu() {
-        setPressedFeedback(true)
-        defer { setPressedFeedback(false) }
-        popupMenu.popUp(positioning: nil, at: NSPoint(x: bounds.maxX, y: bounds.minY), in: self)
+        PerformanceTrace.span("menu.actions", "open") {
+            setPressedFeedback(true)
+            defer { setPressedFeedback(false) }
+            popupMenu.popUp(positioning: nil, at: NSPoint(x: bounds.maxX, y: bounds.minY), in: self)
+        }
     }
 }
 
