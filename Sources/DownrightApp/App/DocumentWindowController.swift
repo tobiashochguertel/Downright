@@ -1215,9 +1215,10 @@ final class DocumentWindowController: NSWindowController {
         horizontalTabsBarHeight.isActive = true
         primaryContainer.translatesAutoresizingMaskIntoConstraints = false
         documentArea.addSubview(primaryContainer)
-        // Keep transient bars (conflict, find) off the very top edge so a
-        // centred find bar does not feel nailed to the toolbar.
-        barStack.edgeInsets = NSEdgeInsets(top: 14, left: 0, bottom: 0, right: 0)
+        // Keep transient bars off the very top edge with a 14 pt clearance
+        // only while a bar is mounted; an empty stack must not reserve that
+        // band between the header and the content row.
+        barStack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
 
         let documentController = NSViewController()
         documentController.view = rootView
@@ -2317,6 +2318,7 @@ final class DocumentWindowController: NSWindowController {
             barStack.addArrangedSubview(bar)
             bar.widthAnchor.constraint(equalTo: barStack.widthAnchor).isActive = true
         }
+        updateFloatingBarInsets()
         conflictBar?.message = message
         conflictBar?.canTakeTheirs = markdownDocument.presentationState.externalReadFailure == nil
         rootView.needsLayout = true
@@ -2329,7 +2331,13 @@ final class DocumentWindowController: NSWindowController {
         }
         conflictBar = nil
         pendingConflict = nil
-        rootView.needsLayout = true
+        updateFloatingBarInsets()
+        rootView?.needsLayout = true
+    }
+
+    private func updateFloatingBarInsets() {
+        let top: CGFloat = barStack.arrangedSubviews.isEmpty ? 0 : 14
+        barStack.edgeInsets = NSEdgeInsets(top: top, left: 0, bottom: 0, right: 0)
     }
 
     func dismissChangeSummary() {
@@ -3994,7 +4002,10 @@ private final class FloatingBarStackView: NSStackView {
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
         if arrangedSubviews.isEmpty {
-            size.height = edgeInsets.top + edgeInsets.bottom
+            // The top 14 pt inset is clearance above a transient bar, not a
+            // permanent band below the header. With no bar mounted the stack
+            // must take no height so the content row meets the safe area.
+            size.height = 0
         }
         return size
     }

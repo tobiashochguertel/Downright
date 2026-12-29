@@ -423,6 +423,35 @@ struct WindowChromeTests {
     }
 
     @Test
+    func emptyFloatingBarStackLeavesNoGapBelowTheHeader() throws {
+        let previous = Preferences.shared.values
+        defer { Preferences.shared.update { $0 = previous } }
+        Preferences.shared.update {
+            $0.tabPlacement = .verticalLeading
+            $0.verticalTabsCollapsed = false
+        }
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+
+        #expect(controller.barStack.arrangedSubviews.isEmpty)
+        #expect(abs(controller.barStack.frame.height) < 0.5)
+        let root = try #require(controller.barStack.superview)
+        let stackTop = root.isFlipped
+            ? controller.barStack.frame.minY
+            : controller.barStack.frame.maxY
+        let rowTop = root.isFlipped
+            ? controller.contentRow.frame.minY
+            : controller.contentRow.frame.maxY
+        let safeTop = root.isFlipped
+            ? root.bounds.minY + root.safeAreaInsets.top
+            : root.bounds.maxY - root.safeAreaInsets.top
+        #expect(abs(stackTop - safeTop) < 0.5)
+        #expect(abs(rowTop - safeTop) < 0.5,
+                "vertical content must start at the header edge without an empty 14 pt band")
+    }
+
+    @Test
     func changeSummaryUsesCompactCountedNavigation() {
         let bar = ChangeSummaryBarView()
         bar.configure(message: "Updated on disk", changeCount: 4)
