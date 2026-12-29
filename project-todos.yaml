@@ -4376,3 +4376,38 @@ todos:
       date: '2026-12-29'
       time: 23:16:46
       timezone: +01:00
+  - id: fix-scrollbar-top-offset
+    title: Fix vertical scrollbar thumbs starting below the top of their tracks
+    description:
+      short: |
+        At the top of a document, both the vertical sidebar scrollbar and the
+        document-pane scrollbar show an empty segment of track above their thumb.
+        The red boxes in the 2026-12-29 screenshot mark the gap between the top of
+        each scroll area and the start of the grey scroller thumb.
+      long: |
+        Reproduce with a long sidebar list and a long document at the top scroll
+        position: the overlay scroller thumb on the left sidebar and the right
+        document pane begins noticeably below the top of the scroller slot/track
+        instead of sitting flush with the top, leaving a thin visible track line
+        above it. Audit the scroller geometry and layout for both scroll views
+        (VerticalTabsSidebarView and MarkdownContainerView) across the window
+        header/safe-area layout, vertical sidebar placements and collapsed/expanded
+        states, resized windows, and overlay/legacy scroller preferences. At the
+        top scroll position each thumb must start at the top of its track and the
+        track must span the visible scroll area. Expected outcome: neither the
+        sidebar nor the document pane shows an empty gap above its vertical scroll
+        thumb, with scrolling, selection, and restored positions unchanged.
+    status: todo
+    priority: medium
+    tags: [ui, scrollbar, sidebar, document, bug]
+    created:
+      date: "2026-12-29"
+      time: "23:32:03"
+      timezone: "+01:00"
+    notes: "Acceptance criteria:\n- With the sidebar list and a long document scrolled to the top, both vertical scroller thumbs are flush with the top of their tracks/visible scroll areas; no empty track segment appears above either thumb.\n- Track and thumb geometry stay correct in Document and Source modes, with the sidebar on either side/collapsed/expanded, after window resizes, and in both overlay and legacy scroller styles.\n- Existing scrolling, drag/keyboard/wheel navigation, sidebar row stability, selection, and restored reading positions remain unchanged.\n- Regression tests cover the scroller frame/track/knob geometry or reproduce the top-offset defect; docs/changelog updated if the visible behaviour changes."
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/MarkdownRender/View/MarkdownContainerView.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Tests/DownrightAppTests
+      - Tests/MarkdownRenderTests

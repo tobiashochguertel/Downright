@@ -1,7 +1,8 @@
 board:
   columns:
     - name: backlog
-      todos: []
+      todos:
+        - fix-scrollbar-top-offset
     - name: next
       todos: []
       wip_limit: 8
