@@ -40,6 +40,13 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Left and right sidebar header toggles.** The header now has a physical
+  sidebar toggle on each side: the left button opens/collapses the left
+  sidebar and the mirrored right button opens/collapses the right sidebar
+  (initially empty until widgets are assigned). With the Projects/Documents
+  sidebar moved to the right, the left button still opens the left sidebar,
+  and toggling a side that has no sidebar yet opens the empty secondary sidebar
+  there without moving the open documents.
 - **Performance spans for diagnostic logs and Instruments.** Named spans
   carry a component path, outcome, count and optional metadata through the
   diagnostic log pipeline and emit `os_signpost` intervals when their component
