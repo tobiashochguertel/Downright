@@ -1,20 +1,13 @@
 board:
   columns:
     - name: backlog
-      todos:
-        - sidebar-folder-count-badge
-        - sidebar-action-hover-quick-tooltips
-        - sidebar-nested-project-folders
+      todos: []
     - name: next
       todos:
-        - path-based-component-logging
-        - evaluate-swift-aop-performance-instrumentation
-        - component-performance-instrumentation
-        - profile-sidebar-panel-interactions
-        - fix-header-content-gap
-        - sidebar-action-icon-semantics
-        - header-sidebar-toggle-buttons
-        - sidebar-collapse-strategy
+        - sidebar-nested-project-folders
+        - sidebar-folder-count-badge
+        - sidebar-action-hover-quick-tooltips
+        - investigate-tasks-panel-close-latency
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -104,5 +97,13 @@ board:
         - fix-selection-callback-released-surface-crash
         - fix-path-warm-completion-released-surface-crash
         - about-git-details
+        - path-based-component-logging
+        - evaluate-swift-aop-performance-instrumentation
+        - component-performance-instrumentation
+        - profile-sidebar-panel-interactions
+        - fix-header-content-gap
+        - sidebar-action-icon-semantics
+        - header-sidebar-toggle-buttons
+        - sidebar-collapse-strategy
       started: true
       finished: true

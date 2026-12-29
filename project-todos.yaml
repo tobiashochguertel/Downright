@@ -3795,7 +3795,7 @@ todos:
     description:
       short: Logging uses a flat category string and one global level/debug-file switch, so turning up detail for one component (for example `sidebar.projects` or `search`) requires logging everything. Move to a component-path logger with configurable levels and destinations per component, built on an existing Swift logging library where possible.
       long: "Replace/extend AppLog/AppDebugLog with a component-oriented logging API where each call site uses a hierarchical path such as `ui.sidebar.projects` or `render.textview`. A component's effective level and sink inherit from its parents and can be overridden at runtime (Settings and/or defaults/CLI, no restart) so one component can be raised to debug/trace while others stay quiet. Keep unified-log mirroring (OSLog) plus opt-in rotating file output, privacy redaction, slow-timing promotion and test seams. Research already done: evaluate apple/swift-log (API with metadata, custom LogHandler, optional official OSLog backend) and apple/swift-log-oslog (OSLogHandler/RedactionLogHandler, alpha 0.1.x); native Apple OSLog/Logger; community options SwiftyBeaver/XCGLogger/CocoaLumberjack (console/file-focused), sushichop/Puppy (multi-transport including oslog), and AmirShayegh/SwiftLogger (dot-separated hierarchical subsystems with parent inheritance, but tiny/new). Prefer a maintained existing library/backends over a from-scratch framework and document the decision and migration in an ADR/architecture note."
-    status: todo
+    status: done
     priority: high
     tags:
       - logging
@@ -3849,12 +3849,22 @@ todos:
         kind: documentation
         relation: relates-to
         title: SwiftLogger hierarchical subsystem example (small/new package)
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:14
+          timezone: +01:00
+        text: 'Implemented on branch feat/path-based-component-logging (a714551, merged as 23e7f39): LogComponent dot paths with ancestor inheritance, per-component level overrides in downright.logComponentLevels, ComponentLogger, OSLog category per component, ADR 0003 and docs/changelog; AppLog/AppDebugLog focused tests passed.'
+    updated:
+      date: '2026-12-29'
+      time: 17:12:20
+      timezone: +01:00
   - id: evaluate-swift-aop-performance-instrumentation
     title: Evaluate Swift AOP options and choose the performance instrumentation architecture
     description:
       short: We want performance timings for components and functions, ideally without scattering manual timing calls. Research the collected Aspect-Oriented Programming links/articles and Swift libraries, prototype feasible approaches in Downright, and record a decision.
       long: 'Review the provided links (steipete/Aspects, iKrisLiu/Aspect, woshiccm/Aspect, MrAlek/Swiftalytics, 0x0c/swift-aspect-oriented-macro, 623637646/SwiftHook) and articles on AOP in Swift/Objective-C. Research findings to validate: steipete/Aspects is archived and its README rejects production use; runtime swizzling options (iKrisLiu/Aspect, woshiccm/Aspect, SwiftHook) require @objc dynamic/Objective-C runtime dispatch, depend on fragile forwarding/libffi behaviour and cannot cover pure-Swift non-ObjC code; Swiftalytics is an old analytics DSL; decorator/property-wrapper approaches are compile-time and type-safe but invasive; 0x0c/swift-aspect-oriented-macro is a new SE-0415 body macro (Swift 6, macOS 14+) that needs maturity review; Apple-native OSSignposter/os_signpost + Instruments and swift-distributed-tracing are first-party instrumentation options. Prototype/evaluate at least the recommended path (e.g. compile-time macro/decorator wrappers around signposter/log timing versus a runtime hook for ObjC-only seams), check notarisation/release-build behaviour and overhead when disabled, and write an ADR choosing the approach, boundaries and fallback. Expected outcome: a clear, evidence-backed design for adding component/function performance measurements with minimal call-site pollution.'
-    status: todo
+    status: done
     priority: medium
     tags:
       - performance
@@ -3935,14 +3945,20 @@ todos:
         title: SwiftHook on Swift Package Index
     updated:
       date: '2026-12-29'
-      time: 15:00:43
+      time: 17:12:21
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:15
+          timezone: +01:00
+        text: 'Completed on branch docs/evaluate-swift-aop-performance-instrumentation (2fd75c1, merged as 02b6ed6): ADR 0004 documents the AOP/library findings table, prototype clock/signpost overhead measurements, rejects runtime swizzling for production and chooses explicit OSSignposter/PerformanceTrace spans.'
   - id: component-performance-instrumentation
     title: Instrument components and functions with opt-in performance timings
     description:
       short: Implement the chosen performance instrumentation layer so components and functions can report durations, counts and slow calls through the path-based logging/diagnostics system instead of bespoke one-off timers.
       long: 'Using the chosen approach from the AOP evaluation and the component-path logger, add a reusable performance measurement facility to time named operations across the app (for example `sidebar.fold`, `search.open`, `menu.actions`, `taskpanel.toggle`, plus render/layout paths). It should support spans/intervals, child spans, enabled/disabled gating with negligible overhead when off, slow-threshold promotion, optional sampling/traces, and output to OSLog signposts/Instruments and the opt-in debug log/file. Decide whether annotations/macros, wrappers or explicit scoped calls are used; keep tests deterministic with an injectable clock. Expected outcome: any component or function can be instrumented consistently with component-path filtering, visible in both logs and Instruments without adding UI work.'
-    status: todo
+    status: done
     priority: high
     tags:
       - performance
@@ -3972,14 +3988,20 @@ todos:
         relation: depends-on
     updated:
       date: '2026-12-29'
-      time: 14:59:40
+      time: 17:12:22
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:16
+          timezone: +01:00
+        text: 'Implemented on branch feat/component-performance-instrumentation (15c10b2, merged as f2f1dfc): PerformanceTrace explicit spans with component gating, OSSignposter intervals, task-local parent IDs, slow promotion, deterministic clock/sink seams, metadata/outcome/count and migrated TabSwitchTrace/WindowTrace; focused tests passed.'
   - id: profile-sidebar-panel-interactions
     title: Measure sidebar, search, Tasks and actions-menu open/close performance
     description:
       short: 'Instrument and baseline the interactions the reader performs: folding/unfolding sidebar projects, opening/closing search, opening/closing the Tasks menu/panel, and opening/closing the top-right actions three-dots menu.'
       long: 'Add timing spans and baseline measurements (debug/release, small and large document/sidebar sets) for: project section fold/unfold (single header and Collapse All/Expand All via `VerticalTabsSidebarView.toggleSection`, `collapseAllSections`, `expandAllSections`); opening/closing document search (toolbar Find, Cmd+F flow, `showFindBar`/`showFindInspector`/`dismissFindBar` animations and result updates); opening/closing the floating Tasks panel/menu (`toggleTaskPanel`/`closeTaskPanel`) including progress-ring state and refit; and opening/closing the top-right actions group overflow/three-dot menu (`ToolbarMenuButton`/`makeOverflowMenu`, plus submenus). Use the component performance layer (or OSSignposter where appropriate) so timings appear in logs/Instruments; record baseline numbers and budgets, identify any slow path, and fix clear regressions if found. Expected outcome: reproducible measurements and regression coverage/budgets for each interaction.'
-    status: todo
+    status: done
     priority: high
     tags:
       - performance
@@ -4009,14 +4031,20 @@ todos:
         relation: depends-on
     updated:
       date: '2026-12-29'
-      time: 14:59:43
+      time: 17:12:23
       timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:16
+          timezone: +01:00
+        text: 'Implemented on branch feat/profile-sidebar-panel-interactions (c880498, merged as 6233f98): instrumented ui.sidebar fold/unfold/collapse-all/expand-all, ui.search open/close, panels.tasks open/close and menu.actions build/update; added repeatable baseline recorder and Docs/Benchmarks/2026-12-29/interaction-baseline.md. Baseline found panels.tasks close ~1.6s in Debug on the 2,000-line/200-task fixture, filed as investigate-tasks-panel-close-latency.'
   - id: fix-header-content-gap
     title: Find and remove the unexplained gap below the window header
     description:
       short: There is a visible blank horizontal band between the top header/toolbar and the content below (sidebar action row and editor), highlighted in the reader's screenshot. Find its source and close it.
       long: 'Reproduce the gap in the installed native window in Document and Source modes, with vertical tabs left/right, horizontal tabs, dual sidebars, and search/conflict bars visible/hidden. Inspect the window chrome layout: toolbar/NSToolbar and safe-area/titlebar height, `ToolbarGlassBand`, `FloatingBarStackView` (`barStack.edgeInsets` top 14), `horizontalTabsBar`, `contentRow`, document `primaryContainer`, and macOS 26 glass container/stage wrappers. Suspected lead: `FloatingBarStackView.intrinsicContentSize` returns `edgeInsets.top + edgeInsets.bottom` even when no transient bars are arranged, so the 14 pt top inset reserves a blank band between the header safe area and the content row in the normal state. Determine which view/constraint/inset adds the empty band and fix it while preserving intended top insets for transient bars (find/conflict bar clearance) and glass alignment. Expected outcome: no unexplained empty band below the header in normal window states; transient bars still have their intended spacing.'
-    status: todo
+    status: done
     priority: high
     tags:
       - layout
@@ -4037,12 +4065,22 @@ todos:
       - Tests/DownrightAppTests/WindowChromeTests.swift
       - Tests/DownrightAppTests/RealWindowPerformanceTests.swift
       - DESIGN.md
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:17
+          timezone: +01:00
+        text: 'Fixed on branch fix/header-content-gap (97476fc, merged as 7926ed0): FloatingBarStackView reserved 14pt intrinsic height/edge inset with no transient bar mounted; empty stack now takes 0 height and the 14pt clearance is applied only while a bar is arranged. Added WindowChromeTests.emptyFloatingBarStackLeavesNoGapBelowTheHeader; WindowChromeTests passed.'
+    updated:
+      date: '2026-12-29'
+      time: 17:12:24
+      timezone: +01:00
   - id: sidebar-action-icon-semantics
     title: Clarify sidebar action icons and remove the duplicate Abc glyph
     description:
       short: The sidebar action bar's Collapse/Expand icons are not ideal, document-order icons do not explain their semantics, and switching document sorting to Name shows `Abc` twice because project sort uses the same glyph.
       long: "Review the sidebar action strip's icons and labels (`VerticalTabsSidebarView.configureActionStrip`, `updateSortButton`, `updateDocumentSortButton`). Choose clearer SF Symbols/semantics for Collapse All/Expand All (currently chevron.up.square/chevron.down.square), for each DocumentSortOrder mode (workspace `list.bullet`, openOrder `arrow.up`, openOrderDescending `arrow.down`, title `textformat.abc`) and for project sort, ensuring project sort and document sort cannot display the same ambiguous glyph (the duplicate `Abc` when project sort is alphabetical and document sort is Name in the reader's screenshot). Keep tooltips/accessibility labels/localized strings accurate, consider distinct visual grouping or indicators for project vs document sort, and test every sort state and label. Expected outcome: every action icon is immediately understandable, no duplicate glyph ambiguity, tooltips match behaviour."
-    status: todo
+    status: done
     priority: medium
     tags:
       - sidebar
@@ -4060,6 +4098,16 @@ todos:
       - Sources/DownrightApp/Support/Preferences.swift
       - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:18
+          timezone: +01:00
+        text: 'Fixed on branch fix/sidebar-action-icons (efb0629, merged as af5d931): Collapse/Expand use rectangle.compress/expand.vertical, document sorts use distinct glyphs, project sort uses arrows/clock instead of textformat.abc so Abc is not duplicated; added semantic glyph tests and changelog.'
+    updated:
+      date: '2026-12-29'
+      time: 17:12:24
+      timezone: +01:00
   - id: sidebar-action-hover-quick-tooltips
     title: Add hover feedback and faster tooltips to sidebar action buttons
     description:
@@ -4089,7 +4137,7 @@ todos:
     description:
       short: Only the open-documents sidebar has a header toggle (sidebar.left/sidebar.right). Add a rotated right-side counterpart that opens/closes the secondary (right) sidebar, and make the left/right controls work when the projects/documents sidebar is moved to the right.
       long: 'The toolbar currently exposes one `verticalTabsItem` that toggles the open-documents sidebar and flips its symbol based on tabPlacement/openDocumentsSidebarPosition; the secondary sidebar (`SecondarySidebarView`) can only be collapsed from its own header and has no toolbar toggle. Add a right-side header button (mirroring/rotating the existing left sidebar toggle icon) to open/close the right sidebar; when the right sidebar is enabled/opened it may be empty until widgets are assigned, which is expected. Ensure physical-side toggles are independent and correctly reflect state when the open-documents/project sidebar lives on the right: a left-side toggle must still open/close a left sidebar (secondary when open-docs is right), and the right toggle must still control the right sidebar. Cover single-sidebar and dual-sidebar settings, swapped open-documents position, horizontal tab mode (controls hidden/disabled appropriately), collapse persistence, tooltips/accessibility/localization and tests. Expected outcome: both header toggles open/close the physical sidebar on their side, with correct icons and state.'
-    status: todo
+    status: done
     priority: medium
     tags:
       - sidebar
@@ -4112,12 +4160,22 @@ todos:
       - Sources/DownrightApp/App/ToolbarControls.swift
       - Tests/DownrightAppTests/DualSidebarTests.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:19
+          timezone: +01:00
+        text: 'Implemented on branch feat/header-sidebar-toggle-buttons (23dca59, merged as d9aa865): physical left/right header sidebar toggles; side without a sidebar opens the empty secondary sidebar without moving open documents; state follows placement/swap/collapse, localization and tests added.'
+    updated:
+      date: '2026-12-29'
+      time: 17:12:25
+      timezone: +01:00
   - id: sidebar-collapse-strategy
     title: Redesign sidebar collapse with a strategy pattern and fully collapsed mode
     description:
       short: 'Collapsing the left sidebar via the top button leaves the narrow document-icon rail and looks broken/unfinished. Define collapse presentation as a Strategy with a simple fully-collapsed behaviour first: hide projects/documents completely, expand the sidebar to switch documents, and keep other collapse presentations pluggable later.'
       long: 'The current collapsed sidebar is a 46 pt rail that still renders one icon per document and predicates layout on isCollapsed/railWidth/effectiveSidebarCollapsed across `VerticalTabsSidebarView`, `SecondarySidebarView`, `DocumentWindowController` and `SidebarWidgets`. The reader reports the collapsed result after clicking the top toggle looks wrong and wants a clear model. Introduce a collapse presentation Strategy abstraction (for example a protocol/type with behaviours for preferred width, visibility of projects/documents/action strip/widgets, header toggle state, resize handle, separator and hit testing) and implement the first strategy: collapsing hides the sidebar completely (no projects/documents visible; switching document requires expanding it again), for both sidebars as applicable. Preserve the current icon rail as a selectable/legacy strategy if useful, and keep width/collapse persistence, narrow-window auto-collapse, dual-sidebar/placement, horizontal tabs, themes, accessibility and tests coherent. Expected outcome: top-button collapse behaves predictably with no leftover icons/artifacts; future collapse UX variants can be added as strategies without branching the sidebar view everywhere.'
-    status: todo
+    status: done
     priority: high
     tags:
       - sidebar
@@ -4142,6 +4200,16 @@ todos:
       - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
       - Tests/DownrightAppTests/VerticalTabsTests.swift
       - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    comments:
+      - date:
+          date: '2026-12-29'
+          time: 17:12:20
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-collapse-strategy (f8285f9, merged as e743e8c): SidebarCollapseStrategy protocol with HiddenSidebarCollapseStrategy default (width 0, no documents/actions/widgets, hidden sidebar) and selectable IconRailSidebarCollapseStrategy; both sidebars and widgets follow it, docs/changelog and strategy tests added.'
+    updated:
+      date: '2026-12-29'
+      time: 17:12:26
+      timezone: +01:00
   - id: sidebar-nested-project-folders
     title: Show sidebar projects with nested folders as an opt-in feature
     description:
@@ -4184,3 +4252,38 @@ todos:
       date: '2026-12-29'
       time: 16:09:18
       timezone: +01:00
+  - id: investigate-tasks-panel-close-latency
+    title: Investigate and fix the slow Tasks panel close path
+    description:
+      short: The interaction baseline recorded panels.tasks close taking ~1.6 s on a 2,000-line / 200-task document in a Debug test build, far above the other measured interactions. Split the close path with child spans, find the dominant cost and fix it.
+      long: Docs/Benchmarks/2026-12-29/interaction-baseline.md records closeTaskPanel() -> closeInspector() at ~1.6 s twice in a row in Debug on the representative fixture, while opening was ~148 ms and sidebar/search/menu interactions were tens of milliseconds. Instrument the close path with child performance spans (floating surface dismissal, InspectorHostView content removal, TaskPanelView teardown, document layout/refit, progress-ring/toolbar state) and reproduce at the same 2,000-line/200-task size. Identify the dominant cost and fix it (or document why the Debug number is an artifact and add a Release measurement). Keep the close behavior, focus restoration and viewport stability intact, add a deterministic regression/budget check, and update the baseline doc/tests.
+    status: todo
+    priority: high
+    tags:
+      - performance
+      - panels
+      - tasks
+      - bug
+      - benchmark
+    created:
+      date: '2026-12-29'
+      time: 17:11:54
+      timezone: +01:00
+    notes: "Acceptance criteria:\n- Child spans identify where closeTaskPanel spends its time on the 2,000-line/200-task fixture; before/after numbers recorded in the baseline doc.\n- The dominant cost is fixed or proven to be a test-environment artifact with Release evidence; close remains visually/behaviorally unchanged and keeps viewport/focus restoration.\n- A repeatable test or budget protects the fixed path without wall-clock flakiness.\n- Baseline doc and related tests are updated."
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Panels/TaskPanelView.swift
+      - Sources/DownrightApp/Panels/InspectorHostView.swift
+      - Sources/DownrightApp/Panels/FloatingPanelSurface.swift
+      - Sources/DownrightApp/Debugging/PerformanceTrace.swift
+      - Tests/DownrightAppTests/InteractionPerformanceTraceTests.swift
+      - Docs/Benchmarks/2026-12-29/interaction-baseline.md
+    references:
+      - target: profile-sidebar-panel-interactions
+        kind: todo
+        relation: relates-to
+        title: Interaction profiling baseline that found the slow close
+      - target: Docs/Benchmarks/2026-12-29/interaction-baseline.md
+        kind: documentation
+        relation: relates-to
+        title: Measured interaction baseline
