@@ -10,7 +10,6 @@ final class VerticalTabsSidebarView: NSView {
             applyStyle()
             rows.forEach { $0.styleSheet = styleSheet }
             headers.values.forEach { $0.styleSheet = styleSheet }
-            refreshButton.contentTintColor = styleSheet.textSecondary
             widgetHost.styleSheet = styleSheet
         }
     }
@@ -155,12 +154,12 @@ final class VerticalTabsSidebarView: NSView {
     private let column = NSStackView()
     private let actionStrip = NSView()
     private let actionButtons = NSStackView()
-    private let refreshButton = NSButton()
-    private let sortButton = NSButton()
-    private let documentSortButton = NSButton()
-    private let collapseAllButton = NSButton()
-    private let expandAllButton = NSButton()
-    private let clearOrderButton = NSButton()
+    private let refreshButton = SidebarActionButton()
+    private let sortButton = SidebarActionButton()
+    private let documentSortButton = SidebarActionButton()
+    private let collapseAllButton = SidebarActionButton()
+    private let expandAllButton = SidebarActionButton()
+    private let clearOrderButton = SidebarActionButton()
     private let scrollView = NSScrollView()
     private let documentView = FlippedSidebarContainer()
     private let stack = NSStackView()
@@ -603,15 +602,15 @@ final class VerticalTabsSidebarView: NSView {
         actionButtons.translatesAutoresizingMaskIntoConstraints = false
         actionStrip.addSubview(actionButtons)
 
-        func configure(_ button: NSButton, symbol: String, tooltip: String) {
+        func configure(_ button: SidebarActionButton, symbol: String, tooltip: String) {
             button.translatesAutoresizingMaskIntoConstraints = false
+            button.styleSheet = styleSheet
             button.isBordered = false
             button.title = ""
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             button.imagePosition = .imageOnly
             button.toolTip = tooltip
             button.setAccessibilityLabel(tooltip)
-            button.contentTintColor = styleSheet.textSecondary
             button.widthAnchor.constraint(equalToConstant: 24).isActive = true
             button.heightAnchor.constraint(equalToConstant: 22).isActive = true
             actionButtons.addArrangedSubview(button)
@@ -784,12 +783,9 @@ final class VerticalTabsSidebarView: NSView {
     private func applyStyle() {
         layer?.backgroundColor = styleSheet.surface.cgColor
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
-        refreshButton.contentTintColor = styleSheet.textSecondary
-        sortButton.contentTintColor = styleSheet.textSecondary
-        documentSortButton.contentTintColor = styleSheet.textSecondary
-        collapseAllButton.contentTintColor = styleSheet.textSecondary
-        expandAllButton.contentTintColor = styleSheet.textSecondary
-        clearOrderButton.contentTintColor = styleSheet.textSecondary
+        for button in [refreshButton, sortButton, documentSortButton, collapseAllButton, expandAllButton, clearOrderButton] {
+            button.styleSheet = styleSheet
+        }
     }
 
     private func updateSeparatorSide() {

@@ -14,6 +14,11 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Responsive sidebar action buttons.** Buttons in the sidebar action strip
+  now show theme-aware hover/pressed feedback, brighten on hover, and show their
+  description in a compact quick tooltip after a short delay instead of waiting
+  for AppKit's default tooltip timer; changing sort state updates the tooltip
+  immediately.
 - **Dock-style folder count badges in the sidebar.** Project/folder headers now
   show their open-document count as a compact red circular badge instead of
   faint inline text, and the header's accessibility label names the count. The
