@@ -227,6 +227,26 @@ belong in `StyleSheet` tokens backed by a `ThemePalette`/`CodeTheme` field, with
 contrast validation and theme round-trip coverage; do not add view-local colour
 constants.
 
+## Component logging and diagnostics
+
+`AppLog` (Sources/DownrightApp/Debugging/AppLog.swift) addresses code by a
+dot-separated `LogComponent` path such as `ui.sidebar.projects` or
+`render.textview`. The effective level resolves from an exact override, then
+the nearest parent component override, then the global `downright.logLevel`.
+Runtime overrides live in the `downright.logComponentLevels` defaults
+dictionary and are read on every call; `ComponentLogger`
+(`AppLog.logger("ui.sidebar")`) is the scoped convenience wrapper. See
+[ADR 0003](adr/0003-component-logging.md) for the library evaluation and
+backend decision.
+
+`AppDebugLog` mirrors every enabled event to the unified log using the
+component path as its OSLog category, and appends to the opt-in rotating file
+gated by `downright.debugLoggingEnabled`. Messages must not embed file paths,
+document content or other private strings because the unified-log mirror is
+public; counts, durations, booleans and byte sizes are sufficient. Slow
+measurements above `AppLog.slowThreshold` are promoted to `SLOW` even when the
+level is `off`, so Release stalls stay visible.
+
 ## Document pipeline
 
 ```text

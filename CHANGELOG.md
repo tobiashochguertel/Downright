@@ -40,6 +40,14 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Component routing in diagnostic logs.** Log events can be addressed by a
+  dot-separated component path such as `ui.sidebar.projects` or
+  `render.textview`; a component can be raised to debug/trace (or quieted) at
+  runtime without changing the level for the rest of the app, and the unified
+  log uses the component path as its category. Per-component overrides live in
+  the `downright.logComponentLevels` defaults dictionary and inherit through
+  parent paths; the existing diagnostic file switch and slow-call promotion are
+  unchanged.
 - **Opt-in numbered citations and bibliography.** Settings → Editor gains
   **Render citations and bibliography**, off by default. With YAML front matter
   `bibliography:` (BibTeX `.bib`, CSL JSON `.json`, or CSL YAML) and optional

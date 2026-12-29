@@ -103,6 +103,93 @@ struct AppLogTests {
         }
     }
 
+    @Test func componentPathsNormaliseAndExposeAncestors() {
+        let component = LogComponent("  UI.Sidebar..Projects ")
+        #expect(component.path == "ui.sidebar.projects")
+        #expect(component.description == "ui.sidebar.projects")
+        #expect(component.ancestors.map(\.path) == ["ui.sidebar", "ui", ""])
+        #expect(LogComponent.root.isRoot)
+        #expect(LogComponent("").ancestors.isEmpty)
+        #expect(LogComponent("document").ancestors.map(\.path) == [""])
+    }
+
+    @Test func perComponentOverrideLeavesOtherComponentsAtTheGlobalLevel() throws {
+        try withIsolatedLog { defaults, capture in
+            defaults.set("info", forKey: AppLog.levelKey)
+            AppLog.setLevel(.debug, for: LogComponent("ui.sidebar"))
+
+            AppLog.write(.debug, LogComponent("ui.sidebar.projects"), "nested")
+            AppLog.write(.debug, LogComponent("ui.toolbar"), "quiet")
+            AppLog.write(.info, LogComponent("ui.toolbar"), "still info")
+
+            #expect(capture.messages == ["nested", "still info"])
+            #expect(capture.categories == ["ui.sidebar.projects", "ui.toolbar"])
+        }
+    }
+
+    @Test func nearestAncestorOverrideWinsAndExactOverrideBeatsParent() throws {
+        try withIsolatedLog { defaults, capture in
+            defaults.set("error", forKey: AppLog.levelKey)
+            AppLog.setLevel(.debug, for: LogComponent("ui"))
+            AppLog.setLevel(.trace, for: LogComponent("ui.sidebar"))
+            AppLog.setLevel(.info, for: LogComponent("ui.sidebar.projects"))
+
+            #expect(AppLog.level(for: LogComponent("ui.toolbar")) == .debug)
+            #expect(AppLog.level(for: LogComponent("ui.sidebar.documents")) == .trace)
+            #expect(AppLog.level(for: LogComponent("ui.sidebar.projects.tree")) == .info)
+            #expect(AppLog.level(for: LogComponent("render")) == .error)
+
+            AppLog.write(.trace, LogComponent("ui.sidebar.documents"), "trace child")
+            AppLog.write(.trace, LogComponent("ui.sidebar.projects.tree"), "filtered child")
+            #expect(capture.messages == ["trace child"])
+        }
+    }
+
+    @Test func runtimeComponentConfigurationChangesWithoutRestart() throws {
+        try withIsolatedLog { defaults, capture in
+            defaults.set("off", forKey: AppLog.levelKey)
+            let component = LogComponent("search")
+
+            AppLog.write(.debug, component, "before")
+            AppLog.setLevel(.trace, for: component)
+            AppLog.write(.debug, component, "after")
+            AppLog.clearLevel(for: component)
+            AppLog.write(.debug, component, "cleared")
+
+            #expect(capture.messages == ["after"])
+            #expect(defaults.dictionary(forKey: AppLog.componentLevelsKey) == nil)
+        }
+    }
+
+    @Test func componentLoggerUsesTheComponentGateAndSkipsSuppressedMessages() throws {
+        try withIsolatedLog { defaults, capture in
+            defaults.set("info", forKey: AppLog.levelKey)
+            AppLog.setLevel(.trace, for: LogComponent("render"))
+
+            let render = AppLog.logger("render")
+            let sidebar = ComponentLogger("ui.sidebar")
+            #expect(render.effectiveLevel == .trace)
+            #expect(sidebar.effectiveLevel == .info)
+
+            var built = 0
+            render.debug(Self.countedMessage(&built))
+            sidebar.trace(Self.countedMessage(&built))
+            #expect(built == 1)
+            #expect(capture.messages == ["built"])
+            #expect(capture.categories == ["render"])
+        }
+    }
+
+    @Test func slowPromotionKeepsTheComponentCategory() throws {
+        try withIsolatedLog { defaults, capture in
+            defaults.set("off", forKey: AppLog.levelKey)
+            AppLog.slowThreshold = .milliseconds(50)
+            AppLog.timing(LogComponent("ui.sidebar"), "fold", .milliseconds(80))
+            #expect(capture.messages == ["SLOW fold 80.00 ms"])
+            #expect(capture.categories == ["ui.sidebar"])
+        }
+    }
+
     @Test func durationFormattingKeepsSubMillisecondPrecision() {
         #expect(AppLog.milliseconds(.milliseconds(1500)) == "1500.00 ms")
         #expect(AppLog.milliseconds(.microseconds(250)) == "0.25 ms")
