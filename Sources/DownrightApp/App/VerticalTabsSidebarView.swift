@@ -11,6 +11,7 @@ final class VerticalTabsSidebarView: NSView {
             rows.forEach { $0.styleSheet = styleSheet }
             headers.values.forEach { $0.styleSheet = styleSheet }
             widgetHost.styleSheet = styleSheet
+            emptyState.styleSheet = styleSheet
         }
     }
 
@@ -176,6 +177,7 @@ final class VerticalTabsSidebarView: NSView {
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
     private let footerColumn = NSStackView()
+    private let emptyState: SidebarWidgetEmptyStateView
     private var columnTrailingConstraint: NSLayoutConstraint?
     private var footerTrailingConstraint: NSLayoutConstraint?
     private let actionStrip = NSView()
@@ -208,6 +210,7 @@ final class VerticalTabsSidebarView: NSView {
         registry: SidebarWidgetRegistry = .shared
     ) {
         widgetHost.configure(settings: settings, side: side, registry: registry)
+        updateEmptyStateVisibility()
         needsLayout = true
     }
 
@@ -277,6 +280,8 @@ final class VerticalTabsSidebarView: NSView {
     var collapseStrategyIDForTesting: String { collapseStrategy.id }
     var documentListIsVisibleForTesting: Bool { !scrollView.isHidden }
     var documentScrollViewForTesting: NSScrollView { scrollView }
+    var addWidgetButtonForTesting: NSButton { emptyState.addButton }
+    var emptyStateIsVisibleForTesting: Bool { !emptyState.isHidden }
     var widgetsAreVisibleForTesting: Bool { !widgetHost.isHidden }
     func toggleSortForTesting() { toggleSortOrder() }
     func cycleDocumentSortForTesting() { cycleDocumentSort() }
@@ -316,6 +321,7 @@ final class VerticalTabsSidebarView: NSView {
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
         self.widgetHost = SidebarWidgetHostView(styleSheet: styleSheet)
+        self.emptyState = SidebarWidgetEmptyStateView(styleSheet: styleSheet)
         super.init(frame: .zero)
         wantsLayer = true
 
@@ -338,6 +344,10 @@ final class VerticalTabsSidebarView: NSView {
         addSubview(scrollView)
         addSubview(column)
         addSubview(footerColumn)
+        emptyState.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(emptyState)
+        emptyState.onAddWidget = { [weak self] in self?.presentWidgetPicker() }
+        widgetHost.onActiveWidgetsChange = { [weak self] in self?.updateEmptyStateVisibility() }
 
         configureActionStrip()
         column.addArrangedSubview(widgetHost)
@@ -416,9 +426,17 @@ final class VerticalTabsSidebarView: NSView {
             resizeHandle.topAnchor.constraint(equalTo: topAnchor),
             resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        NSLayoutConstraint.activate([
+            emptyState.centerXAnchor.constraint(equalTo: centerXAnchor),
+            emptyState.centerYAnchor.constraint(equalTo: centerYAnchor),
+            emptyState.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
+            emptyState.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -22),
+            emptyState.widthAnchor.constraint(lessThanOrEqualToConstant: 200),
+        ])
         updateSeparatorSide()
         applyStyle()
         applyCollapsePresentation()
+        updateEmptyStateVisibility()
         setAccessibilityRole(.group)
         setAccessibilityLabel(L10n.tr("Open tabs"))
     }
@@ -646,7 +664,18 @@ final class VerticalTabsSidebarView: NSView {
         clearOrderButton.isEnabled = items.contains { $0.openOrder > 0 }
         collapseAllButton.isEnabled = !sections.isEmpty
         expandAllButton.isEnabled = !collapsedSections.isEmpty
+        updateEmptyStateVisibility()
         needsLayout = true
+    }
+
+    private func updateEmptyStateVisibility() {
+        emptyState.isHidden = isCollapsed || !items.isEmpty
+            || widgetHost.hasActiveWidgets || widgetHost.isSuppressedByCollapse
+    }
+
+    private func presentWidgetPicker() {
+        guard !emptyState.isHidden else { return }
+        widgetHost.presentWidgetPicker(from: emptyState.addButton)
     }
 
     private func applyCollapsePresentation() {
@@ -658,6 +687,7 @@ final class VerticalTabsSidebarView: NSView {
         separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
         widgetHost.isCollapsed = compactRows && collapseStrategy.showsWidgets
         widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
+        updateEmptyStateVisibility()
     }
 
     private func makeHeader(for section: VerticalSidebarSection) -> ProjectSectionHeaderView {

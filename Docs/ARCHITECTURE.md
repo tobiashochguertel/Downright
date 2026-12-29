@@ -608,7 +608,13 @@ Outline. Each widget owns its view and implements the `SidebarWidget` protocol
 enablement, side and order in `Preferences.Values.sidebarWidgets`, and
 `SidebarWidgetHostView` mounts all enabled widgets for a physical side above
 the open-document list; newly registered widgets are appended disabled so
-upgrading never disrupts an existing arrangement.
+upgrading never disrupts an existing arrangement. Empty expanded sidebars show
+`SidebarWidgetEmptyStateView` with an **Add Widget** button that presents
+`SidebarWidgetPickerView` (registry definitions with icon, summary, preview,
+and added state); adding persists the setting for that side. Each card owns a
+`SidebarWidgetSectionHeaderView` (disclosure chevron, icon, title, overflow
+menu for add/move/remove) and can collapse its body independently while keeping
+the header.
 
 `SidebarOutlineWidget` (Sources/DownrightApp/App/SidebarOutlineWidget.swift)
 builds a collapsible heading tree from `ParsedDocument.headings` via

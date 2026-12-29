@@ -38,17 +38,25 @@ struct SidebarWidgetDefinition {
     let id: String
     let title: String
     let systemImage: String
+    /// One-line explanation shown in the widget picker and accessibility help.
+    let summary: String
+    /// A compact text preview of what the widget shows in the sidebar.
+    let previewLines: [String]
     let makeWidget: @MainActor () -> SidebarWidget
 
     init(
         id: String,
         title: String,
         systemImage: String,
+        summary: String = "",
+        previewLines: [String] = [],
         makeWidget: @escaping @MainActor () -> SidebarWidget
     ) {
         self.id = id
         self.title = title
         self.systemImage = systemImage
+        self.summary = summary
+        self.previewLines = previewLines
         self.makeWidget = makeWidget
     }
 }
@@ -65,12 +73,22 @@ final class SidebarWidgetRegistry {
                 id: SidebarWidgetSetting.documentStatsID,
                 title: L10n.tr("Document statistics"),
                 systemImage: "doc.text",
+                summary: L10n.tr("Shows the active document title, word count and reading time."),
+                previewLines: [
+                    L10n.tr("Document title"),
+                    L10n.tr("420 words · 2 min read"),
+                ],
                 makeWidget: { DocumentStatsWidget() }
             ),
             SidebarWidgetDefinition(
                 id: SidebarWidgetSetting.outlineID,
                 title: L10n.tr("Outline"),
                 systemImage: "list.bullet.indent",
+                summary: L10n.tr("Lists the active document headings and jumps to them."),
+                previewLines: [
+                    L10n.tr("Heading 1"),
+                    "  " + L10n.tr("Heading 2"),
+                ],
                 makeWidget: { SidebarOutlineWidget() }
             ),
         ]
@@ -128,6 +146,32 @@ enum SidebarWidgetPreferences {
         return settings
     }
 
+    /// Adds a widget to the sidebar side that requested it (enabling it and
+    /// placing it there if it was previously on the other side).
+    static func adding(
+        _ saved: [SidebarWidgetSetting],
+        id: String,
+        side: VerticalTabsPosition,
+        registry: SidebarWidgetRegistry = .shared
+    ) -> [SidebarWidgetSetting] {
+        updating(saved, id: id, registry: registry) { setting in
+            setting.enabled = true
+            setting.position = side
+        }
+    }
+
+    /// Removes a widget from the visible sidebars without forgetting its row
+    /// in Settings, so it can be added again later.
+    static func removing(
+        _ saved: [SidebarWidgetSetting],
+        id: String,
+        registry: SidebarWidgetRegistry = .shared
+    ) -> [SidebarWidgetSetting] {
+        updating(saved, id: id, registry: registry) { setting in
+            setting.enabled = false
+        }
+    }
+
     static func moving(
         _ saved: [SidebarWidgetSetting],
         id: String,
@@ -166,13 +210,20 @@ final class SidebarWidgetHostView: NSStackView {
         }
     }
 
+    /// Called whenever the active widget set for this side changes, so the
+    /// sidebar can show or hide its empty-state add button.
+    var onActiveWidgetsChange: (() -> Void)?
+
     private(set) var side: VerticalTabsPosition = .left
     private var registry: SidebarWidgetRegistry = .shared
     private var activeDefinitions: [SidebarWidgetDefinition] = []
+    private var settings: [SidebarWidgetSetting] = []
+    private var collapsedWidgetIDs: Set<String> = []
     private var widgets: [String: SidebarWidget] = [:]
     private var cards: [String: SidebarWidgetCardView] = [:]
     private var railItems: [String: SidebarWidgetRailItem] = [:]
     private var observer: NSObjectProtocol?
+    private var widgetPickerPopover: NSPopover?
 
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
@@ -217,31 +268,147 @@ final class SidebarWidgetHostView: NSStackView {
     func cardForTesting(_ id: String) -> NSView? {
         cards[id]
     }
+    func cardIsCollapsedForTesting(_ id: String) -> Bool? {
+        cards[id]?.isSectionCollapsedForTesting
+    }
+    func cardWidgetViewIsHiddenForTesting(_ id: String) -> Bool? {
+        cards[id]?.widgetViewIsHiddenForTesting
+    }
+    func cardHeaderIsVisibleForTesting(_ id: String) -> Bool? {
+        cards[id]?.headerIsVisibleForTesting
+    }
+    func cardOverflowMenuTitlesForTesting(_ id: String) -> [String] {
+        cards[id]?.overflowMenuTitlesForTesting ?? []
+    }
+    func cardOverflowMenuEnabledStatesForTesting(_ id: String) -> [Bool] {
+        cards[id]?.overflowMenuEnabledStatesForTesting ?? []
+    }
+    func toggleCardSectionForTesting(_ id: String) {
+        toggleCollapse(id)
+    }
+    func performCardActionForTesting(_ id: String, _ action: SidebarWidgetCardAction) {
+        cards[id]?.performOverflowActionForTesting(action)
+    }
+    var isWidgetPickerShownForTesting: Bool { widgetPickerPopover?.isShown == true }
 
     func configure(
         settings: [SidebarWidgetSetting],
         side: VerticalTabsPosition,
         registry: SidebarWidgetRegistry = .shared
     ) {
-        let next = SidebarWidgetPreferences.resolved(settings, registry: registry)
+        let resolved = SidebarWidgetPreferences.resolved(settings, registry: registry)
+        self.settings = resolved
+        let next = resolved
             .filter { $0.enabled && $0.position == side }
             .compactMap { registry.definition(for: $0.id) }
         self.side = side
         let sameRegistry = self.registry === registry
         self.registry = registry
         let sameDefinitionIDs = next.map(\.id) == activeDefinitions.map(\.id)
-        guard !(sameRegistry && sameDefinitionIDs) else {
+        if sameRegistry && sameDefinitionIDs {
             applyStyle()
             refreshWidgets()
+            onActiveWidgetsChange?()
             return
         }
         activeDefinitions = next
         rebuild()
+        onActiveWidgetsChange?()
     }
 
     func refreshWidgets() {
         widgets.values.forEach { $0.refresh() }
         invalidateIntrinsicContentSize()
+    }
+
+    /// Adds a widget to the physical sidebar side this host belongs to and
+    /// persists the resolved widget order/placement.
+    func addWidget(id: String) {
+        guard registry.definition(for: id) != nil else { return }
+        let updated = SidebarWidgetPreferences.adding(
+            settings, id: id, side: side, registry: registry
+        )
+        persist(updated)
+    }
+
+    /// Hides a widget from the sidebars while keeping its Settings row.
+    func removeWidget(id: String) {
+        guard registry.definition(for: id) != nil else { return }
+        collapsedWidgetIDs.remove(id)
+        let updated = SidebarWidgetPreferences.removing(settings, id: id, registry: registry)
+        persist(updated)
+    }
+
+    func moveWidget(id: String, by delta: Int) {
+        guard registry.definition(for: id) != nil else { return }
+        let updated = SidebarWidgetPreferences.moving(
+            settings, id: id, by: delta, registry: registry
+        )
+        persist(updated)
+    }
+
+    private func persist(_ updated: [SidebarWidgetSetting]) {
+        Preferences.shared.update { $0.sidebarWidgets = updated }
+        configure(settings: Preferences.shared.values.sidebarWidgets, side: side, registry: registry)
+    }
+
+    /// Builds the widget picker for this host's registry and current side.
+    func makeWidgetPickerView() -> SidebarWidgetPickerView {
+        SidebarWidgetPickerView(
+            definitions: registry.definitions,
+            activeIDs: Set(activeDefinitions.map(\.id)),
+            styleSheet: styleSheet
+        ) { [weak self] id in
+            guard let self else { return }
+            self.widgetPickerPopover?.close()
+            self.widgetPickerPopover = nil
+            self.addWidget(id: id)
+        }
+    }
+
+    func presentWidgetPicker(from anchor: NSView) {
+        guard anchor.window != nil else { return }
+        let picker = makeWidgetPickerView()
+        let controller = NSViewController()
+        controller.view = picker
+        let size = picker.preferredSize
+        controller.preferredContentSize = size
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = controller
+        popover.contentSize = size
+        widgetPickerPopover?.close()
+        widgetPickerPopover = popover
+        popover.show(
+            relativeTo: anchor.bounds,
+            of: anchor,
+            preferredEdge: side == .left ? .maxX : .minX
+        )
+    }
+
+    private func toggleCollapse(_ id: String) {
+        let collapsed: Bool
+        if collapsedWidgetIDs.contains(id) {
+            collapsedWidgetIDs.remove(id)
+            collapsed = false
+        } else {
+            collapsedWidgetIDs.insert(id)
+            collapsed = true
+        }
+        cards[id]?.setSectionCollapsed(collapsed)
+    }
+
+    private func perform(_ action: SidebarWidgetCardAction, id: String, anchor: NSView) {
+        switch action {
+        case .addWidget:
+            presentWidgetPicker(from: anchor)
+        case .moveUp:
+            moveWidget(id: id, by: -1)
+        case .moveDown:
+            moveWidget(id: id, by: 1)
+        case .remove:
+            removeWidget(id: id)
+        }
     }
 
     private func rebuild() {
@@ -260,7 +427,7 @@ final class SidebarWidgetHostView: NSStackView {
         isHidden = false
         spacing = isCollapsed ? 4 : 0
         alignment = isCollapsed ? .centerX : .leading
-        for definition in activeDefinitions {
+        for (index, definition) in activeDefinitions.enumerated() {
             let widget = definition.makeWidget()
             widget.applyStyleSheet(styleSheet)
             widget.setCollapsed(isCollapsed)
@@ -276,7 +443,14 @@ final class SidebarWidgetHostView: NSStackView {
                 let card = SidebarWidgetCardView(
                     definition: definition,
                     widget: widget,
-                    styleSheet: styleSheet
+                    styleSheet: styleSheet,
+                    isCollapsed: collapsedWidgetIDs.contains(definition.id),
+                    canMoveUp: index > 0,
+                    canMoveDown: index < activeDefinitions.count - 1,
+                    onToggleCollapse: { [weak self] in self?.toggleCollapse(definition.id) },
+                    onAction: { [weak self] action, anchor in
+                        self?.perform(action, id: definition.id, anchor: anchor)
+                    }
                 )
                 cards[definition.id] = card
                 addArrangedSubview(card)
@@ -294,24 +468,75 @@ final class SidebarWidgetHostView: NSStackView {
     }
 }
 
+enum SidebarWidgetCardAction {
+    case addWidget
+    case moveUp
+    case moveDown
+    case remove
+}
+
+/// VS Code-style section header: disclosure chevron, icon, title, and an
+/// overflow menu for adding, reordering, or removing the widget.
 @MainActor
-private final class SidebarWidgetCardView: NSView {
+final class SidebarWidgetSectionHeaderView: NSView {
     var styleSheet: StyleSheet {
         didSet { applyStyle() }
     }
 
-    let widget: SidebarWidget
+    let disclosureButton = NSButton()
+    let overflowButton = NSButton()
+    let titleLabel = NSTextField(labelWithString: "")
+    let iconView = NSImageView()
+    private let definitionTitle: String
+    private let overflowMenu = NSMenu()
+    private let moveUpItem = NSMenuItem()
+    private let moveDownItem = NSMenuItem()
+    private let onToggleCollapse: () -> Void
+    private let onAction: (SidebarWidgetCardAction, NSView) -> Void
+    private var isCollapsed: Bool
+    private var hovering = false
+    private var trackingArea: NSTrackingArea?
+
     var titleForTesting: String { titleLabel.stringValue }
     var titleColorForTesting: NSColor? { titleLabel.textColor }
-    private let titleLabel = NSTextField(labelWithString: "")
-    private let iconView = NSImageView()
-    private let separator = NSView()
+    var overflowMenuTitlesForTesting: [String] {
+        overflowMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
+    }
+    var overflowMenuEnabledStatesForTesting: [Bool] {
+        overflowMenu.items.filter { !$0.isSeparatorItem }.map(\.isEnabled)
+    }
 
-    init(definition: SidebarWidgetDefinition, widget: SidebarWidget, styleSheet: StyleSheet) {
+    init(
+        definition: SidebarWidgetDefinition,
+        styleSheet: StyleSheet,
+        isCollapsed: Bool,
+        canMoveUp: Bool,
+        canMoveDown: Bool,
+        onToggleCollapse: @escaping () -> Void,
+        onAction: @escaping (SidebarWidgetCardAction, NSView) -> Void
+    ) {
         self.styleSheet = styleSheet
-        self.widget = widget
+        self.definitionTitle = definition.title
+        self.isCollapsed = isCollapsed
+        self.onToggleCollapse = onToggleCollapse
+        self.onAction = onAction
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = 4
+
+        disclosureButton.translatesAutoresizingMaskIntoConstraints = false
+        disclosureButton.isBordered = false
+        disclosureButton.bezelStyle = .accessoryBarAction
+        disclosureButton.focusRingType = .default
+        disclosureButton.title = ""
+        disclosureButton.imagePosition = .imageOnly
+        disclosureButton.imageScaling = .scaleProportionallyDown
+        disclosureButton.image = chevronImage(collapsed: isCollapsed)
+        disclosureButton.target = self
+        disclosureButton.action = #selector(toggleCollapsed)
+        updateDisclosureAccessibility()
+        addSubview(disclosureButton)
 
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.image = NSImage(
@@ -320,38 +545,258 @@ private final class SidebarWidgetCardView: NSView {
         )
         iconView.imageScaling = .scaleProportionallyDown
         iconView.setAccessibilityElement(false)
-        NSLayoutConstraint.activate([
-            iconView.widthAnchor.constraint(equalToConstant: 13),
-            iconView.heightAnchor.constraint(equalToConstant: 13),
-        ])
+        addSubview(iconView)
 
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.stringValue = definition.title
         titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        addSubview(titleLabel)
 
-        let header = NSStackView(views: [iconView, titleLabel])
-        header.orientation = .horizontal
-        header.alignment = .centerY
-        header.spacing = 6
+        overflowButton.translatesAutoresizingMaskIntoConstraints = false
+        overflowButton.isBordered = false
+        overflowButton.bezelStyle = .accessoryBarAction
+        overflowButton.focusRingType = .default
+        overflowButton.title = ""
+        overflowButton.imagePosition = .imageOnly
+        overflowButton.imageScaling = .scaleProportionallyDown
+        overflowButton.image = NSImage(
+            systemSymbolName: "ellipsis",
+            accessibilityDescription: nil
+        )?.withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        overflowButton.toolTip = L10n.tr("Widget actions")
+        overflowButton.setAccessibilityLabel(L10n.tr("Widget actions"))
+        overflowButton.target = self
+        overflowButton.action = #selector(showOverflowMenu)
+        addSubview(overflowButton)
 
-        let stack = NSStackView(views: [header, widget.widgetView, separator])
+        let addItem = NSMenuItem(
+            title: L10n.tr("Add Widget…"),
+            action: #selector(menuAddWidget),
+            keyEquivalent: ""
+        )
+        addItem.target = self
+        overflowMenu.addItem(addItem)
+        overflowMenu.addItem(.separator())
+        moveUpItem.title = L10n.tr("Move %@ up", definition.title)
+        moveUpItem.action = #selector(menuMoveUp)
+        moveUpItem.target = self
+        moveUpItem.isEnabled = canMoveUp
+        overflowMenu.addItem(moveUpItem)
+        moveDownItem.title = L10n.tr("Move %@ down", definition.title)
+        moveDownItem.action = #selector(menuMoveDown)
+        moveDownItem.target = self
+        moveDownItem.isEnabled = canMoveDown
+        overflowMenu.addItem(moveDownItem)
+        overflowMenu.addItem(.separator())
+        let removeItem = NSMenuItem(
+            title: L10n.tr("Remove from Sidebar"),
+            action: #selector(menuRemove),
+            keyEquivalent: ""
+        )
+        removeItem.target = self
+        overflowMenu.addItem(removeItem)
+
+        NSLayoutConstraint.activate([
+            disclosureButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5),
+            disclosureButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            disclosureButton.widthAnchor.constraint(equalToConstant: 18),
+            disclosureButton.heightAnchor.constraint(equalToConstant: 20),
+
+            iconView.leadingAnchor.constraint(equalTo: disclosureButton.trailingAnchor, constant: 2),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 13),
+            iconView.heightAnchor.constraint(equalToConstant: 13),
+
+            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 5),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: overflowButton.leadingAnchor, constant: -4),
+
+            overflowButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -5),
+            overflowButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            overflowButton.widthAnchor.constraint(equalToConstant: 22),
+            overflowButton.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(definition.title)
+        applyStyle()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovering = true
+        updateHover()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovering = false
+        updateHover()
+    }
+
+    func setCollapsed(_ collapsed: Bool) {
+        isCollapsed = collapsed
+        disclosureButton.image = chevronImage(collapsed: collapsed)
+        updateDisclosureAccessibility()
+    }
+
+    func performActionForTesting(_ action: SidebarWidgetCardAction) {
+        switch action {
+        case .addWidget: onAction(action, overflowButton)
+        case .moveUp: onAction(action, overflowButton)
+        case .moveDown: onAction(action, overflowButton)
+        case .remove: onAction(action, overflowButton)
+        }
+    }
+
+    private func chevronImage(collapsed: Bool) -> NSImage? {
+        NSImage(
+            systemSymbolName: collapsed ? "chevron.right" : "chevron.down",
+            accessibilityDescription: nil
+        )?.withSymbolConfiguration(.init(pointSize: 8, weight: .semibold))
+    }
+
+    private func updateDisclosureAccessibility() {
+        let label = isCollapsed
+            ? L10n.tr("Expand %@", definitionTitle)
+            : L10n.tr("Collapse %@", definitionTitle)
+        disclosureButton.toolTip = label
+        disclosureButton.setAccessibilityLabel(label)
+    }
+
+    @objc private func toggleCollapsed() {
+        onToggleCollapse()
+    }
+
+    @objc private func showOverflowMenu() {
+        overflowMenu.popUp(
+            positioning: nil,
+            at: NSPoint(x: overflowButton.frame.minX, y: overflowButton.frame.minY - 2),
+            in: self
+        )
+    }
+
+    @objc private func menuAddWidget() {
+        onAction(.addWidget, overflowButton)
+    }
+
+    @objc private func menuMoveUp() {
+        onAction(.moveUp, overflowButton)
+    }
+
+    @objc private func menuMoveDown() {
+        onAction(.moveDown, overflowButton)
+    }
+
+    @objc private func menuRemove() {
+        onAction(.remove, overflowButton)
+    }
+
+    private func updateHover() {
+        layer?.backgroundColor = hovering
+            ? styleSheet.text.withAlphaComponent(0.06).cgColor
+            : NSColor.clear.cgColor
+        overflowButton.alphaValue = hovering ? 1 : 0.65
+    }
+
+    private func applyStyle() {
+        titleLabel.textColor = styleSheet.textSecondary
+        iconView.contentTintColor = styleSheet.textFaint
+        disclosureButton.contentTintColor = styleSheet.textFaint
+        overflowButton.contentTintColor = styleSheet.textSecondary
+        updateHover()
+    }
+}
+
+@MainActor
+final class SidebarWidgetCardView: NSView {
+    var styleSheet: StyleSheet {
+        didSet { applyStyle() }
+    }
+
+    let widget: SidebarWidget
+    private let header: SidebarWidgetSectionHeaderView
+    private let bodyContainer = NSView()
+    private let separator = NSView()
+    private var isSectionCollapsed: Bool
+
+    var titleForTesting: String { header.titleForTesting }
+    var titleColorForTesting: NSColor? { header.titleColorForTesting }
+    var isSectionCollapsedForTesting: Bool { isSectionCollapsed }
+    var widgetViewIsHiddenForTesting: Bool { bodyContainer.isHidden }
+    var headerIsVisibleForTesting: Bool { !header.isHidden }
+    var overflowMenuTitlesForTesting: [String] { header.overflowMenuTitlesForTesting }
+    var overflowMenuEnabledStatesForTesting: [Bool] { header.overflowMenuEnabledStatesForTesting }
+
+    init(
+        definition: SidebarWidgetDefinition,
+        widget: SidebarWidget,
+        styleSheet: StyleSheet,
+        isCollapsed: Bool,
+        canMoveUp: Bool,
+        canMoveDown: Bool,
+        onToggleCollapse: @escaping () -> Void,
+        onAction: @escaping (SidebarWidgetCardAction, NSView) -> Void
+    ) {
+        self.styleSheet = styleSheet
+        self.widget = widget
+        self.isSectionCollapsed = isCollapsed
+        self.header = SidebarWidgetSectionHeaderView(
+            definition: definition,
+            styleSheet: styleSheet,
+            isCollapsed: isCollapsed,
+            canMoveUp: canMoveUp,
+            canMoveDown: canMoveDown,
+            onToggleCollapse: onToggleCollapse,
+            onAction: onAction
+        )
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+
+        let stack = NSStackView(views: [header, bodyContainer, separator])
         stack.orientation = .vertical
         stack.alignment = .width
-        stack.spacing = 6
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+
+        bodyContainer.translatesAutoresizingMaskIntoConstraints = false
+        let widgetView = widget.widgetView
+        widgetView.translatesAutoresizingMaskIntoConstraints = false
+        bodyContainer.addSubview(widgetView)
+        bodyContainer.isHidden = isCollapsed
 
         separator.wantsLayer = true
         separator.translatesAutoresizingMaskIntoConstraints = false
         separator.heightAnchor.constraint(equalToConstant: 1).isActive = true
 
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            header.heightAnchor.constraint(equalToConstant: 28),
+
+            widgetView.leadingAnchor.constraint(equalTo: bodyContainer.leadingAnchor, constant: 10),
+            widgetView.trailingAnchor.constraint(equalTo: bodyContainer.trailingAnchor, constant: -10),
+            widgetView.topAnchor.constraint(equalTo: bodyContainer.topAnchor, constant: 2),
+            widgetView.bottomAnchor.constraint(equalTo: bodyContainer.bottomAnchor, constant: -8),
         ])
 
         setAccessibilityRole(.group)
@@ -361,9 +806,18 @@ private final class SidebarWidgetCardView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    func setSectionCollapsed(_ collapsed: Bool) {
+        isSectionCollapsed = collapsed
+        bodyContainer.isHidden = collapsed
+        header.setCollapsed(collapsed)
+    }
+
+    func performOverflowActionForTesting(_ action: SidebarWidgetCardAction) {
+        header.performActionForTesting(action)
+    }
+
     private func applyStyle() {
-        titleLabel.textColor = styleSheet.textSecondary
-        iconView.contentTintColor = styleSheet.textSecondary
+        header.styleSheet = styleSheet
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
         widget.applyStyleSheet(styleSheet)
     }

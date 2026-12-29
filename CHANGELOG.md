@@ -61,6 +61,12 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Add widgets directly from the sidebar.** Empty expanded sidebars now show
+  a centered **Add Widget** button that opens a picker listing the registered
+  widgets with icons, summaries, previews, and added state. Selecting one adds
+  it to that sidebar side immediately and persists the choice. Each widget card
+  uses a VS Code-style collapsible section header with a disclosure chevron,
+  icon, title, and an overflow menu to add, move, or remove it.
 - **Full standard HTML rendering in Document view.** Safe README HTML now
   covers the standard presentational vocabulary — block containers, lists,
   block quotes, code/preformatted inline and block text, strikethrough,
