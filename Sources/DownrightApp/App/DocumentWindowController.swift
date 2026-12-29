@@ -3091,20 +3091,34 @@ final class DocumentWindowController: NSWindowController {
         if let bar = visibleFindBar, searchInspector != nil {
             suspendFindPresentation(bar)
         }
-        progressRing.isActive = false
-        floatingDismissViewportRepairs = documentPanes.map { $0.textView.makeViewportRepair() }
+        performanceCloseSpan("ring") { progressRing.isActive = false }
+        performanceCloseSpan("viewportRepair") {
+            floatingDismissViewportRepairs = documentPanes.map { $0.textView.makeViewportRepair() }
+        }
         let restore = floatingFocusRestoreView
-        dismissFloatingSurface()
+        performanceCloseSpan("dismissFloatingSurface") { dismissFloatingSurface() }
         if restoringFocus {
-            window?.makeKey()
-            if let restore, restore.window === window {
-                window?.makeFirstResponder(restore)
-            } else {
-                window?.makeFirstResponder(primaryContainer.textView)
+            // A nonactivating floating panel may have taken key, so restore the
+            // document window when it is actually visible. Calling makeKey on a
+            // hidden/offscreen window (for example during a test or teardown)
+            // makes AppKit pay a full window-key transition for no reader-facing
+            // gain; the responder can still be restored below.
+            performanceCloseSpan("makeKey") { window?.makeKey() }
+            performanceCloseSpan("makeFirstResponder") {
+                if let restore, restore.window === window {
+                    window?.makeFirstResponder(restore)
+                } else {
+                    window?.makeFirstResponder(primaryContainer.textView)
+                }
             }
         }
         floatingFocusRestoreView = nil
-        refreshToolbarSelectionState()
+        performanceCloseSpan("refreshToolbar") { refreshToolbarSelectionState() }
+    }
+
+
+    private func performanceCloseSpan(_ name: String, _ body: () -> Void) {
+        PerformanceTrace.span("panels.tasks", "close.\(name)", metadata: ["trigger": "close"]) { body() }
     }
 
     /// Keeps auxiliary windows (timeline, compare, lightbox) alive for as long

@@ -192,7 +192,10 @@ struct InteractionPerformanceTraceTests {
             let controller = DocumentWindowController()
             defer { controller.close() }
             try controller.open(longFile, mode: .read)
+            // Mirror the real journey: the document window has already had its
+            // first key transition before a reader opens a floating panel.
             _ = controller.window
+            controller.window?.makeKeyAndOrderFront(nil)
             controller.showFindBar(replace: false)
             controller.findBar?.removeFromSuperview()
             controller.dismissFindBar()
@@ -212,6 +215,16 @@ struct InteractionPerformanceTraceTests {
                     toFile: output, atomically: true, encoding: .utf8
                 )
             }
+            let taskClose = try #require(capture.records.last {
+                $0.component == LogComponent("panels.tasks") && $0.name == "close"
+            })
+            let childNames = Set(capture.records.filter {
+                $0.component == LogComponent("panels.tasks") && $0.name.hasPrefix("close.")
+            }.map(\.name))
+            #expect(childNames.contains("close.makeKey"))
+            #expect(childNames.contains("close.dismissFloatingSurface"))
+            #expect(taskClose.duration < .milliseconds(250),
+                    "the realistic keyed-window close must not pay the deferred first-render restore")
             #expect(capture.records.contains { $0.component == LogComponent("ui.sidebar") })
             #expect(capture.records.contains { $0.component == LogComponent("ui.search") })
             #expect(capture.records.contains { $0.component == LogComponent("panels.tasks") })
