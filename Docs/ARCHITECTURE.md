@@ -599,6 +599,26 @@ sidebar action strip shows a folder toggle (persisted in
 Turning folders off or disabling grouping restores the flat project list;
 Non-project documents stay flat.
 
+## Sidebar widgets and Outline
+
+`SidebarWidgetRegistry` registers built-in widgets in
+`Sources/DownrightApp/App/SidebarWidgets.swift`: Document statistics and
+Outline. Each widget owns its view and implements the `SidebarWidget` protocol
+(theme, collapsed rail, refresh). `SidebarWidgetPreferences` keeps per-widget
+enablement, side and order in `Preferences.Values.sidebarWidgets`, and
+`SidebarWidgetHostView` mounts all enabled widgets for a physical side above
+the open-document list; newly registered widgets are appended disabled so
+upgrading never disrupts an existing arrangement.
+
+`SidebarOutlineWidget` (Sources/DownrightApp/App/SidebarOutlineWidget.swift)
+builds a collapsible heading tree from `ParsedDocument.headings` via
+`SidebarOutlineBuilder`, highlights the current visible heading and jumps to a
+heading through `DocumentWindowController.jump(to:label:animated:)` when a row
+is selected. `refreshDerivedUI()` refreshes widget hosts after document changes
+and `refreshBreadcrumb()` posts `.sidebarOutlineActiveHeadingDidChange` as the
+visible heading moves, so scrolling updates the highlight without rebuilding
+the tree.
+
 ## Sidebar collapse strategies
 
 `SidebarCollapseStrategy` (Sources/DownrightApp/App/SidebarCollapseStrategy.swift)

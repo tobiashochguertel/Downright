@@ -56,6 +56,12 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Outline sidebar widget.** Settings → Sidebar widgets gains an **Outline**
+  widget (off by default) that shows the active document's heading tree with
+  indentation, collapsible sections, current-heading highlighting and
+  click-to-jump navigation. Widgets can be enabled, ordered, and assigned to
+  the left or right sidebar independently, so multiple widgets can share a
+  sidebar.
 - **Opt-in nested project folders.** Settings → Projects gains **Show nested
   project folders** (off by default). When enabled, each project section shows
   its open documents under a collapsible folder tree derived from their paths

@@ -5,8 +5,10 @@ import MarkdownRender
 /// reader's chosen order; widgets are assigned to a physical sidebar side.
 struct SidebarWidgetSetting: Codable, Equatable, Sendable {
     static let documentStatsID = "document-stats"
+    static let outlineID = "document-outline"
     static let defaults = [
         SidebarWidgetSetting(id: documentStatsID, enabled: false, position: .left),
+        SidebarWidgetSetting(id: outlineID, enabled: false, position: .left),
     ]
 
     let id: String
@@ -64,6 +66,12 @@ final class SidebarWidgetRegistry {
                 title: L10n.tr("Document statistics"),
                 systemImage: "doc.text",
                 makeWidget: { DocumentStatsWidget() }
+            ),
+            SidebarWidgetDefinition(
+                id: SidebarWidgetSetting.outlineID,
+                title: L10n.tr("Outline"),
+                systemImage: "list.bullet.indent",
+                makeWidget: { SidebarOutlineWidget() }
             ),
         ]
     }
