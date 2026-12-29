@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MarkdownCore
 import MarkdownRender
 import Testing
 
@@ -66,19 +67,33 @@ struct SidebarWidgetTests {
 
     @Test func registryLoadsBuiltInWidgetAndAcceptsNewDefinitions() throws {
         let registry = SidebarWidgetRegistry()
-        #expect(registry.definitions.map(\.id) == [SidebarWidgetSetting.documentStatsID])
+        #expect(registry.definitions.map(\.id) == [
+            SidebarWidgetSetting.documentStatsID,
+            SidebarWidgetSetting.outlineID,
+        ])
         let builtIn = try #require(registry.definition(for: SidebarWidgetSetting.documentStatsID))
         #expect(builtIn.title == L10n.tr("Document statistics"))
         #expect(builtIn.makeWidget() is DocumentStatsWidget)
+        let outline = try #require(registry.definition(for: SidebarWidgetSetting.outlineID))
+        #expect(outline.title == L10n.tr("Outline"))
+        #expect(outline.makeWidget() is SidebarOutlineWidget)
 
         registry.register(stubDefinition("custom", title: "Custom widget", image: "sparkles"))
-        #expect(registry.definitions.map(\.id) == [SidebarWidgetSetting.documentStatsID, "custom"])
+        #expect(registry.definitions.map(\.id) == [
+            SidebarWidgetSetting.documentStatsID,
+            SidebarWidgetSetting.outlineID,
+            "custom",
+        ])
         #expect(registry.definition(for: "custom")?.title == "Custom widget")
 
         // Registering the same stable id replaces it in place rather than
         // creating a duplicate.
         registry.register(stubDefinition("custom", title: "Updated custom"))
-        #expect(registry.definitions.map(\.id) == [SidebarWidgetSetting.documentStatsID, "custom"])
+        #expect(registry.definitions.map(\.id) == [
+            SidebarWidgetSetting.documentStatsID,
+            SidebarWidgetSetting.outlineID,
+            "custom",
+        ])
         #expect(registry.definition(for: "custom")?.title == "Updated custom")
     }
 
@@ -388,6 +403,10 @@ struct SidebarWidgetTests {
             if case .button(let name, _) = $0 { return name == L10n.tr("Move %@ down", title) }
             return false
         })
+        #expect(rows.contains {
+            if case .toggle(let name, _, _, _) = $0 { return name == L10n.tr("Outline") }
+            return false
+        })
 
         var foundToggle = false
         var foundChoice = false
@@ -460,5 +479,123 @@ struct SidebarWidgetTests {
             try ui.type("X")
             #expect(ui.source.contains("X"))
         }
+    }
+
+    @Test func outlineBuilderNestsHeadingsAndHidesCollapsedDescendants() throws {
+        let parsed = MarkdownParser.parse("""
+        # Title
+
+        ## Alpha
+
+        ### Deep
+
+        ## Beta
+        """)
+        let rows = SidebarOutlineBuilder.rows(headings: parsed.headings)
+        #expect(rows.map(\.title) == ["Title", "Alpha", "Deep", "Beta"])
+        #expect(rows.map(\.depth) == [0, 1, 2, 1])
+        #expect(rows[0].hasChildren && rows[0].isCollapsed == false)
+        #expect(rows[2].hasChildren == false)
+
+        let collapsed = SidebarOutlineBuilder.rows(
+            headings: parsed.headings,
+            collapsedSlugs: ["alpha"]
+        )
+        #expect(collapsed.map(\.title) == ["Title", "Alpha", "Beta"])
+        #expect(collapsed.map(\.depth) == [0, 1, 1])
+        #expect(collapsed[1].isCollapsed)
+    }
+
+    @Test func outlineWidgetShowsActiveDocumentHeadingsAndNavigates() throws {
+        let source = "# Title\n\n## Alpha\n\n### Deep\n\n## Beta\n\nBody.\n"
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("widget-outline-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("outline.md")
+        try source.write(to: file, atomically: true, encoding: .utf8)
+
+        let previousProvider = OpenDocumentsModel.openDocuments
+        defer {
+            OpenDocumentsModel.openDocuments = previousProvider
+            OpenDocumentsModel.shared.refresh()
+        }
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        try controller.open(file, mode: .read)
+        OpenDocumentsModel.openDocuments = { [controller] }
+        OpenDocumentsModel.shared.refresh()
+
+        let host = SidebarWidgetHostView(styleSheet: styles().light)
+        host.configure(
+            settings: [
+                SidebarWidgetSetting(
+                    id: SidebarWidgetSetting.outlineID,
+                    enabled: true,
+                    position: .left
+                ),
+            ],
+            side: .left,
+            registry: SidebarWidgetRegistry()
+        )
+        let widget = try #require(
+            host.activeWidgetsForTesting[SidebarWidgetSetting.outlineID] as? SidebarOutlineWidget
+        )
+        #expect(widget.rowTitlesForTesting == ["Title", "Alpha", "Deep", "Beta"])
+        #expect(widget.rowDepthsForTesting == [0, 1, 2, 1])
+        #expect(widget.tableRowCountForTesting == 4)
+        #expect(widget.currentHeadingIndexForTesting == 0)
+
+        var selected: [SidebarOutlineRow] = []
+        widget.onSelectHeadingForTesting = { selected.append($0) }
+        widget.selectRowForTesting(3)
+        #expect(selected.map(\.title) == ["Beta"])
+
+        widget.toggleHeadingForTesting("alpha")
+        #expect(widget.rowTitlesForTesting == ["Title", "Alpha", "Beta"])
+        widget.toggleHeadingForTesting("alpha")
+        #expect(widget.rowTitlesForTesting == ["Title", "Alpha", "Deep", "Beta"])
+
+        // Multiple widgets can share one host and retain their own cards.
+        host.configure(
+            settings: [
+                SidebarWidgetSetting(id: SidebarWidgetSetting.documentStatsID, enabled: true, position: .left),
+                SidebarWidgetSetting(id: SidebarWidgetSetting.outlineID, enabled: true, position: .left),
+            ],
+            side: .left,
+            registry: SidebarWidgetRegistry()
+        )
+        #expect(host.widgetIDsForTesting == [
+            SidebarWidgetSetting.documentStatsID,
+            SidebarWidgetSetting.outlineID,
+        ])
+        #expect(host.cardCountForTesting == 2)
+        #expect(host.cardTitlesForTesting == [L10n.tr("Document statistics"), L10n.tr("Outline")])
+    }
+
+    @Test func outlineWidgetShowsEmptyStatesWhenNoDocumentOrHeadings() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("widget-outline-empty-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previousProvider = OpenDocumentsModel.openDocuments
+        defer {
+            OpenDocumentsModel.openDocuments = previousProvider
+            OpenDocumentsModel.shared.refresh()
+        }
+        OpenDocumentsModel.openDocuments = { [] }
+        let emptyWidget = SidebarOutlineWidget()
+        #expect(emptyWidget.rowCountForTesting == 0)
+        #expect(emptyWidget.emptyMessageForTesting == L10n.tr("No open document"))
+
+        let file = root.appendingPathComponent("plain.md")
+        try "Just prose, no headings.\n".write(to: file, atomically: true, encoding: .utf8)
+        let controller = DocumentWindowController()
+        defer { controller.close() }
+        try controller.open(file, mode: .read)
+        OpenDocumentsModel.openDocuments = { [controller] }
+        let plainWidget = SidebarOutlineWidget()
+        #expect(plainWidget.rowCountForTesting == 0)
+        #expect(plainWidget.emptyMessageForTesting == L10n.tr("No headings"))
     }
 }

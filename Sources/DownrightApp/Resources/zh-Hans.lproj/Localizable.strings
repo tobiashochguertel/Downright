@@ -1314,3 +1314,6 @@
 "Show project folders as a collapsible tree inside each project section. Use the sidebar folder action to turn the folder tree on or off." = "在每个项目分区中将项目文件夹显示为可折叠的树。使用侧边栏文件夹操作可切换文件夹树的开启或关闭。";
 "Hide folders" = "隐藏文件夹";
 "Show folders" = "显示文件夹";
+"Outline" = "大纲";
+"No headings" = "没有标题";
+"Document outline" = "文档大纲";

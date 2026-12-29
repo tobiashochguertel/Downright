@@ -2157,6 +2157,8 @@ final class DocumentWindowController: NSWindowController {
         refreshDiagnosticsPanels()
         refreshVisualDebuggerIfVisible()
         refreshReviewPanelIfVisible()
+        verticalTabsSidebar?.widgetHost.refreshWidgets()
+        secondarySidebar?.widgetHost.refreshWidgets()
         let completedTasks = parsed.tasks.reduce(into: 0) { count, task in
             if task.isChecked { count += 1 }
         }
@@ -2247,6 +2249,9 @@ final class DocumentWindowController: NSWindowController {
         let cacheKey = resolved ?? -1
         guard cacheKey != lastBreadcrumbHeadingIndex else { return }
         lastBreadcrumbHeadingIndex = cacheKey
+        NotificationCenter.default.post(
+            name: .sidebarOutlineActiveHeadingDidChange, object: self
+        )
         guard var index = resolved ?? headings.indices.first else {
             breadcrumbView.trail = []
             return
