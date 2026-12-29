@@ -1,9 +1,19 @@
 board:
   columns:
     - name: backlog
-      todos: []
+      todos:
+        - sidebar-folder-count-badge
+        - sidebar-action-hover-quick-tooltips
     - name: next
-      todos: []
+      todos:
+        - path-based-component-logging
+        - evaluate-swift-aop-performance-instrumentation
+        - component-performance-instrumentation
+        - profile-sidebar-panel-interactions
+        - fix-header-content-gap
+        - sidebar-action-icon-semantics
+        - header-sidebar-toggle-buttons
+        - sidebar-collapse-strategy
       wip_limit: 8
     - name: in-progress
       todos: []
