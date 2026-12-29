@@ -93,7 +93,7 @@ enum HardWrapReflow {
                 != NSNotFound else { return false }
         return html.annotations.contains { annotation in
             switch annotation.kind {
-            case .paragraph, .heading:
+            case .paragraph, .heading, .blockQuote:
                 return annotation.range.location == start && annotation.range.upperBound >= end
             default:
                 return false

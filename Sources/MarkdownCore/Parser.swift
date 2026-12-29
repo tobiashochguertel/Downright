@@ -120,9 +120,26 @@ struct BlockBuilder {
     /// (no `<` anywhere) without searching each block, and the search that does
     /// run takes the NSString the parser already holds rather than bridging and
     /// allocating a substring per block.
-    private func safeHTML(in range: NSRange) -> SafeHTMLDocument? {
+    private func safeHTML(in range: NSRange, excluding excluded: [NSRange] = []) -> SafeHTMLDocument? {
         guard map.mayContainHTML else { return nil }
-        return SafeHTMLParser.parse(text, range: range)
+        return SafeHTMLParser.parse(text, range: range, excluding: excluded)
+    }
+
+    /// Markdown owns code spans: a tag written inside backticks is literal
+    /// text, not HTML. Only parse raw HTML when the block actually has an
+    /// inline-HTML span, and exclude code spans from the scan.
+    private func inlineHTMLInfo(in spans: [InlineSpan]) -> (hasHTML: Bool, codeRanges: [NSRange]) {
+        var hasHTML = false
+        var codeRanges: [NSRange] = []
+        func visit(_ span: InlineSpan) {
+            if case .inlineHTML = span.kind { hasHTML = true }
+            if case .inlineCode = span.kind, span.range.length > 0 {
+                codeRanges.append(span.range)
+            }
+            for child in span.children { visit(child) }
+        }
+        for span in spans { visit(span) }
+        return (hasHTML, codeRanges)
     }
 
     mutating func block(for markup: Markup, depth: Int, quoteDepth: Int) -> MDBlock? {
@@ -209,12 +226,14 @@ struct BlockBuilder {
                 location: range.location,
                 length: max(0, (lastChild?.upperBound ?? underline.location) - range.location)
             )
+            let spans = inlines.spans(for: heading, bounds: content)
+            let info = inlineHTMLInfo(in: spans)
             return MDBlock(
                 content: .heading(level: heading.level), range: range, contentRange: content,
                 trailingMarkerRange: underline,
-                inlines: inlines.spans(for: heading, bounds: content),
+                inlines: spans,
                 depth: depth, quoteDepth: quoteDepth,
-                safeHTML: safeHTML(in: range)
+                safeHTML: info.hasHTML ? safeHTML(in: range, excluding: info.codeRanges) : nil
             )
         }
 
@@ -235,12 +254,14 @@ struct BlockBuilder {
             return NSRange(location: first.location, length: max(0, upper - first.location))
         } ?? NSRange(location: range.upperBound, length: 0)
 
+        let spans = inlines.spans(for: heading, bounds: content)
+        let info = inlineHTMLInfo(in: spans)
         return MDBlock(
             content: .heading(level: heading.level), range: range, contentRange: content,
             markerRange: marker.length > 0 ? marker : nil, trailingMarkerRange: trailing,
-            inlines: inlines.spans(for: heading, bounds: content),
+            inlines: spans,
             depth: depth, quoteDepth: quoteDepth,
-            safeHTML: safeHTML(in: range)
+            safeHTML: info.hasHTML ? safeHTML(in: range, excluding: info.codeRanges) : nil
         )
     }
 
@@ -270,10 +291,13 @@ struct BlockBuilder {
             inlines: inlines.spans(for: markup, bounds: range),
             depth: depth, quoteDepth: quoteDepth
         )
-        // A paragraph may contain a complete inline HTML element tree (for
-        // example `<p><strong>README</strong></p>`). Keep one source-addressed
-        // annotation set so the renderer can style it without rewriting text.
-        block.safeHTML = safeHTML(in: range)
+        // A paragraph may contain inline HTML elements. Keep one
+        // source-addressed annotation set so the renderer can style them
+        // without rewriting text; code spans stay Markdown-literal.
+        let info = inlineHTMLInfo(in: block.inlines)
+        if info.hasHTML {
+            block.safeHTML = safeHTML(in: range, excluding: info.codeRanges)
+        }
         return block
     }
 

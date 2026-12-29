@@ -36,12 +36,12 @@ enum PresentationMaps {
         if let focus = excludedRange {
             hidden.removeAll { NSIntersectionRange($0, focus).length > 0 }
         }
-        let lineBreakSubstitutions = policy.rendersFragments
-            ? Self.safeHTMLLineBreakSubstitutions(in: document, excluding: excludedRange)
+        let htmlSubstitutions = policy.rendersFragments
+            ? Self.safeHTMLSubstitutions(in: document, excluding: excludedRange)
             : []
-        if !lineBreakSubstitutions.isEmpty {
+        if !htmlSubstitutions.isEmpty {
             hidden = Self.removingOverlaps(
-                hidden, with: lineBreakSubstitutions.map(\.sourceRange)
+                hidden, with: htmlSubstitutions.map(\.sourceRange)
             )
         }
 
@@ -139,7 +139,7 @@ enum PresentationMaps {
                 + inlineImageSubstitutions
                 + footnoteSubstitutions
                 + citationSubstitutions
-                + lineBreakSubstitutions
+                + htmlSubstitutions
                 + softBreakSubstitutions
                 + hardWrapSubstitutions
         )
@@ -217,57 +217,87 @@ enum PresentationMaps {
         return substitutions
     }
 
-    static func safeHTMLLineBreakSubstitutions(
+    static func safeHTMLSubstitutions(
         in document: ParsedDocument,
         excluding excludedRange: NSRange?
     ) -> [DisplaySubstitution] {
+        let text = document.text as NSString
+        func zeroWidth(_ count: Int) -> String {
+            String(repeating: "\u{200B}", count: max(0, count))
+        }
+        func padded(_ display: String, to length: Int) -> String {
+            let ns = display as NSString
+            if ns.length >= length { return ns.substring(to: length) }
+            return display + zeroWidth(length - ns.length)
+        }
+        func followsLineBoundary(_ offset: Int) -> Bool {
+            var index = offset
+            while index < text.length {
+                let character = text.character(at: index)
+                if character == 0x20 || character == 0x09 {
+                    index += 1
+                    continue
+                }
+                return character == 0x0A || character == 0x0D
+            }
+            return true
+        }
         var substitutions: [DisplaySubstitution] = []
+        func add(_ range: NSRange, _ display: String) {
+            guard range.length > 0, range.upperBound <= text.length else { return }
+            if let excludedRange,
+               NSIntersectionRange(range, excludedRange).length > 0 { return }
+            substitutions.append(DisplaySubstitution(
+                sourceRange: range,
+                displayLength: range.length,
+                replacement: NSAttributedString(string: padded(display, to: range.length)),
+                preservesSourceOffsets: true
+            ))
+        }
         document.root.walk { block in
             guard let html = block.safeHTML, html.isSafe else { return }
             for annotation in html.annotations {
-                let replacementRange: NSRange
-                let replacementText: String
                 switch annotation.kind {
                 case .lineBreak:
-                    guard annotation.range.length > 0 else { continue }
-                    replacementRange = annotation.range
-                    replacementText = "\n"
-                case .details:
+                    add(annotation.range, "\n")
+                case .details(let open):
                     // Replace only the opening tag, not the content. This
                     // gives both open and closed details a stable native
                     // disclosure marker without changing source bytes.
                     guard let opening = annotation.tagRanges.first,
                           opening.length > 0 else { continue }
-                    replacementRange = opening
-                    if case .details(let open) = annotation.kind {
-                        replacementText = open ? "▾" : "▸"
-                    } else {
-                        continue
-                    }
+                    add(opening, open ? "▾" : "▸")
                 case .tableRow:
                     // Rows are often emitted without physical newlines in
                     // README HTML. A break on the closing tag keeps the row
                     // model legible while preserving source coordinates.
                     guard let closing = annotation.tagRanges.last,
                           closing.length > 0 else { continue }
-                    replacementRange = closing
-                    replacementText = "\n"
+                    add(closing, "\n")
+                case .listItem(let ordered, let ordinal, _):
+                    guard let opening = annotation.tagRanges.first,
+                          opening.length > 0 else { continue }
+                    add(opening, ordered ? "\(ordinal ?? 1). " : "• ")
+                    if annotation.tagRanges.count > 1 {
+                        let closing = annotation.tagRanges[1]
+                        if closing.length > 0, !followsLineBoundary(closing.upperBound) {
+                            add(closing, "\n")
+                        }
+                    }
+                case .horizontalRule:
+                    add(annotation.range, "───")
+                case .paragraph, .heading, .blockQuote, .preformatted:
+                    // Adjacent block tags written without a blank line (or
+                    // even on one physical line) still read as separate blocks.
+                    if annotation.tagRanges.count > 1,
+                       let closing = annotation.tagRanges.last,
+                       closing.length > 0,
+                       !followsLineBoundary(closing.upperBound) {
+                        add(closing, "\n")
+                    }
                 default:
                     continue
                 }
-                if let excludedRange,
-                   NSIntersectionRange(replacementRange, excludedRange).length > 0 {
-                    continue
-                }
-                let replacement = NSAttributedString(string:
-                    replacementText + String(repeating: "\u{200B}", count: replacementRange.length - 1)
-                )
-                substitutions.append(DisplaySubstitution(
-                    sourceRange: replacementRange,
-                    displayLength: replacementRange.length,
-                    replacement: replacement,
-                    preservesSourceOffsets: true
-                ))
             }
         }
         return substitutions.sorted { $0.sourceRange.location < $1.sourceRange.location }

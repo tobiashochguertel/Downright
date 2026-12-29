@@ -599,6 +599,15 @@ public final class DecorationEngine {
         case .heading, .paragraph, .htmlBlock, .footnoteDefinition:
             if let html = block.safeHTML, html.isSafe {
                 applyBase(block, context: context, state: &state)
+                // Inline Markdown in a paragraph that also contains safe HTML
+                // (for example `**bold** <kbd>X</kbd>`) must keep its own
+                // emphasis/link styling; safe HTML layers only tag-driven
+                // presentation on top.
+                if case .htmlBlock = block.content {
+                    // HTML blocks contain no Markdown inline tree.
+                } else {
+                    applyInlinesIfLeaf(block, context: context, state: &state)
+                }
                 applySafeHTML(html, block: block, state: &state)
             } else if let program = cachedProgram(for: block, context: context) {
                 applyProgram(program, at: block.range.location, state: &state)
@@ -1048,24 +1057,8 @@ public final class DecorationEngine {
             }
             switch annotation.kind {
             case .paragraph(let alignment):
-                guard !discardsTypography,
-                      let alignment, annotation.contentRange.length > 0 else { continue }
-                let current = state.storage.attribute(
-                        .paragraphStyle,
-                        at: annotation.contentRange.location,
-                        effectiveRange: nil
-                      ) as? NSParagraphStyle
-                let paragraph = current?.mutableCopy() as? NSMutableParagraphStyle
-                    ?? NSMutableParagraphStyle()
-                switch alignment {
-                case .left: paragraph.alignment = .left
-                case .center: paragraph.alignment = .center
-                case .right: paragraph.alignment = .right
-                case .justify: paragraph.alignment = .justified
-                }
-                let physicalParagraph = (state.storage.string as NSString)
-                    .paragraphRange(for: annotation.range)
-                apply([.paragraphStyle: paragraph.copy() as Any], to: physicalParagraph, state: &state)
+                guard let alignment, annotation.range.length > 0 else { continue }
+                applyParagraphAlignment(alignment, to: annotation.range, state: &state)
 
             case .heading(let level):
                 apply([
@@ -1075,12 +1068,74 @@ public final class DecorationEngine {
                 ], to: annotation.contentRange, state: &state)
 
             case .strong:
-                apply([.font: emphasized(bodyFont, bold: true, italic: false)],
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                apply([.font: emphasized(base, bold: true, italic: false)],
                       to: annotation.contentRange, state: &state)
 
             case .emphasis:
-                apply([.font: emphasized(bodyFont, bold: false, italic: true)],
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                apply([.font: emphasized(base, bold: false, italic: true)],
                       to: annotation.contentRange, state: &state)
+
+            case .strikethrough:
+                apply([
+                    .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                    .strikethroughColor: styleSheet.textFaint,
+                    .foregroundColor: styleSheet.textFaint,
+                ], to: annotation.contentRange, state: &state)
+
+            case .underline:
+                apply([
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                    .underlineColor: styleSheet.textSecondary,
+                ], to: annotation.contentRange, state: &state)
+
+            case .highlight:
+                apply([
+                    .backgroundColor: styleSheet.accent.withAlphaComponent(
+                        styleSheet.increaseContrast ? 0.30 : 0.20
+                    ),
+                ], to: annotation.contentRange, state: &state)
+
+            case .code:
+                guard !discardsTypography else { continue }
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                var attributes: [NSAttributedString.Key: Any] = [
+                    .foregroundColor: styleSheet.text,
+                    .drInlineCode: true,
+                ]
+                attributes.merge(
+                    styleSheet.inlineCodeFontAttributes(blockPointSize: base.pointSize),
+                    uniquingKeysWith: { _, new in new }
+                )
+                apply(attributes, to: annotation.contentRange, state: &state)
+
+            case .preformatted:
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                var attributes = styleSheet.monoFontAttributes(size: base.pointSize)
+                attributes[.foregroundColor] = styleSheet.text
+                apply(attributes, to: annotation.contentRange, state: &state)
+
+            case .small, .big:
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                let scale: CGFloat
+                if case .small = annotation.kind { scale = 0.85 } else { scale = 1.2 }
+                let adjusted = NSFont(descriptor: base.fontDescriptor, size: max(1, base.pointSize * scale)) ?? base
+                apply([.font: adjusted], to: annotation.contentRange, state: &state)
+
+            case .subscriptText, .superscriptText:
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                let smaller = NSFont(descriptor: base.fontDescriptor, size: max(1, base.pointSize * 0.75)) ?? base
+                let offset: CGFloat
+                if case .subscriptText = annotation.kind {
+                    offset = -base.xHeight * 0.20
+                } else {
+                    offset = base.xHeight * 0.40
+                }
+                apply([
+                    .font: smaller,
+                    .baselineOffset: offset,
+                ], to: annotation.contentRange, state: &state)
 
             case .link(let destination, _):
                 apply([
@@ -1097,41 +1152,28 @@ public final class DecorationEngine {
                 if loadsRemoteImages {
                     applyHTMLImage(source: source, alt: alt, annotation: annotation, block: block, state: &state)
                 } else {
+                    // Without consent the remote image is represented by the
+                    // alt-text display substitution; keep the source styling
+                    // faint if the raw tag is revealed at the caret.
                     apply([.foregroundColor: styleSheet.textFaint],
                           to: annotation.range, state: &state)
                 }
 
             case .summary:
-                // Keep the summary visually distinct even though the source
-                // tags are hidden in Read/Live. The disclosure glyph is a
-                // source-preserving display-map substitution; this treatment
-                // gives VoiceOver/text selection and a narrow window a stable
-                // semantic anchor without inserting a character into source.
+                let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
                 apply([
-                    .font: emphasized(bodyFont, bold: true, italic: false),
+                    .font: emphasized(base, bold: true, italic: false),
                     .backgroundColor: styleSheet.surface.withAlphaComponent(0.34),
                 ], to: annotation.contentRange, state: &state)
 
             case .tableCell(let header, let alignment):
                 if header {
-                    apply([.font: emphasized(bodyFont, bold: true, italic: false)],
+                    let base = currentFont(at: annotation.contentRange, fallback: bodyFont, state: state)
+                    apply([.font: emphasized(base, bold: true, italic: false)],
                           to: annotation.contentRange, state: &state)
                 }
                 if !discardsTypography, let alignment, annotation.contentRange.length > 0 {
-                    let current = state.storage.attribute(
-                        .paragraphStyle,
-                        at: annotation.contentRange.location,
-                        effectiveRange: nil
-                    ) as? NSParagraphStyle
-                    let paragraph = current?.mutableCopy() as? NSMutableParagraphStyle
-                        ?? NSMutableParagraphStyle()
-                    switch alignment {
-                    case .left: paragraph.alignment = .left
-                    case .center: paragraph.alignment = .center
-                    case .right: paragraph.alignment = .right
-                    case .justify: paragraph.alignment = .justified
-                    }
-                    apply([.paragraphStyle: paragraph], to: annotation.contentRange, state: &state)
+                    applyParagraphAlignment(alignment, to: annotation.contentRange, state: &state)
                 }
                 // HTML tables commonly omit whitespace between cells. A small
                 // trailing kern is a visual column gutter that does not alter
@@ -1150,13 +1192,80 @@ public final class DecorationEngine {
                     ], to: annotation.contentRange, state: &state)
                 }
 
+            case .blockQuote:
+                let indent = RenderMetrics.indentUnit(bodySize: bodyFont.pointSize)
+                applyParagraphIndent(indent, to: annotation.contentRange, state: &state)
+
+            case .listItem(_, _, let depth):
+                let level = max(0, depth - 1)
+                guard level > 0 else { continue }
+                let indent = CGFloat(level) * RenderMetrics.indentUnit(bodySize: bodyFont.pointSize)
+                applyParagraphIndent(indent, to: annotation.contentRange, state: &state)
+
             case .inert:
                 apply([.foregroundColor: styleSheet.textFaint],
                       to: annotation.range, state: &state)
 
-            case .lineBreak, .details, .detailsClosing, .table, .tableRow:
+            case .lineBreak, .wordBreakOpportunity, .details, .detailsClosing,
+                 .table, .tableRow, .horizontalRule, .list, .transparent:
                 break
             }
+        }
+    }
+
+    private func currentFont(
+        at range: NSRange, fallback: NSFont, state: DecorateState
+    ) -> NSFont {
+        guard range.length > 0, state.storage.length > 0 else { return fallback }
+        let offset = min(max(range.location, 0), state.storage.length - 1)
+        return state.storage.attribute(.font, at: offset, effectiveRange: nil) as? NSFont ?? fallback
+    }
+
+    private func applyParagraphAlignment(
+        _ alignment: SafeHTMLAlignment, to range: NSRange, state: inout DecorateState
+    ) {
+        guard !discardsTypography, range.length > 0 else { return }
+        let text = state.storage.string as NSString
+        guard range.location < text.length, range.upperBound <= text.length else { return }
+        var cursor = range.location
+        while cursor < range.upperBound {
+            let paragraph = text.paragraphRange(for: NSRange(location: cursor, length: 0))
+            guard paragraph.length > 0 else { break }
+            let current = state.storage.attribute(
+                .paragraphStyle, at: cursor, effectiveRange: nil
+            ) as? NSParagraphStyle
+            let style = current?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+            switch alignment {
+            case .left: style.alignment = .left
+            case .center: style.alignment = .center
+            case .right: style.alignment = .right
+            case .justify: style.alignment = .justified
+            }
+            apply([.paragraphStyle: style.copy() as Any], to: paragraph, state: &state)
+            guard paragraph.upperBound > cursor else { break }
+            cursor = paragraph.upperBound
+        }
+    }
+
+    private func applyParagraphIndent(
+        _ additionalIndent: CGFloat, to range: NSRange, state: inout DecorateState
+    ) {
+        guard !discardsTypography, additionalIndent > 0, range.length > 0 else { return }
+        let text = state.storage.string as NSString
+        guard range.location < text.length, range.upperBound <= text.length else { return }
+        var cursor = range.location
+        while cursor < range.upperBound {
+            let paragraph = text.paragraphRange(for: NSRange(location: cursor, length: 0))
+            guard paragraph.length > 0 else { break }
+            let current = state.storage.attribute(
+                .paragraphStyle, at: cursor, effectiveRange: nil
+            ) as? NSParagraphStyle
+            let style = current?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+            style.firstLineHeadIndent += additionalIndent
+            style.headIndent += additionalIndent
+            apply([.paragraphStyle: style.copy() as Any], to: paragraph, state: &state)
+            guard paragraph.upperBound > cursor else { break }
+            cursor = paragraph.upperBound
         }
     }
 

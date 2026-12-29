@@ -188,16 +188,107 @@ struct SafeHTMLTests {
         #expect(html.annotations.contains { $0.kind == .paragraph(align: .center) })
     }
 
-    @Test func handlersAndUnknownAttributesStillRejectTheBlock() throws {
+    @Test func handlersUnsafeURLsAndMalformedAttributesStillRejectTheBlock() throws {
         for source in [
             #"<p><img src="a.png" width=10 onerror="alert(1)"></p>"#,
-            #"<p><img src="a.png" data-track="1"></p>"#,
             #"<p><a href=javascript:alert(1)>x</a></p>"#,
-            #"<p><img src="a.png" width=1"0></p>"#,
+            #"<p><img src="a.png" width=1"0"></p>"#,
+            #"<p><img src="javascript:alert(1)"></p>"#,
+            #"<p><a href="data:text/html,hi">x</a></p>"#,
         ] {
             let parsed = MarkdownParser.parse(source)
             let html = parsed.root.children.first?.safeHTML
             #expect(html?.isSafe != true, "\(source)")
+        }
+    }
+
+    @Test func benignUnknownTagsAttributesAndPresentationalMarkupAreAccepted() throws {
+        let source = #"""
+        <div class="hero" data-track="1" aria-label="Intro"><span><kbd>Cmd</kbd> <mark>new</mark> <sup>2</sup> <sub>n</sub> <u>under</u> <del>old</del></span><ul><li>One</li><li>Two</li></ul><blockquote>Quote</blockquote><pre>code</pre><hr><my-widget>Custom</my-widget></div>
+        """#
+        let parsed = MarkdownParser.parse(source)
+        let html = try #require(parsed.root.children.first?.safeHTML)
+        #expect(html.isSafe)
+        let kinds = html.annotations.map(\.kind)
+        #expect(kinds.contains { if case .paragraph = $0 { true } else { false } })
+        #expect(kinds.contains(.code))
+        #expect(kinds.contains(.highlight))
+        #expect(kinds.contains(.superscriptText))
+        #expect(kinds.contains(.subscriptText))
+        #expect(kinds.contains(.underline))
+        #expect(kinds.contains(.strikethrough))
+        #expect(kinds.contains(.list(ordered: false)))
+        #expect(kinds.contains(.blockQuote))
+        #expect(kinds.contains(.preformatted))
+        #expect(kinds.contains(.horizontalRule))
+        #expect(kinds.filter { if case .transparent = $0 { true } else { false } }.count >= 2)
+        #expect(kinds.filter { if case .listItem = $0 { true } else { false } }.count == 2)
+        #expect(parsed.text == source)
+    }
+
+    @Test func orderedAndNestedListsCarryTheirOrdinalsAndDepth() throws {
+        let source = #"<ol start="3"><li>Three</li><li>Four</li></ol><ul><li>Outer<ul><li>Inner</li></ul></li></ul>"#
+        let parsed = MarkdownParser.parse(source)
+        let html = try #require(parsed.root.children.first?.safeHTML)
+        #expect(html.isSafe)
+        let items: [(ordered: Bool, ordinal: Int?, depth: Int)] = html.annotations.compactMap {
+            guard case .listItem(let ordered, let ordinal, let depth) = $0.kind else { return nil }
+            return (ordered, ordinal, depth)
+        }
+        #expect(items.count == 4)
+        #expect(items[0].ordered && items[0].ordinal == 3 && items[0].depth == 1)
+        #expect(items[1].ordered && items[1].ordinal == 4 && items[1].depth == 1)
+        #expect(!items[2].ordered && items[2].ordinal == nil && items[2].depth == 1)
+        #expect(!items[3].ordered && items[3].ordinal == nil && items[3].depth == 2)
+    }
+
+    @Test func vscodeProjectManagerLogoBlockIsSafeAndAnnotated() throws {
+        let source = """
+        <p align="center">
+          <br />
+          <a title="Learn more about Project Manager" href="https://github.com/alefragnani/vscode-project-manager"><img src="https://raw.githubusercontent.com/alefragnani/vscode-project-manager/master/images/vscode-project-manager-logo-readme.png" alt="Project Manager Logo" width="70%" /></a>
+        </p>
+        """
+        let parsed = MarkdownParser.parse(source)
+        let html = try #require(parsed.root.children.first?.safeHTML)
+        #expect(html.isSafe)
+        #expect(html.annotations.contains { if case .paragraph(align: .center) = $0.kind { true } else { false } })
+        #expect(html.annotations.contains { if case .lineBreak = $0.kind { true } else { false } })
+        #expect(html.annotations.contains {
+            if case .link(destination: "https://github.com/alefragnani/vscode-project-manager", _) = $0.kind { true } else { false }
+        })
+        #expect(html.annotations.contains {
+            if case .remoteImage(let src, let alt) = $0.kind {
+                src.hasSuffix("vscode-project-manager-logo-readme.png") && alt == "Project Manager Logo"
+            } else { false }
+        })
+        #expect(parsed.text == source)
+    }
+
+    @Test func tagsInsideMarkdownCodeSpansStayMarkdownLiteral() throws {
+        let source = "Use `<div>` and <kbd>Cmd</kbd>, then `<br>`."
+        let parsed = MarkdownParser.parse(source)
+        let html = try #require(parsed.root.children.first?.safeHTML)
+        #expect(html.isSafe)
+        #expect(html.annotations.contains { $0.kind == .code })
+        let visibleTags = html.tagRanges.map { (source as NSString).substring(with: $0) }
+        #expect(!visibleTags.contains("<div>"))
+        #expect(!visibleTags.contains("<br>"))
+        #expect(visibleTags.contains("<kbd>"))
+        #expect(parsed.text == source)
+    }
+
+    @Test func executableElementsRemainLiteralInertSource() throws {
+        for source in [
+            "<style>body { color: red }</style>",
+            "<form action=\"https://example.com\"><input name=\"q\"></form>",
+            "<svg><path d=\"M0 0\"/></svg>",
+            "<video src=\"https://example.com/a.mp4\"></video>",
+        ] {
+            let parsed = MarkdownParser.parse(source)
+            let html = parsed.root.children.first?.safeHTML
+            #expect(html?.isSafe != true, "\(source)")
+            #expect(parsed.text == source)
         }
     }
 
