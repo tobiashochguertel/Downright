@@ -38,10 +38,11 @@ enum WindowTrace {
             return
         }
         pending[key] = nil
-        AppLog.timing(
+        PerformanceTrace.measure(
             "document",
             "window usable window=\(window.windowNumber)",
-            entry.at.duration(to: .now)
+            duration: entry.at.duration(to: .now),
+            metadata: ["window": "\(window.windowNumber)"]
         )
     }
 

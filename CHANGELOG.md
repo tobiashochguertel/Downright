@@ -40,6 +40,11 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Performance spans for diagnostic logs and Instruments.** Named spans
+  carry a component path, outcome, count and optional metadata through the
+  diagnostic log pipeline and emit `os_signpost` intervals when their component
+  is enabled; slow calls are still promoted when logging is off. Existing tab
+  switch and window open traces now use the same mechanism.
 - **Component routing in diagnostic logs.** Log events can be addressed by a
   dot-separated component path such as `ui.sidebar.projects` or
   `render.textview`; a component can be raised to debug/trace (or quieted) at
