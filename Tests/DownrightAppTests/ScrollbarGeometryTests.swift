@@ -30,12 +30,14 @@ struct ScrollbarGeometryTests {
         let scroll = container.scrollView
         let lane = container.topLaneHeight
         #expect(lane > 0)
-        #expect(scroll.frame.minY == 0, "the scroll view must reach the pane's top edge")
-        #expect(scroll.contentInsets.top == lane, "content still starts below the breadcrumb lane")
-        #expect(scroll.contentView.bounds.origin.y == -lane)
+        #expect(scroll.frame.minY == lane, "content coordinates keep their existing top below the breadcrumb lane")
+        #expect(scroll.contentInsets.top == 0)
+        #expect(scroll.contentView.bounds.origin.y == 0)
         let scroller = try #require(scroll.verticalScroller)
-        #expect(scroller.frame.minY == 0, "the scroller thumb starts at the top of the pane, not below the lane")
-        #expect(scroller.frame.height > scroll.bounds.height - lane)
+        #expect(abs(scroll.frame.minY + scroller.frame.minY) < 0.5,
+                "the scroller extends up through the lane to the top of the pane")
+        #expect(scroller.frame.height > scroll.bounds.height - 0.5,
+                "the scroller spans the full pane, not only the content below the lane")
         let knob = scroller.rect(for: .knob)
         let slot = scroller.rect(for: .knobSlot)
         #expect(abs(knob.minY - slot.minY) < 0.5, "at the top scroll position the knob is flush with its slot")

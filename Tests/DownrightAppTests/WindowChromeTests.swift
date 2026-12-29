@@ -195,9 +195,8 @@ struct WindowChromeTests {
         container.topAccessoryOverlaysContent = false
         container.setFrameSize(NSSize(width: 900, height: 600))
         container.layout()
-        #expect(container.scrollView.frame.minY == 0)
-        #expect(container.scrollView.contentInsets.top > 0)
-        #expect(crumb.frame.maxY <= container.scrollView.frame.minY + container.scrollView.contentInsets.top)
+        #expect(container.scrollView.frame.minY > 0)
+        #expect(crumb.frame.maxY <= container.scrollView.frame.minY)
     }
 
     @Test
@@ -214,13 +213,13 @@ struct WindowChromeTests {
         crumb.showCurrentSection()
         container.layout()
         #expect(crumb.isPresentedForTesting)
-        let documentOrigin = container.scrollView.contentInsets.top
+        let documentOrigin = container.scrollView.frame.minY
         #expect(documentOrigin > 0)
 
         crumb.hideCurrentSection()
         #expect(!crumb.isPresentedForTesting)
         container.layout()
-        #expect(container.scrollView.contentInsets.top == documentOrigin)
+        #expect(container.scrollView.frame.minY == documentOrigin)
     }
 
     @Test
