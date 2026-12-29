@@ -225,7 +225,19 @@ final class VerticalTabsSidebarView: NSView {
 
 #if DEBUG
     func sectionActivityBadgeForTesting(_ sectionID: String) -> String? {
-        (headers[sectionID] as? ProjectSectionHeaderView)?.activityBadgeValueForTesting
+        headers[sectionID]?.activityBadgeValueForTesting
+    }
+    func sectionCountBadgeForTesting(_ sectionID: String) -> String? {
+        headers[sectionID]?.countBadgeValueForTesting
+    }
+    func sectionCountBadgeCornerRadiusForTesting(_ sectionID: String) -> CGFloat {
+        headers[sectionID]?.countBadgeCornerRadiusForTesting ?? 0
+    }
+    func sectionCountBadgeBackgroundColorForTesting(_ sectionID: String) -> CGColor? {
+        headers[sectionID]?.countBadgeBackgroundColorForTesting
+    }
+    func sectionActivityBadgeBackgroundColorForTesting(_ sectionID: String) -> CGColor? {
+        headers[sectionID]?.activityBadgeBackgroundColorForTesting
     }
     var actionButtonTitlesForTesting: [String] {
         actionButtons.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
@@ -862,6 +874,7 @@ private final class ProjectSectionHeaderView: NSView {
     private let activityBadge = NSTextField(labelWithString: "")
     private var activityBadgeWidth: NSLayoutConstraint!
     private let countLabel = NSTextField(labelWithString: "")
+    private var countBadgeWidth: NSLayoutConstraint!
     private var isCollapsed = false
     private var isHovered = false { didSet { applyStyle() } }
     private var trackingArea: NSTrackingArea?
@@ -881,14 +894,21 @@ private final class ProjectSectionHeaderView: NSView {
         titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
-        countLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        // The total document count is a Dock-style red badge; the optional
+        // activity badge uses the theme accent so the two counts never read
+        // as duplicate red badges.
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+        countLabel.alignment = .center
         countLabel.lineBreakMode = .byClipping
+        countLabel.textColor = .white
+        countLabel.wantsLayer = true
+        countLabel.layer?.cornerRadius = 7
+        countLabel.isHidden = true
         activityBadge.font = .monospacedDigitSystemFont(ofSize: 9, weight: .bold)
         activityBadge.alignment = .center
         activityBadge.textColor = .white
         activityBadge.wantsLayer = true
         activityBadge.layer?.cornerRadius = 7
-        activityBadge.layer?.backgroundColor = NSColor.systemRed.cgColor
         activityBadge.isHidden = true
 
         for view in [chevron, iconView, titleLabel, activityBadge, countLabel] as [NSView] {
@@ -896,6 +916,7 @@ private final class ProjectSectionHeaderView: NSView {
             addSubview(view)
         }
         activityBadgeWidth = activityBadge.widthAnchor.constraint(equalToConstant: 0)
+        countBadgeWidth = countLabel.widthAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 28),
             chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
@@ -914,6 +935,8 @@ private final class ProjectSectionHeaderView: NSView {
             countLabel.leadingAnchor.constraint(equalTo: activityBadge.trailingAnchor, constant: 4),
             countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            countLabel.heightAnchor.constraint(equalToConstant: 14),
+            countBadgeWidth,
         ])
         applyStyle()
         setAccessibilityRole(.button)
@@ -923,7 +946,11 @@ private final class ProjectSectionHeaderView: NSView {
 
     func update(title: String, documentCount: Int, isCollapsed: Bool, activityCount: Int = 0) {
         titleLabel.stringValue = title
-        countLabel.stringValue = "\(documentCount)"
+        let shownCount = max(0, documentCount)
+        countLabel.stringValue = "\(shownCount)"
+        countLabel.isHidden = shownCount == 0
+        countBadgeWidth.constant = shownCount > 0
+            ? max(16, CGFloat(shownCount.description.count * 6 + 6)) : 0
         let shownActivity = max(0, activityCount)
         activityBadge.stringValue = shownActivity > 0 ? "\(shownActivity)" : ""
         activityBadge.isHidden = shownActivity == 0
@@ -937,7 +964,8 @@ private final class ProjectSectionHeaderView: NSView {
         }
         let activityLabel = shownActivity > 0
             ? ", \(L10n.tr("%lld new or updated documents", shownActivity))" : ""
-        setAccessibilityLabel(title + activityLabel)
+        let countDescription = L10n.tr("%lld open documents", shownCount)
+        setAccessibilityLabel("\(title), \(countDescription)\(activityLabel)")
         setAccessibilityValue(isCollapsed ? L10n.tr("Collapsed") : L10n.tr("Expanded"))
         setAccessibilityHelp(isCollapsed ? L10n.tr("Expand project") : L10n.tr("Collapse project"))
     }
@@ -968,11 +996,20 @@ private final class ProjectSectionHeaderView: NSView {
     var activityBadgeValueForTesting: String? {
         activityBadge.isHidden ? nil : activityBadge.stringValue
     }
+    var countBadgeValueForTesting: String? {
+        countLabel.isHidden ? nil : countLabel.stringValue
+    }
+    var countBadgeCornerRadiusForTesting: CGFloat { countLabel.layer?.cornerRadius ?? 0 }
+    var countBadgeBackgroundColorForTesting: CGColor? { countLabel.layer?.backgroundColor }
+    var activityBadgeBackgroundColorForTesting: CGColor? { activityBadge.layer?.backgroundColor }
 #endif
 
     private func applyStyle() {
         titleLabel.textColor = styleSheet.textSecondary
-        countLabel.textColor = styleSheet.textFaint
+        countLabel.textColor = .white
+        countLabel.layer?.backgroundColor = styleSheet.calloutColor(.danger).cgColor
+        activityBadge.textColor = .white
+        activityBadge.layer?.backgroundColor = styleSheet.accent.cgColor
         chevron.contentTintColor = styleSheet.textFaint
         iconView.contentTintColor = styleSheet.textFaint
         layer?.backgroundColor = isHovered

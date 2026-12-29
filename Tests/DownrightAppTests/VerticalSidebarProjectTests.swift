@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MarkdownRender
 import Testing
 
 @testable import DownrightApp
@@ -714,4 +715,37 @@ struct VerticalSidebarProjectTests {
             #expect(button.accessibilityLabel() == L10n.tr("Document order: %@", order.localizedTitle))
         }
     }
+
+    @Test func headerDocumentCountUsesARedDockStyleBadge() throws {
+        let root = try makeRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        let project = try makeProject("Alpha", in: root)
+        var tokens: [NSObject] = []
+        let items = [
+            item(try writeDocument("one.md", in: project), tokens: &tokens, title: "one.md"),
+            item(try writeDocument("two.md", in: project), tokens: &tokens, title: "two.md"),
+        ]
+        let sidebar = VerticalTabsSidebarView(styleSheet: .current)
+        sidebar.groupsByProject = true
+        sidebar.showsProjectActivityBadges = true
+        sidebar.update(items: items)
+        let sectionID = try #require(sidebar.sections.first?.id)
+
+        #expect(sidebar.sectionCountBadgeForTesting(sectionID) == "2")
+        #expect(sidebar.sectionCountBadgeCornerRadiusForTesting(sectionID) == 7)
+        let countColor = try #require(sidebar.sectionCountBadgeBackgroundColorForTesting(sectionID))
+        #expect(countColor == StyleSheet.current.calloutColor(.danger).cgColor)
+        let header = try #require(sidebar.sectionHeaderViewForTesting(sectionID))
+        #expect(header.accessibilityLabel()?.contains("2 open documents") == true)
+
+        // The optional activity badge uses the theme accent so a new-document
+        // badge cannot be mistaken for the total document-count badge.
+        let second = item(try writeDocument("three.md", in: project), tokens: &tokens, title: "three.md")
+        sidebar.update(items: items + [second])
+        #expect(sidebar.sectionActivityBadgeForTesting(sectionID) == "1")
+        let activityColor = try #require(sidebar.sectionActivityBadgeBackgroundColorForTesting(sectionID))
+        #expect(activityColor != StyleSheet.current.calloutColor(.danger).cgColor)
+        #expect(activityColor == StyleSheet.current.accent.cgColor)
+    }
+
 }

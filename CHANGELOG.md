@@ -14,6 +14,11 @@ every release; Sparkle orders updates by it.
 
 ### Changed
 
+- **Dock-style folder count badges in the sidebar.** Project/folder headers now
+  show their open-document count as a compact red circular badge instead of
+  faint inline text, and the header's accessibility label names the count. The
+  optional project-activity badge uses the theme accent so a new-document badge
+  cannot be mistaken for the total document count.
 - **Collapsed sidebars hide completely.** Collapsing a vertical sidebar now
   removes it from the window instead of leaving the narrow document-icon rail
   behind, so switching documents means expanding the sidebar again. The
