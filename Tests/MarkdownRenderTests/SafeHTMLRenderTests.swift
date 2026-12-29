@@ -118,4 +118,74 @@ struct SafeHTMLRenderTests {
         }
         #expect(storage.string == source)
     }
+
+    @Test func expandedStandardTagsGetNativeStylesAndHiddenTags() throws {
+        let source = #"<div><kbd>Cmd</kbd> <mark>New</mark> <del>old</del> <u>under</u> <sup>2</sup> <sub>n</sub> <small>s</small> <big>b</big></div>"#
+        let document = MarkdownParser.parse(source)
+        let storage = NSTextStorage(string: source)
+        let renderer = engine(.live)
+        renderer.decorate(storage, document: document, dirty: .wholesale)
+        let html = try #require(document.root.children.first?.safeHTML)
+        #expect(html.isSafe)
+        #expect(Set(renderer.hiddenRanges(document: document, caret: nil, selections: [])) == Set(html.tagRanges))
+
+        let mark = (source as NSString).range(of: "New")
+        #expect(storage.attribute(.backgroundColor, at: mark.location, effectiveRange: nil) != nil)
+        let struck = (source as NSString).range(of: "old")
+        #expect(storage.attribute(.strikethroughStyle, at: struck.location, effectiveRange: nil) != nil)
+        let underlined = (source as NSString).range(of: "under")
+        #expect(storage.attribute(.underlineStyle, at: underlined.location, effectiveRange: nil) != nil)
+        let supTag = (source as NSString).range(of: "<sup>2</sup>")
+        let sup = NSRange(location: supTag.location + 5, length: 1)
+        #expect((storage.attribute(.baselineOffset, at: sup.location, effectiveRange: nil) as? CGFloat ?? 0) > 0)
+        let subTag = (source as NSString).range(of: "<sub>n</sub>")
+        let sub = NSRange(location: subTag.location + 5, length: 1)
+        #expect((storage.attribute(.baselineOffset, at: sub.location, effectiveRange: nil) as? CGFloat ?? 0) < 0)
+        let kbd = (source as NSString).range(of: "Cmd")
+        #expect((storage.attribute(.drInlineCode, at: kbd.location, effectiveRange: nil) as? Bool) == true)
+        #expect(storage.string == source)
+    }
+
+    @Test func markdownInlineFormattingSurvivesAlongsideSafeHTML() throws {
+        let source = "**bold** and <em>italic</em> and <u>under</u>"
+        let document = MarkdownParser.parse(source)
+        let storage = NSTextStorage(string: source)
+        let renderer = engine(.live)
+        renderer.decorate(storage, document: document, dirty: .wholesale)
+
+        let bold = (source as NSString).range(of: "bold")
+        let boldFont = try #require(storage.attribute(.font, at: bold.location, effectiveRange: nil) as? NSFont)
+        #expect(boldFont.fontDescriptor.symbolicTraits.contains(.bold))
+        let italic = (source as NSString).range(of: "italic")
+        let italicFont = try #require(storage.attribute(.font, at: italic.location, effectiveRange: nil) as? NSFont)
+        #expect(italicFont.fontDescriptor.symbolicTraits.contains(.italic))
+        let underlined = (source as NSString).range(of: "under")
+        #expect(storage.attribute(.underlineStyle, at: underlined.location, effectiveRange: nil) != nil)
+        #expect(storage.string == source)
+    }
+
+    @Test @MainActor func remoteHTMLImageShowsAltFallbackInDocumentViewWithoutConsent() throws {
+        let source = """
+        <p align="center">
+          <a title="Learn more about Project Manager" href="https://github.com/alefragnani/vscode-project-manager"><img src="https://raw.githubusercontent.com/alefragnani/vscode-project-manager/master/images/vscode-project-manager-logo-readme.png" alt="Project Manager Logo" width="70%" /></a>
+        </p>
+        """
+        let storage = NSTextStorage(string: source)
+        let view = MarkdownTextView(
+            frame: NSRect(x: 0, y: 0, width: 700, height: 400),
+            storage: storage,
+            styleSheet: StyleSheet(theme: .fallback, appearance: NSAppearance(named: .aqua) ?? NSAppearance.currentDrawing())
+        )
+        view.update(document: MarkdownParser.parse(source), dirty: .wholesale)
+        let shown = try #require(
+            view.currentDisplayMap.displayString(
+                forSourceRange: NSRange(location: 0, length: storage.length), in: storage
+            )?.string
+        )
+        #expect(shown.contains("Project Manager Logo"))
+        #expect(!shown.contains("<img"))
+        #expect(!shown.contains("<p"))
+        #expect(!shown.contains("</p>"))
+        #expect(storage.string == source)
+    }
 }

@@ -56,6 +56,16 @@ every release; Sparkle orders updates by it.
 
 ### Added
 
+- **Full standard HTML rendering in Document view.** Safe README HTML now
+  covers the standard presentational vocabulary — block containers, lists,
+  block quotes, code/preformatted inline and block text, strikethrough,
+  underline, highlight, sub/superscript, small/big text, horizontal rules, and
+  transparent unknown containers — with benign unknown attributes ignored
+  instead of rejecting the block. Markdown emphasis and links keep working in a
+  paragraph that also contains HTML. Without View → Load Remote Images a safe
+  HTML image now shows its alt text (or `[image]`) instead of exposing its raw
+  tag, and percentage image widths scale to the reading column. Executable HTML
+  and unsafe URLs remain inert literal source.
 - **Outline sidebar widget.** Settings → Sidebar widgets gains an **Outline**
   widget (off by default) that shows the active document's heading tree with
   indentation, collapsible sections, current-heading highlighting and

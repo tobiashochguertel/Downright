@@ -1,25 +1,37 @@
 import Foundation
 
-/// The deliberately small HTML vocabulary that Downright may present as
-/// document content.  This is a source annotation, not an HTML DOM: every
-/// range points back into the original buffer so editing and copying remain
-/// lossless.
+/// The HTML vocabulary Downright may present as document content. This is a
+/// source annotation, not an HTML DOM: every range points back into the
+/// original buffer so editing and copying remain lossless.
 public enum SafeHTMLKind: Sendable, Equatable {
     case paragraph(align: SafeHTMLAlignment?)
     case heading(level: Int)
     case strong
     case emphasis
+    case strikethrough
+    case underline
+    case highlight
+    /// Inline monospace: `code`, `kbd`, `samp`, `tt`, `var`.
+    case code
+    /// Block monospace: `pre`, `listing`, `xmp`.
+    case preformatted
+    case small
+    case big
+    case subscriptText
+    case superscriptText
     case link(destination: String, title: String?)
     case image(source: String, alt: String)
     /// An `https:` image.  The parser never fetches it; a renderer shows it
     /// only when its host has opted in to remote images, and otherwise treats
-    /// it exactly like `inert`.
+    /// it like the native alt-text fallback.
     case remoteImage(source: String, alt: String)
     /// A recognized but deliberately non-rendered tag, such as an image with
     /// an unsupported source.  Its source remains visible and no network or
     /// file access is attempted.
     case inert
     case lineBreak
+    /// `wbr`: a zero-width break opportunity whose tag is hidden.
+    case wordBreakOpportunity
     case details(open: Bool)
     /// A closing `</details>` emitted in a separate Markdown HTML block. The
     /// parser accepts this boundary fragment so the opening disclosure can
@@ -30,6 +42,13 @@ public enum SafeHTMLKind: Sendable, Equatable {
     case table
     case tableRow
     case tableCell(header: Bool, align: SafeHTMLAlignment?)
+    case blockQuote
+    case horizontalRule
+    case list(ordered: Bool)
+    case listItem(ordered: Bool, ordinal: Int?, depth: Int)
+    /// A benign container with no presentation of its own: `div`, `span`,
+    /// custom elements, and any other non-executable tag.
+    case transparent
 }
 
 public enum SafeHTMLAlignment: String, Sendable, Equatable {
@@ -60,7 +79,7 @@ public struct SafeHTMLDocument: Sendable, Equatable {
     public let annotations: [SafeHTMLAnnotation]
     /// `false` means the complete source range must remain literal. No partial
     /// sanitisation is attempted, which prevents a safe-looking child from
-    /// hiding an executable or unknown parent.
+    /// hiding an executable or unknown-dangerous parent.
     public let isSafe: Bool
 
     public init(range: NSRange, annotations: [SafeHTMLAnnotation], isSafe: Bool) {
@@ -78,23 +97,28 @@ public struct SafeHTMLDocument: Sendable, Equatable {
 
 /// A conservative, non-executing parser for README-style presentational HTML.
 ///
-/// It intentionally rejects unknown tags, event attributes, CSS/script/style,
-/// malformed nesting, and risky URL schemes. Rejection returns a document
-/// marked unsafe so callers can render the original bytes as inert literal
-/// text. This is not used by HTML export, whose safety rules remain separate.
+/// It recognises the standard HTML vocabulary and lets benign unknown tags act
+/// as transparent containers, while rejecting executable elements, event
+/// handlers, CSS/script/style, malformed nesting, and risky URL schemes.
+/// Rejection returns a document marked unsafe so callers render the original
+/// bytes as inert literal text. This is not used by HTML export, whose safety
+/// rules remain separate.
 public enum SafeHTMLParser {
     public static func parse(_ text: String, range: NSRange? = nil) -> SafeHTMLDocument? {
-        parse(text as NSString, range: range)
+        parse(text as NSString, range: range, excluding: [])
     }
 
     // The Markdown parser already holds NSString source. Avoid bridging and
     // allocating a paragraph substring merely to rule out HTML on every edit.
-    static func parse(_ source: NSString, range: NSRange? = nil) -> SafeHTMLDocument? {
+    static func parse(
+        _ source: NSString, range: NSRange? = nil, excluding excluded: [NSRange] = []
+    ) -> SafeHTMLDocument? {
         let bounds = range ?? NSRange(location: 0, length: source.length)
         guard bounds.location >= 0, bounds.length > 0, bounds.upperBound <= source.length else { return nil }
         guard source.range(of: "<", options: .literal, range: bounds).location != NSNotFound else { return nil }
 
-        var parser = Parser(source: source, bounds: bounds)
+        let ordered = excluded.sorted { $0.location < $1.location }
+        var parser = Parser(source: source, bounds: bounds, excluding: ordered)
         return parser.parse()
     }
 
@@ -105,20 +129,24 @@ public enum SafeHTMLParser {
         let tagRange: NSRange
         let kind: SafeHTMLKind
         let attributes: [String: String]
+        /// Next ordinal for an ordered list's `<li>` children.
+        var nextOrdinal: Int?
     }
 
     private struct Parser {
         let source: NSString
         let bounds: NSRange
+        let excluded: [NSRange]
         var cursor: Int
         var stack: [OpenElement] = []
         var annotations: [SafeHTMLAnnotation] = []
         var sawTag = false
         var rejected = false
 
-        init(source: NSString, bounds: NSRange) {
+        init(source: NSString, bounds: NSRange, excluding: [NSRange]) {
             self.source = source
             self.bounds = bounds
+            self.excluded = excluding
             self.cursor = bounds.location
         }
 
@@ -131,13 +159,6 @@ public enum SafeHTMLParser {
                     close(opening)
                 } else {
                     open(opening)
-                }
-            }
-            if cursor < bounds.upperBound, !source.substring(with: NSRange(location: cursor, length: bounds.upperBound - cursor))
-                .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
-                // Text is fine; only a non-tag `<` is malformed.
-                if source.substring(with: NSRange(location: cursor, length: bounds.upperBound - cursor)).contains("<") {
-                    rejected = true
                 }
             }
             if !stack.isEmpty {
@@ -160,7 +181,11 @@ public enum SafeHTMLParser {
                     rejected = true
                 }
             }
-            return SafeHTMLDocument(range: bounds, annotations: rejected ? [] : annotations.sorted { $0.range.location < $1.range.location }, isSafe: sawTag && !rejected)
+            return SafeHTMLDocument(
+                range: bounds,
+                annotations: rejected ? [] : annotations.sorted { $0.range.location < $1.range.location },
+                isSafe: sawTag && !rejected
+            )
         }
 
         private struct Tag {
@@ -173,57 +198,135 @@ public enum SafeHTMLParser {
         }
 
         private mutating func nextTag() -> Tag? {
-            guard let start = index(of: "<", from: cursor) else {
-                cursor = bounds.upperBound
-                return nil
-            }
-            if start > cursor {
-                let text = source.substring(with: NSRange(location: cursor, length: start - cursor))
-                if text.contains("<") { rejected = true; return nil }
-            }
-            guard let end = tagEnd(from: start) else { rejected = true; return nil }
-            let tagRange = NSRange(location: start, length: end - start + 1)
-            let raw = source.substring(with: NSRange(location: start + 1, length: end - start - 1))
-            cursor = end + 1
-            if raw.hasPrefix("!") || raw.hasPrefix("?") || raw.hasPrefix("/") && raw.dropFirst().first == "!" {
-                return Tag(name: "", attributes: [:], range: tagRange, isClosing: false, isSelfClosing: false, isCommentOrDeclaration: true)
-            }
-            let closing = raw.first == "/"
-            let body = closing ? String(raw.dropFirst()) : raw
-            let selfClosing = !closing && body.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("/")
-            let cleaned = selfClosing ? String(body.dropLast()).trimmingCharacters(in: .whitespacesAndNewlines) : body
-            guard let nameEnd = cleaned.firstIndex(where: { $0.isWhitespace }) else {
-                let name = cleaned.lowercased()
-                guard allowedNames.contains(name) else { rejected = true; return nil }
-                return Tag(name: name, attributes: [:], range: tagRange, isClosing: closing, isSelfClosing: selfClosing, isCommentOrDeclaration: false)
-            }
-            let name = String(cleaned[..<nameEnd]).lowercased()
-            guard allowedNames.contains(name) else { rejected = true; return nil }
-            let rest = String(cleaned[nameEnd...])
-            guard !closing, let attrs = attributes(in: rest, for: name) else {
-                if closing && rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return Tag(name: name, attributes: [:], range: tagRange, isClosing: true, isSelfClosing: false, isCommentOrDeclaration: false)
+            while let start = index(of: "<", from: cursor) {
+                if let range = exclusion(containing: start) {
+                    cursor = range.upperBound
+                    continue
                 }
-                rejected = true
-                return nil
+                let following = start + 1 < bounds.upperBound ? source.character(at: start + 1) : 0
+                if following == 0x21 || following == 0x3F {
+                    guard let end = tagEnd(from: start) else { rejected = true; return nil }
+                    let range = NSRange(location: start, length: end - start + 1)
+                    cursor = end + 1
+                    return Tag(
+                        name: "", attributes: [:], range: range,
+                        isClosing: false, isSelfClosing: false, isCommentOrDeclaration: true
+                    )
+                }
+                let closing = following == 0x2F
+                let nameStart = closing ? start + 2 : start + 1
+                guard nameStart < bounds.upperBound,
+                      isTagNameStart(source.character(at: nameStart)) else {
+                    // A plain `<` in prose (for example `a < b`) is text,
+                    // not malformed markup.
+                    cursor = start + 1
+                    continue
+                }
+                var nameEnd = nameStart
+                while nameEnd < bounds.upperBound, isTagNameChar(source.character(at: nameEnd)) {
+                    nameEnd += 1
+                }
+                if nameEnd < bounds.upperBound {
+                    let delimiter = source.character(at: nameEnd)
+                    guard isHTMLWhitespace(delimiter) || delimiter == 0x2F || delimiter == 0x3E else {
+                        // An autolink or other angle-bracket text such as
+                        // `<https://example.com>` or `<user@example.com>`.
+                        cursor = start + 1
+                        continue
+                    }
+                }
+                let name = source.substring(
+                    with: NSRange(location: nameStart, length: nameEnd - nameStart)
+                ).lowercased()
+                guard let end = tagEnd(from: start) else { rejected = true; return nil }
+                let tagRange = NSRange(location: start, length: end - start + 1)
+                cursor = end + 1
+                let rawLength = max(0, end - nameEnd)
+                let raw = source.substring(with: NSRange(location: nameEnd, length: rawLength))
+                var selfClosing = false
+                var attributes: [String: String] = [:]
+                if closing {
+                    guard raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        rejected = true
+                        return nil
+                    }
+                } else {
+                    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let rest: String
+                    if trimmed.hasSuffix("/") {
+                        selfClosing = true
+                        rest = String(trimmed.dropLast())
+                    } else {
+                        rest = raw
+                    }
+                    guard let parsed = SafeHTMLParser.attributes(in: rest) else {
+                        rejected = true
+                        return nil
+                    }
+                    attributes = parsed
+                }
+                return Tag(
+                    name: name, attributes: attributes, range: tagRange,
+                    isClosing: closing, isSelfClosing: selfClosing,
+                    isCommentOrDeclaration: false
+                )
             }
-            return Tag(name: name, attributes: attrs, range: tagRange, isClosing: false, isSelfClosing: selfClosing, isCommentOrDeclaration: false)
+            cursor = bounds.upperBound
+            return nil
+        }
+
+        private func exclusion(containing offset: Int) -> NSRange? {
+            for range in excluded where range.length > 0 {
+                if offset >= range.location, offset < range.upperBound { return range }
+                if range.location > offset { break }
+            }
+            return nil
         }
 
         private mutating func open(_ tag: Tag) {
-            guard let kind = kind(for: tag.name, attributes: tag.attributes) else { rejected = true; return }
-            let void = tag.name == "br" || tag.name == "img"
-            guard !void || tag.isSelfClosing || tag.name == "br" || tag.name == "img" else { rejected = true; return }
-            if void {
-                annotations.append(SafeHTMLAnnotation(kind: kind, range: tag.range,
-                                                      contentRange: NSRange(location: tag.range.upperBound, length: 0),
-                                                      tagRanges: [tag.range]))
+            guard !SafeHTMLParser.deniedNames.contains(tag.name) else { rejected = true; return }
+            if SafeHTMLParser.voidNames.contains(tag.name) {
+                guard let kind = SafeHTMLParser.kind(for: tag.name, attributes: tag.attributes) else {
+                    rejected = true
+                    return
+                }
+                annotations.append(SafeHTMLAnnotation(
+                    kind: kind, range: tag.range,
+                    contentRange: NSRange(location: tag.range.upperBound, length: 0),
+                    tagRanges: [tag.range]
+                ))
                 return
             }
             guard !tag.isSelfClosing else { rejected = true; return }
-            stack.append(OpenElement(name: tag.name, range: NSRange(location: tag.range.location, length: 0),
-                                     contentStart: tag.range.upperBound, tagRange: tag.range, kind: kind,
-                                     attributes: tag.attributes))
+            let kind: SafeHTMLKind
+            var nextOrdinal: Int?
+            if tag.name == "li" {
+                let listIndices = stack.indices.filter { SafeHTMLParser.listNames.contains(stack[$0].name) }
+                let depth = max(1, listIndices.count)
+                let nearest = listIndices.last
+                let ordered = nearest.map { stack[$0].name == "ol" } ?? false
+                var ordinal: Int?
+                if ordered, let nearest {
+                    ordinal = stack[nearest].nextOrdinal ?? 1
+                    if let value = tag.attributes["value"], let explicit = Int(value) { ordinal = explicit }
+                    stack[nearest].nextOrdinal = (ordinal ?? 1) + 1
+                }
+                kind = .listItem(ordered: ordered, ordinal: ordinal, depth: depth)
+            } else {
+                guard let resolved = SafeHTMLParser.kind(for: tag.name, attributes: tag.attributes) else {
+                    rejected = true
+                    return
+                }
+                kind = resolved
+                if tag.name == "ol" {
+                    nextOrdinal = tag.attributes["start"].flatMap { Int($0) } ?? 1
+                }
+            }
+            stack.append(OpenElement(
+                name: tag.name, range: NSRange(location: tag.range.location, length: 0),
+                contentStart: tag.range.upperBound, tagRange: tag.range, kind: kind,
+                attributes: tag.attributes, nextOrdinal: nextOrdinal
+            ))
         }
 
         private mutating func close(_ tag: Tag) {
@@ -271,7 +374,7 @@ public enum SafeHTMLParser {
         /// True when the genuine closing fragment appears after `location`.
         ///
         /// swift-markdown splits a README-style `<details>` element at blank
-        /// lines, so the partner tag lives in a *later HTML block*. A bare
+        /// lines, so the partner tag lives in a *later* HTML block. A bare
         /// substring search over the whole source would let any mention of
         /// the text satisfy that check — `` `<details>` `` inside a code span,
         /// or prose naming the element — and hide a stray literal
@@ -356,21 +459,51 @@ public enum SafeHTMLParser {
             for index in start..<bounds.upperBound where source.character(at: index) == target { return index }
             return nil
         }
+
+        private func isTagNameStart(_ character: unichar) -> Bool {
+            (character >= 0x41 && character <= 0x5A)
+                || (character >= 0x61 && character <= 0x7A)
+        }
+
+        private func isTagNameChar(_ character: unichar) -> Bool {
+            isTagNameStart(character)
+                || (character >= 0x30 && character <= 0x39)
+                || character == 0x2D
+        }
+
+        private func isHTMLWhitespace(_ character: unichar) -> Bool {
+            character == 0x20 || character == 0x09 || character == 0x0A
+                || character == 0x0D || character == 0x0C
+        }
     }
 
-    private static let allowedNames: Set<String> = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "a", "img", "br", "details", "summary", "table", "thead", "tbody", "tr", "th", "td"]
-
-    /// Presentational attributes README HTML commonly carries.  A native
-    /// reader has no use for them, so they are dropped instead of rejecting
-    /// the whole block.  Anything else unknown, and every `on…` handler, still
-    /// rejects it.
-    private static let ignoredAttributes: Set<String> = [
-        "width", "height", "align", "valign", "border", "hspace", "vspace",
-        "class", "id", "style", "dir", "lang", "target", "rel",
-        "loading", "decoding", "referrerpolicy",
+    /// Elements whose content or behaviour must never be interpreted or
+    /// activated by the native reader. A block containing one remains literal.
+    private static let deniedNames: Set<String> = [
+        "script", "style", "iframe", "object", "embed", "applet", "param",
+        "form", "input", "button", "select", "option", "optgroup", "textarea",
+        "datalist", "keygen", "meta", "link", "base", "title", "head",
+        "svg", "math", "template", "noscript", "canvas", "audio", "video",
+        "map", "area", "frame", "frameset", "portal", "isindex",
+        "noembed", "noframes", "bgsound",
     ]
 
-    private static func attributes(in raw: String, for name: String) -> [String: String]? {
+    private static let voidNames: Set<String> = [
+        "br", "col", "hr", "img", "source", "track", "wbr",
+    ]
+
+    private static let listNames: Set<String> = ["ul", "ol", "menu", "dir"]
+
+    private static func alignment(_ attributes: [String: String]) -> SafeHTMLAlignment? {
+        attributes["align"]
+            .map { $0.lowercased() }
+            .flatMap(SafeHTMLAlignment.init(rawValue:))
+    }
+
+    /// Validates and parses attributes. Unknown benign attributes (for
+    /// example `class`, `data-*`, or `aria-*`) are accepted and ignored;
+    /// event handlers, malformed values, and unsafe URLs reject the block.
+    private static func attributes(in raw: String) -> [String: String]? {
         var result: [String: String] = [:]
         var index = raw.startIndex
         while index < raw.endIndex {
@@ -379,87 +512,145 @@ public enum SafeHTMLParser {
             let start = index
             while index < raw.endIndex, !raw[index].isWhitespace, raw[index] != "=" { index = raw.index(after: index) }
             let key = String(raw[start..<index]).lowercased()
-            guard !key.isEmpty, !key.hasPrefix("on") else { return nil }
-            while index < raw.endIndex, raw[index].isWhitespace { index = raw.index(after: index) }
-            if name == "details", key == "open",
-               (index == raw.endIndex || raw[index] != "=") {
-                result[key] = ""
-                continue
-            }
-            guard index < raw.endIndex, raw[index] == "=" else { return nil }
-            index = raw.index(after: index)
-            while index < raw.endIndex, raw[index].isWhitespace { index = raw.index(after: index) }
-            guard index < raw.endIndex else { return nil }
-            let value: String
-            let quote = raw[index]
-            if quote == "\"" || quote == "'" {
-                index = raw.index(after: index)
-                let valueStart = index
-                while index < raw.endIndex, raw[index] != quote { index = raw.index(after: index) }
-                guard index < raw.endIndex else { return nil }
-                value = String(raw[valueStart..<index])
-                index = raw.index(after: index)
-            } else {
-                // HTML allows unquoted values (`width=128`); they end at
-                // whitespace and may not contain quotes, `=`, `<`, `>` or `` ` ``.
-                let valueStart = index
-                while index < raw.endIndex, !raw[index].isWhitespace { index = raw.index(after: index) }
-                value = String(raw[valueStart..<index])
-                guard !value.contains(where: { "\"'=<>`".contains($0) }) else { return nil }
-            }
-            if !allowedAttribute(key, for: name), ignoredAttributes.contains(key) { continue }
-            guard allowedAttribute(key, for: name),
-                  (name == "img" && key == "src" || safeURL(value, for: key, tag: name))
+            guard !key.isEmpty, !key.hasPrefix("on"),
+                  key.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
             else { return nil }
+            while index < raw.endIndex, raw[index].isWhitespace { index = raw.index(after: index) }
+            let value: String
+            if index == raw.endIndex || raw[index] != "=" {
+                // HTML boolean attribute such as `open`, `reversed`, or `hidden`.
+                value = ""
+            } else {
+                index = raw.index(after: index)
+                while index < raw.endIndex, raw[index].isWhitespace { index = raw.index(after: index) }
+                guard index < raw.endIndex else { return nil }
+                let quote = raw[index]
+                if quote == "\"" || quote == "'" {
+                    index = raw.index(after: index)
+                    let valueStart = index
+                    while index < raw.endIndex, raw[index] != quote { index = raw.index(after: index) }
+                    guard index < raw.endIndex else { return nil }
+                    value = String(raw[valueStart..<index])
+                    index = raw.index(after: index)
+                } else {
+                    // HTML allows unquoted values (`width=128`); they end at
+                    // whitespace and may not contain quotes, `=`, `<`, `>` or `` ` ``.
+                    let valueStart = index
+                    while index < raw.endIndex, !raw[index].isWhitespace { index = raw.index(after: index) }
+                    value = String(raw[valueStart..<index])
+                    guard !value.contains(where: { "\"'=<>`".contains($0) }) else { return nil }
+                }
+            }
+            if !safeAttributeValue(value, for: key) { return nil }
             result[key] = value
         }
         return result
     }
 
-    private static func allowedAttribute(_ key: String, for tag: String) -> Bool {
-        switch tag {
-        case "p", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td": return key == "align"
-        case "a": return key == "href" || key == "title"
-        case "img": return key == "src" || key == "alt" || key == "title"
-        case "details": return key == "open"
-        default: return false
-        }
-    }
+    private static let urlAttributes: Set<String> = [
+        "href", "src", "action", "formaction", "poster", "background", "cite",
+        "longdesc", "usemap", "profile", "manifest", "srcset", "data", "codebase", "archive", "classid",
+    ]
 
-    private static func safeURL(_ value: String, for key: String, tag: String) -> Bool {
-        guard key == "href" || key == "src" else { return true }
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !value.contains(":") || value.hasPrefix("https:") || value.hasPrefix("http:") || value.hasPrefix("mailto:") || value.hasPrefix("#") else { return false }
-        if key == "src" {
-            return !value.hasPrefix("http:") && !value.hasPrefix("https:") && !value.hasPrefix("//") && !value.hasPrefix("/") && !value.hasPrefix("file:") && !value.hasPrefix("data:")
+    private static func safeAttributeValue(_ value: String, for key: String) -> Bool {
+        guard urlAttributes.contains(key) else { return true }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if lower.contains("javascript:") || lower.contains("vbscript:") || lower.contains("data:") {
+            return false
         }
-        return !value.hasPrefix("javascript:") && !value.hasPrefix("data:") && !value.hasPrefix("vbscript:")
+        if key == "src" || key == "poster" || key == "background" || key == "srcset"
+            || key == "longdesc" || key == "usemap" || key == "data" {
+            if let colon = lower.firstIndex(of: ":"),
+               !lower[..<colon].contains(where: { "/?#".contains($0) }) {
+                let scheme = lower[..<colon]
+                return scheme == "http" || scheme == "https"
+            }
+            return true
+        }
+        if let colon = lower.firstIndex(of: ":"),
+           !lower[..<colon].contains(where: { "/?#".contains($0) }) {
+            let scheme = lower[..<colon]
+            return scheme == "http" || scheme == "https" || scheme == "mailto"
+        }
+        return true
     }
 
     private static func kind(for name: String, attributes: [String: String]) -> SafeHTMLKind? {
-        let alignment = attributes["align"]
-            .map { $0.lowercased() }
-            .flatMap(SafeHTMLAlignment.init(rawValue:))
+        let align = alignment(attributes)
         switch name {
-        case "p": return .paragraph(align: alignment)
-        case "h1", "h2", "h3", "h4", "h5", "h6": return .heading(level: Int(name.dropFirst()) ?? 1)
-        case "strong", "b": return .strong
-        case "em", "i": return .emphasis
-        case "a": guard let href = attributes["href"] else { return nil }; return .link(destination: href, title: attributes["title"])
+        case "p", "div", "section", "article", "header", "footer", "main",
+             "nav", "aside", "address", "figure", "figcaption", "hgroup",
+             "search", "legend", "caption", "dl", "dt", "dd":
+            return .paragraph(align: align)
+        case "center":
+            return .paragraph(align: .center)
+        case "h1", "h2", "h3", "h4", "h5", "h6":
+            return .heading(level: Int(name.dropFirst()) ?? 1)
+        case "blockquote":
+            return .blockQuote
+        case "pre", "listing", "xmp":
+            return .preformatted
+        case "ul", "menu", "dir":
+            return .list(ordered: false)
+        case "ol":
+            return .list(ordered: true)
+        case "hr":
+            return .horizontalRule
+        case "strong", "b":
+            return .strong
+        case "em", "i", "cite", "dfn":
+            return .emphasis
+        case "del", "s", "strike":
+            return .strikethrough
+        case "ins", "u":
+            return .underline
+        case "mark":
+            return .highlight
+        case "code", "kbd", "samp", "tt", "var":
+            return .code
+        case "small":
+            return .small
+        case "big":
+            return .big
+        case "sub":
+            return .subscriptText
+        case "sup":
+            return .superscriptText
+        case "a":
+            guard let href = attributes["href"], !href.isEmpty else { return .transparent }
+            return .link(destination: href, title: attributes["title"])
         case "img":
-            guard let src = attributes["src"] else { return nil }
+            guard let src = attributes["src"], !src.isEmpty else { return nil }
             let alt = attributes["alt"] ?? ""
             if safeLocalImageSource(src) { return .image(source: src, alt: alt) }
             if remoteImageSource(src) { return .remoteImage(source: src, alt: alt) }
             return .inert
-        case "br": return .lineBreak
-        case "details": return .details(open: attributes["open"] != nil)
-        case "summary": return .summary
-        case "table", "thead", "tbody": return .table
-        case "tr": return .tableRow
-        case "th": return .tableCell(header: true, align: alignment)
-        case "td": return .tableCell(header: false, align: alignment)
-        default: return nil
+        case "br":
+            return .lineBreak
+        case "wbr":
+            return .wordBreakOpportunity
+        case "details":
+            return .details(open: attributes["open"] != nil)
+        case "summary":
+            return .summary
+        case "table", "thead", "tbody", "tfoot":
+            return .table
+        case "tr":
+            return .tableRow
+        case "th":
+            return .tableCell(header: true, align: align)
+        case "td":
+            return .tableCell(header: false, align: align)
+        case "col", "source", "track", "span", "abbr", "acronym", "data",
+             "time", "q", "bdi", "bdo", "ruby", "rt", "rp", "font", "nobr",
+             "marquee", "blink", "basefont", "output", "slot":
+            return .transparent
+        default:
+            // Benign custom elements and tags newer than this parser are
+            // transparent containers: their tags are source-addressed like
+            // any other, and their text content renders normally.
+            return .transparent
         }
     }
 
@@ -473,14 +664,14 @@ public enum SafeHTMLParser {
     }
 
     private static func safeLocalImageSource(_ source: String) -> Bool {
-        let value = source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return !value.isEmpty
-            && !value.hasPrefix("http:")
-            && !value.hasPrefix("https:")
-            && !value.hasPrefix("//")
-            && !value.hasPrefix("/")
-            && !value.hasPrefix("file:")
-            && !value.hasPrefix("data:")
-            && !value.contains("..")
+        let value = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !value.hasPrefix("/"), !value.hasPrefix("\\") else { return false }
+        let lower = value.lowercased()
+        if lower.hasPrefix("http:") || lower.hasPrefix("https:")
+            || lower.hasPrefix("file:") || lower.hasPrefix("data:")
+            || lower.hasPrefix("javascript:") || lower.hasPrefix("vbscript:") { return false }
+        if value.contains(":") { return false }
+        if value.split(separator: "/").contains("..") { return false }
+        return !value.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
     }
 }

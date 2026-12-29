@@ -129,4 +129,35 @@ struct SafeHTMLLineBreakTests {
             #expect(substitution.preservesSourceOffsets)
         }
     }
+
+    @Test("block containers, lists and rules render separators without changing source")
+    func blockContainerAndListSubstitutions() throws {
+        let source = "<div>One</div><div>Two</div>\n<ul><li>First</li><li>Second</li></ul>\n<ol start=\"3\"><li>Third</li><li>Fourth</li></ol>\n<hr>\n<blockquote>Quoted</blockquote>\n"
+        let document = MarkdownParser.parse(source)
+        let storage = NSTextStorage(string: source)
+        let view = MarkdownTextView(frame: NSRect(x: 0, y: 0, width: 700, height: 480), storage: storage)
+        view.update(document: document, dirty: .wholesale)
+        let shown = try #require(
+            view.currentDisplayMap.displayString(
+                forSourceRange: NSRange(location: 0, length: storage.length), in: storage
+            )?.string
+        )
+        // Same-length source-preserving replacements pad with zero-width
+        // characters; strip those before comparing the readable text.
+        let visible = shown
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: "\u{2060}", with: "")
+        #expect(visible.contains("One\nTwo"))
+        #expect(visible.contains("• First"))
+        #expect(visible.contains("• Second"))
+        #expect(visible.contains("3. Third"))
+        #expect(visible.contains("4. Fourth"))
+        #expect(visible.contains("───"))
+        #expect(visible.contains("Quoted"))
+        #expect(!visible.contains("<div"))
+        #expect(!visible.contains("<li"))
+        #expect(!visible.contains("<blockquote"))
+        #expect(!visible.contains("<hr"))
+        #expect(storage.string == source)
+    }
 }

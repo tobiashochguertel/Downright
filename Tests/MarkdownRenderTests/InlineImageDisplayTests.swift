@@ -76,10 +76,56 @@ struct InlineImageDisplayTests {
         #expect(InlineImageDisplay.dimension("width", in: #"<img width="50%">"#) == nil)
     }
 
-    @Test func remoteImagesRequireAHostLoader() {
-        let document = MarkdownParser.parse(#"<p><img src="https://img.example/a.svg" width="100"></p>"#)
-        #expect(InlineImageDisplay.items(in: document, includesRemoteHTML: false, joinsHTMLParagraphs: true).isEmpty)
-        #expect(InlineImageDisplay.items(in: document, includesRemoteHTML: true, joinsHTMLParagraphs: true).count == 1)
+    @Test func remoteImagesRequireAHostLoader() throws {
+        let source = #"<p><img src="https://img.example/a.svg" width="100" alt="Badge"></p>"#
+        let document = MarkdownParser.parse(source)
+        let unconsented = InlineImageDisplay.items(in: document, includesRemoteHTML: false, joinsHTMLParagraphs: true)
+        #expect(unconsented.count == 1)
+        let style = StyleSheet(theme: .fallback, appearance: NSAppearance(named: .aqua)!)
+        let fallback = try #require(
+            InlineImageDisplay.substitutions(for: unconsented, context: InlineImageContext(), styleSheet: style)
+                .first?.replacement
+        )
+        #expect(fallback.string == "Badge")
+        #expect(fallback.attribute(.attachment, at: 0, effectiveRange: nil) == nil)
+
+        let consented = InlineImageDisplay.items(in: document, includesRemoteHTML: true, joinsHTMLParagraphs: true)
+        #expect(consented.count == 1)
+        let context = InlineImageContext()
+        context.remoteImageLoader = Images()
+        let loaded = try #require(
+            InlineImageDisplay.substitutions(for: consented, context: context, styleSheet: style)
+                .first?.replacement
+        )
+        #expect(loaded.attribute(.attachment, at: 0, effectiveRange: nil) != nil)
+    }
+
+    @Test func percentageWidthScalesToTheReadingColumn() throws {
+        let source = #"<p><img src="https://img.example/logo.png" width="70%" alt="Logo"></p>"#
+        let document = MarkdownParser.parse(source)
+        let items = InlineImageDisplay.items(in: document, includesRemoteHTML: true, joinsHTMLParagraphs: true)
+        let item = try #require(items.first)
+        #expect(item.width == nil)
+        #expect(item.widthPercent == 70)
+        let context = InlineImageContext()
+        context.remoteImageLoader = Images()
+        context.maximumSize = CGSize(width: 600, height: 480)
+        let replacement = try #require(
+            InlineImageDisplay.substitutions(
+                for: items,
+                context: context,
+                styleSheet: StyleSheet(theme: .fallback, appearance: NSAppearance(named: .aqua)!)
+            ).first?.replacement
+        )
+        let attachment = try #require(replacement.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)
+        #expect(attachment.bounds.size.width == 420)
+        #expect(attachment.bounds.size.height == 84)
+    }
+
+    @Test func percentageDimensionParsingKeepsPixelsSeparate() {
+        #expect(InlineImageDisplay.dimension("width", in: #"<img width="70%">"#) == nil)
+        #expect(InlineImageDisplay.percentage("width", in: #"<img width="70%">"#) == 70)
+        #expect(InlineImageDisplay.percentage("height", in: #"<img height="55px">"#) == nil)
     }
 
     @Test func imageLayoutPreservesUTF16OffsetsAndExactSource() throws {

@@ -61,6 +61,10 @@ enum InlineImageDisplay {
         /// `<img width height>`, in points; `nil` uses the picture's own size.
         var width: CGFloat? = nil
         var height: CGFloat? = nil
+        /// `<img width="70%">`; a percentage of the reading column. `nil` when
+        /// the author gave an absolute dimension or no dimension.
+        var widthPercent: CGFloat? = nil
+        var heightPercent: CGFloat? = nil
         /// `<img align="top" …>`; `nil` keeps the existing on-baseline placement.
         var verticalAlignment: VerticalAlignment? = nil
     }
@@ -81,15 +85,25 @@ enum InlineImageDisplay {
                 }
                 for annotation in html.annotations {
                     let source: String, alt: String
+                    let isRemote: Bool
                     switch annotation.kind {
-                    case .image(let s, let a): (source, alt) = (s, a)
-                    case .remoteImage(let s, let a) where includesRemoteHTML: (source, alt) = (s, a)
-                    default: continue
+                    case .image(let s, let a):
+                        (source, alt) = (s, a)
+                        isRemote = false
+                    case .remoteImage(let s, let a):
+                        (source, alt) = (s, a)
+                        isRemote = true
+                    default:
+                        continue
                     }
-                    // First on its line: the block fragment path draws it,
-                    // unless the line is joined into its paragraph.
-                    if startsItsLine(annotation.range, in: text),
-                       !(joinsHTMLParagraphs && HardWrapReflow.isParagraphLike(block, html: html, text: text)) {
+                    let startsLine = startsItsLine(annotation.range, in: text)
+                    let joinedParagraph = joinsHTMLParagraphs
+                        && HardWrapReflow.isParagraphLike(block, html: html, text: text)
+                    // First on its line: a local image is drawn by the block
+                    // fragment path (and a consented remote image too). A
+                    // remote image without consent still needs its alt-text
+                    // fallback here so the raw tag never shows in Document view.
+                    if startsLine, !joinedParagraph, (!isRemote || includesRemoteHTML) {
                         continue
                     }
                     let link = links.last { NSIntersectionRange($0.0, annotation.range) == annotation.range }?.1
@@ -98,6 +112,8 @@ enum InlineImageDisplay {
                         range: annotation.range, source: source, alt: alt, link: link,
                         width: dimension("width", in: tag),
                         height: dimension("height", in: tag),
+                        widthPercent: percentage("width", in: tag),
+                        heightPercent: percentage("height", in: tag),
                         verticalAlignment: attribute("align", in: tag)
                             .map { $0.lowercased() }
                             .flatMap(VerticalAlignment.init(rawValue:))
@@ -136,6 +152,18 @@ enum InlineImageDisplay {
             .lowercased()
         else { return nil }
         if raw.hasSuffix("px") { raw.removeLast(2) }
+        guard let value = Double(raw), value.isFinite, value > 0 else { return nil }
+        return CGFloat(value)
+    }
+
+    /// A percentage dimension (`width="70%"`), returned as the number before
+    /// the percent sign. Plain pixel values stay with `dimension`.
+    static func percentage(_ name: String, in tag: String) -> CGFloat? {
+        guard var raw = attribute(name, in: tag)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased(),
+              raw.hasSuffix("%") else { return nil }
+        raw.removeLast()
         guard let value = Double(raw), value.isFinite, value > 0 else { return nil }
         return CGFloat(value)
     }
@@ -190,7 +218,7 @@ enum InlineImageDisplay {
         }
         let attachment = NSTextAttachment()
         attachment.image = image
-        let size = fitted(requested(image.size, width: item.width, height: item.height), in: context.maximumSize)
+        let size = preferredSize(for: item, natural: image.size, bounds: context.maximumSize)
         if context.allowsPlayback, image.animatedSource != nil {
             attachment.image = NSImage(size: size)
             let anchor = ImagePlaybackAnchor(range: item.range, source: item.source)
@@ -221,6 +249,20 @@ enum InlineImageDisplay {
         attributes[.drInlineImageHeight] = size.height
         string.addAttributes(attributes, range: NSRange(location: 0, length: string.length))
         return string
+    }
+
+    /// Resolves absolute and percentage dimensions against the reading column
+    /// before fitting the picture into the available bounds.
+    static func preferredSize(for item: Item, natural: CGSize, bounds: CGSize) -> CGSize {
+        var width = item.width
+        var height = item.height
+        if let percentage = item.widthPercent {
+            width = bounds.width * percentage / 100
+        }
+        if let percentage = item.heightPercent {
+            height = bounds.height * percentage / 100
+        }
+        return fitted(requested(natural, width: width, height: height), in: bounds)
     }
 
     /// The author's `width`/`height`, keeping the picture's aspect ratio

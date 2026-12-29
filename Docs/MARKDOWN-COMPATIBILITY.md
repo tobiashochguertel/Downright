@@ -76,14 +76,22 @@ uses them shows its source text instead of rendering incorrectly.
 
 ## Raw HTML
 
-Document mode natively presents a conservative, non-executing subset commonly
-found in README files: aligned paragraphs, headings, strong and emphasized
-text, links, local images, line breaks, details and summaries, and basic table
-structure. The original tags remain in source and reappear at the caret for
-editing.
+Document mode natively presents safe standard HTML without executing it. Block
+containers (`p`, `div`, `section`, headings, `blockquote`, `pre`, `figure`),
+inline formatting (`strong`/`b`, `em`/`i`, `del`/`s`, `ins`/`u`, `mark`,
+`code`/`kbd`/`samp`, `sup`/`sub`, `small`/`big`), lists (`ul`/`ol`/`li`,
+`dl`/`dt`/`dd`), links, images, line breaks and `wbr`, `details`/`summary`,
+tables, and `hr` all render with their native presentation. Safe attributes
+such as `align`, image dimensions (pixels or a percentage of the reading
+column), and link destinations are honoured; benign ignored attributes such as
+`class`, `id`, `style`, `data-*`, and `aria-*` do not reject the block. Unknown
+non-executable tags act as transparent containers. The original tags remain in
+source and reappear at the caret for editing.
 
-Unknown tags, malformed markup, event attributes, executable URLs, and other
-unsafe input remain inert literal source. Remote image tags are never fetched;
-they remain visibly preserved while safe surrounding presentation can still be
-rendered. HTML export applies its own escaping rules and never treats raw file
-HTML as trusted output.
+Malformed markup, executable elements (`script`, `style`, `iframe`, form
+controls, `svg`, media elements), event attributes, unsafe URLs, and other
+unsafe input remain inert literal source. Remote images are never fetched: until
+View → Load Remote Images grants the current document, an HTML `<img>` shows its
+alt text (or the `[image]` placeholder when no alt is given) instead of its raw
+tag, and safe surrounding presentation still renders. HTML export applies its
+own escaping rules and never treats raw file HTML as trusted output.
