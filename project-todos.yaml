@@ -4323,3 +4323,46 @@ todos:
       date: '2026-12-29'
       time: 17:44:40
       timezone: +01:00
+  - id: render-all-html-tags
+    title: Render the full standard HTML tag set in Document view
+    description:
+      short: |
+        Document view only presents a small conservative HTML subset. Harmless
+        README markup such as <div>, <span>, <kbd>, <sup>, <ul>, and remote <img>
+        tags either rejects the whole block to literal source or leaves raw tags
+        visible, as in the vscode-project-manager README logo block.
+      long: |
+        Extend the native, source-preserving HTML presentation from the current
+        safe README subset to the standard HTML vocabulary. Render block and inline
+        tags with native typography, spacing, lists, tables, details and images;
+        hide recognised tags in Document view while preserving source bytes and
+        caret/source reveal. Keep non-executing safety: never execute scripts,
+        styles, forms or unsafe URLs; unsafe or executable markup stays inert
+        literal. Remote image loading remains opt-in, and an unloaded remote image
+        shows its alt/placeholder instead of its raw tag. Unknown benign tags must
+        not reject an entire safe block. Expected outcome: the README logo block
+        renders its safe paragraph/line break/link structure and shows the image
+        (or its alt text before consent), with no raw HTML tag visible in Document
+        view.
+    status: todo
+    priority: high
+    tags: [render, html, markdown, images]
+    created:
+      date: "2026-12-29"
+      time: "22:49:55"
+      timezone: "+01:00"
+    notes: "Acceptance criteria:\n- Document view recognises and hides tags across the standard safe HTML vocabulary (block, inline, list, table, details, media and legacy presentational tags) instead of rejecting the whole block for an unknown benign tag.\n- Renderable tags carry equivalent native presentation (headings, paragraphs/alignment, emphasis/strong/strike/underline, code/pre, sub/sup, lists, blockquote, tables, details/summary, images); safe attributes are honoured where useful and benign ignored attributes do not reject the block.\n- Unsafe/executable content (script/style/iframe/form controls, on* handlers, javascript:/data: URLs, malformed nesting) remains inert literal source; source bytes and UTF-16 positions never change and tags reveal at the caret or in Source view.\n- Remote images stay opt-in: without consent a safe HTML <img> shows native alt/fallback text (no raw tag); with View > Load Remote Images it renders at its declared dimensions/alignment. Linked Markdown badges behave consistently.\n- Tests cover the expanded tag vocabulary, nesting, attributes, unsafe rejection, source-map/reveal behaviour and the vscode-project-manager README logo block; docs/changelog updated."
+    related_files:
+      - Sources/MarkdownCore/SafeHTML.swift
+      - Sources/MarkdownRender/Engine/DecorationEngine.swift
+      - Sources/MarkdownRender/Engine/MarkerPolicy.swift
+      - Sources/MarkdownRender/Engine/PresentationMaps.swift
+      - Sources/MarkdownRender/Fragments/InlineImageDisplay.swift
+      - Tests/MarkdownCoreTests/SafeHTMLTests.swift
+      - Tests/MarkdownRenderTests/SafeHTMLRenderTests.swift
+      - Docs/MARKDOWN-COMPATIBILITY.md
+    references:
+      - target: render-inline-html-images
+        kind: todo
+        relation: relates-to
+        title: Existing inline HTML image annotation and heading support

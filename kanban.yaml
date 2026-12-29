@@ -3,7 +3,8 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos: []
+      todos:
+        - render-all-html-tags
       wip_limit: 8
     - name: in-progress
       todos: []
