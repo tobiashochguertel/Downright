@@ -3,9 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - fix-scrollbar-top-offset
-        - sidebar-widget-picker-and-section-headers
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -108,5 +106,7 @@ board:
         - sidebar-action-hover-quick-tooltips
         - investigate-tasks-panel-close-latency
         - render-all-html-tags
+        - fix-scrollbar-top-offset
+        - sidebar-widget-picker-and-section-headers
       started: true
       finished: true

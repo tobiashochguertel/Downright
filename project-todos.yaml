@@ -4397,7 +4397,7 @@ todos:
         track must span the visible scroll area. Expected outcome: neither the
         sidebar nor the document pane shows an empty gap above its vertical scroll
         thumb, with scrolling, selection, and restored positions unchanged.
-    status: todo
+    status: done
     priority: medium
     tags: [ui, scrollbar, sidebar, document, bug]
     created:
@@ -4411,6 +4411,16 @@ todos:
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Tests/DownrightAppTests
       - Tests/MarkdownRenderTests
+    comments:
+      - date:
+          date: '2026-12-30'
+          time: 00:18:17
+          timezone: +01:00
+        text: 'Implemented on branch fix/scrollbar-top-offset (1511fb2 + 9de2bca, merged as 1b43adb): PaneScrollView extends the vertical scroller across reserved top/bottom chrome while preserving document scroll coordinates and insets; sidebar uses a full-height scroll view with contentInsets while the document scroller extends through the breadcrumb lane. Added ScrollbarGeometryTests and changelog/architecture notes; full source gate: 1145 tests in 147 suites (2064 test cases) passed.'
+    updated:
+      date: '2026-12-30'
+      time: 00:18:18
+      timezone: +01:00
   - id: sidebar-widget-picker-and-section-headers
     title: Add an in-sidebar widget picker and VS Code-style section headers
     description:
@@ -4434,7 +4444,7 @@ todos:
         Expected outcome: a reader can add Outline or any future widget from an
         empty sidebar without opening Settings, and widgets are organized under
         recognizable collapsible section headers in both sidebars.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, widgets, ui, feature, accessibility]
     created:
@@ -4458,3 +4468,13 @@ todos:
         kind: todo
         relation: relates-to
         title: Existing sidebar widget registry, host and Settings management
+    comments:
+      - date:
+          date: '2026-12-30'
+          time: 00:18:18
+          timezone: +01:00
+        text: 'Implemented on branch feat/sidebar-widget-picker-and-section-headers (edf3ba9, merged as f46d926): empty expanded sidebars show a centered Add Widget button opening SidebarWidgetPickerView with registry icons, summaries, previews and added state; selecting adds to that side and persists. Widget cards use VS Code-style collapsible section headers with disclosure chevron and overflow add/move/remove menu; Settings management remains; zh-Hans strings, docs/changelog and SidebarWidgetTests updated. Full source gate: 1145 tests in 147 suites (2064 test cases) passed.'
+    updated:
+      date: '2026-12-30'
+      time: 00:18:19
+      timezone: +01:00
