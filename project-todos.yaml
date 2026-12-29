@@ -4411,3 +4411,54 @@ todos:
       - Sources/DownrightApp/App/DocumentWindowController.swift
       - Tests/DownrightAppTests
       - Tests/MarkdownRenderTests
+  - id: sidebar-widget-picker-and-section-headers
+    title: Add an in-sidebar widget picker and VS Code-style section headers
+    description:
+      short: |
+        Sidebar widgets such as Outline exist, but the only way to add one is
+        Settings → Sidebar widgets. An empty sidebar shows static text instead of
+        an add control, and widgets render as flat cards without the collapsible
+        VS Code-style section headers shown in the reference screenshots.
+      long: |
+        Make sidebar widgets discoverable directly in the sidebar. An empty
+        expanded sidebar (including the secondary sidebar) should show a centered
+        empty-state button that opens a native picker listing the registered
+        widgets with icon, title, short description or preview, and current state;
+        selecting a widget adds it to that sidebar side immediately and persists
+        it. Give every widget the VS Code-style collapsible section header from the
+        Explorer/Project Manager references: disclosure chevron, title/icon,
+        hover action/overflow controls for managing or removing the widget,
+        consistent spacing and separators, and accessible keyboard/VoiceOver
+        behaviour. Keep Settings widget management working, handle collapsed rails
+        and narrow windows, and localize the new UI in English and zh-Hans.
+        Expected outcome: a reader can add Outline or any future widget from an
+        empty sidebar without opening Settings, and widgets are organized under
+        recognizable collapsible section headers in both sidebars.
+    status: todo
+    priority: medium
+    tags: [sidebar, widgets, ui, feature, accessibility]
+    created:
+      date: "2026-12-29"
+      time: "23:35:51"
+      timezone: "+01:00"
+    notes: "Acceptance criteria:\n- An empty expanded sidebar shows a centered empty-state add button (localized label, icon, tooltip/accessibility label) instead of only static text; it is hidden in collapsed rails and suppressed sidebars.\n- Pressing the button opens a list/popover of available widgets from the registry with icon, title, a short description or preview, and enabled/disabled state; choosing a widget enables it on the sidebar that opened the picker, updates open sidebars immediately, persists across relaunch, and restores focus to a sensible control.\n- Each widget card has a VS Code-style collapsible section header: disclosure chevron, title/icon, hover/focus overflow actions (configure/remove/move as appropriate), separator and spacing consistent with theme tokens; collapsing hides only the widget body while keeping the header.\n- Behaviour is shared by the primary and secondary sidebars, respects left/right placement, collapsed 46 pt rails, narrow windows and theme changes; Settings → Sidebar widgets continues to work.\n- Localization includes zh-Hans strings; keyboard navigation, VoiceOver labels/traits, and tests cover the empty state, picker selection/persistence, section collapse/actions, both sidebars and collapsed rails."
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SecondarySidebarView.swift
+      - Sources/DownrightApp/App/SidebarOutlineWidget.swift
+      - Sources/DownrightApp/App/PreferencesWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+      - Tests/DownrightAppTests/DualSidebarTests.swift
+      - Docs/ARCHITECTURE.md
+    references:
+      - target: sidebar-widgets
+        kind: todo
+        relation: relates-to
+        title: Existing sidebar widget registry, host and Settings management
+      - target: sidebar-outline-widget
+        kind: todo
+        relation: relates-to
+        title: Built-in Outline widget for active document headings

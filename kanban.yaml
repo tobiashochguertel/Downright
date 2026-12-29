@@ -3,6 +3,7 @@ board:
     - name: backlog
       todos:
         - fix-scrollbar-top-offset
+        - sidebar-widget-picker-and-section-headers
     - name: next
       todos: []
       wip_limit: 8
