@@ -135,6 +135,10 @@ every release; Sparkle orders updates by it.
 
 ### Fixed
 
+- **No empty band below the header.** The document view no longer reserves a
+  14-point blank strip for transient bars when none is showing; the sidebar
+  action row and document content now meet the header directly, while conflict
+  and find bars keep their clearance when present.
 - **Revealed front matter and other block objects no longer clip their lines.**
   Switching a block between its rendered form and source (for example a tall
   YAML front matter block revealed by a caret) now recomputes the document
