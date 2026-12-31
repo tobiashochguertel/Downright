@@ -30,6 +30,11 @@ every release; Sparkle orders updates by it.
   longer selectable text fields with an I-beam cursor; every part of a row now
   shows the pointer hand.
 
+- **Cleaner Add Widget picker layout.** The popover header and widget rows now
+  fill one consistent column with left-aligned icon/title/summary/preview
+  hierarchy, full-width wrapped preview plates, uniform row borders and hover
+  states, and a content-fitted height.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and

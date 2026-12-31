@@ -107,11 +107,20 @@ final class SidebarWidgetEmptyStateView: NSView {
 /// to the sidebar that opened the picker.
 @MainActor
 final class SidebarWidgetPickerView: NSView {
+    enum Metrics {
+        static let width: CGFloat = 340
+        static let outerInset: CGFloat = 12
+        static let verticalInset: CGFloat = 10
+        static let contentWidth: CGFloat = width - outerInset * 2
+        static let rowSpacing: CGFloat = 6
+    }
+
     private let definitions: [SidebarWidgetDefinition]
     private let activeIDs: Set<String>
     private let styleSheet: StyleSheet
     private let onSelect: (String) -> Void
     private let stack = NSStackView()
+    private let headerStack = NSStackView()
     private var rows: [SidebarWidgetPickerRowView] = []
 
     init(
@@ -124,7 +133,7 @@ final class SidebarWidgetPickerView: NSView {
         self.activeIDs = activeIDs
         self.styleSheet = styleSheet
         self.onSelect = onSelect
-        super.init(frame: NSRect(x: 0, y: 0, width: 340, height: 260))
+        super.init(frame: NSRect(x: 0, y: 0, width: Metrics.width, height: 260))
         translatesAutoresizingMaskIntoConstraints = true
         wantsLayer = true
         layer?.backgroundColor = styleSheet.surface.cgColor
@@ -134,30 +143,45 @@ final class SidebarWidgetPickerView: NSView {
         let title = NSTextField(labelWithString: L10n.tr("Add Widget"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = styleSheet.text
+        title.alignment = .left
+        title.lineBreakMode = .byTruncatingTail
+        title.maximumNumberOfLines = 1
         let subtitle = NSTextField(
             wrappingLabelWithString: L10n.tr("Choose a widget to add to this sidebar.")
         )
         subtitle.font = .systemFont(ofSize: 11)
         subtitle.textColor = styleSheet.textSecondary
+        subtitle.alignment = .left
         subtitle.maximumNumberOfLines = 2
-        subtitle.preferredMaxLayoutWidth = 316
-        let header = NSStackView(views: [title, subtitle])
-        header.orientation = .vertical
-        header.alignment = .leading
-        header.spacing = 2
+        subtitle.lineBreakMode = .byWordWrapping
+        subtitle.preferredMaxLayoutWidth = Metrics.contentWidth
+        headerStack.orientation = .vertical
+        headerStack.alignment = .leading
+        headerStack.spacing = 2
+        headerStack.translatesAutoresizingMaskIntoConstraints = false
+        headerStack.addArrangedSubview(title)
+        headerStack.addArrangedSubview(subtitle)
 
         stack.orientation = .vertical
-        stack.alignment = .width
-        stack.spacing = 6
+        stack.alignment = .leading
+        stack.spacing = Metrics.rowSpacing
+        stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.addArrangedSubview(header)
+        stack.addArrangedSubview(headerStack)
+        NSLayoutConstraint.activate([
+            title.widthAnchor.constraint(equalTo: headerStack.widthAnchor),
+            subtitle.widthAnchor.constraint(equalTo: headerStack.widthAnchor),
+        ])
+
         if definitions.isEmpty {
             let empty = NSTextField(labelWithString: L10n.tr("No widgets available"))
             empty.font = .systemFont(ofSize: 11)
             empty.textColor = styleSheet.textSecondary
+            empty.alignment = .left
             stack.addArrangedSubview(empty)
+            empty.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         } else {
-            stack.setCustomSpacing(8, after: header)
+            stack.setCustomSpacing(10, after: headerStack)
             for definition in definitions {
                 let row = SidebarWidgetPickerRowView(
                     definition: definition,
@@ -167,15 +191,17 @@ final class SidebarWidgetPickerView: NSView {
                 )
                 rows.append(row)
                 stack.addArrangedSubview(row)
+                row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             }
         }
-        stack.widthAnchor.constraint(equalToConstant: 316).isActive = true
+        stack.widthAnchor.constraint(equalToConstant: Metrics.contentWidth).isActive = true
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.outerInset),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.outerInset),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.verticalInset),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Metrics.verticalInset),
+            headerStack.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
         resizeToFit()
     }
@@ -188,9 +214,9 @@ final class SidebarWidgetPickerView: NSView {
     }
 
     private func resizeToFit() {
-        layoutSubtreeIfNeeded()
-        let height = max(80, stack.fittingSize.height + 20)
-        frame.size = NSSize(width: 340, height: height)
+        stack.layoutSubtreeIfNeeded()
+        let height = max(80, stack.fittingSize.height + Metrics.verticalInset * 2)
+        frame.size = NSSize(width: Metrics.width, height: height)
         layoutSubtreeIfNeeded()
     }
 
@@ -199,6 +225,8 @@ final class SidebarWidgetPickerView: NSView {
     var addedFlagsForTesting: [Bool] { rows.map(\.isAddedForTesting) }
     var rowHeightsForTesting: [CGFloat] { rows.map(\.frame.height) }
     var rowViewsForTesting: [SidebarWidgetPickerRowView] { rows }
+    var headerFrameForTesting: NSRect { headerStack.convert(headerStack.bounds, to: self) }
+    var stackFrameForTesting: NSRect { stack.convert(stack.bounds, to: self) }
     func selectRowForTesting(_ index: Int) {
         guard rows.indices.contains(index) else { return }
         rows[index].select()
@@ -224,6 +252,7 @@ final class SidebarWidgetPickerLabel: NSTextField {
     required init?(coder: NSCoder) { nil }
 
     private func configureDisplayOnly(_ string: String, wraps: Bool) {
+        translatesAutoresizingMaskIntoConstraints = false
         stringValue = string
         isEditable = false
         isSelectable = false
@@ -239,6 +268,10 @@ final class SidebarWidgetPickerLabel: NSTextField {
     }
 
     override var acceptsFirstResponder: Bool { false }
+
+    /// Display-only labels have no bezel/focus ring, so zero alignment insets
+    /// keep their frame aligned with the preview plate beside/below them.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .pointingHand)
@@ -282,6 +315,12 @@ final class SidebarWidgetPickerImageView: NSImageView {
 
 @MainActor
 final class SidebarWidgetPickerRowView: NSView {
+    enum Metrics {
+        /// Picker content width (316) minus the row insets (20) and the
+        /// icon-plus-spacing column (32).
+        static let contentWidth: CGFloat = 264
+    }
+
     let titleForTesting: String
     let isAddedForTesting: Bool
     private let definition: SidebarWidgetDefinition
@@ -294,6 +333,8 @@ final class SidebarWidgetPickerRowView: NSView {
     private let previewBox = SidebarWidgetPickerCursorView()
     private let previewLabel = SidebarWidgetPickerLabel(wrappingLabelWithString: "")
     private let rowStack = NSStackView()
+    private let contentStack = NSStackView()
+    private let titleRow = NSStackView()
     private var hovering = false
     private var trackingArea: NSTrackingArea?
     private(set) var cursorRectUsesPointingHandForTesting = false
@@ -313,6 +354,16 @@ final class SidebarWidgetPickerRowView: NSView {
         resetCursorRects()
     }
 
+    var iconFrameForTesting: NSRect { iconView.convert(iconView.bounds, to: self) }
+    var titleFrameForTesting: NSRect { titleLabel.convert(titleLabel.bounds, to: self) }
+    var summaryFrameForTesting: NSRect { summaryLabel.convert(summaryLabel.bounds, to: self) }
+    var previewFrameForTesting: NSRect { previewBox.convert(previewBox.bounds, to: self) }
+    var contentStackFrameForTesting: NSRect { contentStack.convert(contentStack.bounds, to: self) }
+    var titleAlignmentForTesting: NSTextAlignment { titleLabel.alignment }
+    var previewIsHiddenForTesting: Bool { previewBox.isHidden }
+    var summaryIsHiddenForTesting: Bool { summaryLabel.isHidden }
+    var addedLabelVisibleForTesting: Bool { !addedLabel.isHidden }
+
     init(
         definition: SidebarWidgetDefinition,
         isAdded: Bool,
@@ -327,8 +378,11 @@ final class SidebarWidgetPickerRowView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
         layer?.backgroundColor = NSColor.clear.cgColor
+        layer?.borderWidth = 0.5
+        layer?.borderColor = styleSheet.rule.withAlphaComponent(0.55).cgColor
 
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -354,39 +408,52 @@ final class SidebarWidgetPickerRowView: NSView {
         titleLabel.stringValue = definition.title
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.textColor = styleSheet.text
+        titleLabel.alignment = .left
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         addedLabel.font = .systemFont(ofSize: 10, weight: .medium)
         addedLabel.textColor = styleSheet.accent
+        addedLabel.alignment = .right
+        addedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        addedLabel.setContentHuggingPriority(.required, for: .horizontal)
         addedLabel.isHidden = !isAdded
 
-        let titleRow = NSStackView(views: [titleLabel, addedLabel])
         titleRow.orientation = .horizontal
         titleRow.alignment = .firstBaseline
+        titleRow.distribution = .fill
         titleRow.spacing = 6
-        titleRow.setHuggingPriority(.defaultLow, for: .horizontal)
+        titleRow.translatesAutoresizingMaskIntoConstraints = false
+        titleRow.addArrangedSubview(titleLabel)
+        titleRow.addArrangedSubview(addedLabel)
 
         summaryLabel.stringValue = definition.summary
         summaryLabel.font = .systemFont(ofSize: 11)
         summaryLabel.textColor = styleSheet.textSecondary
+        summaryLabel.alignment = .left
         summaryLabel.maximumNumberOfLines = 3
         summaryLabel.lineBreakMode = .byWordWrapping
-        summaryLabel.preferredMaxLayoutWidth = 250
+        summaryLabel.preferredMaxLayoutWidth = SidebarWidgetPickerRowView.Metrics.contentWidth
         summaryLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         summaryLabel.isHidden = definition.summary.isEmpty
 
         previewLabel.stringValue = definition.previewLines.joined(separator: "\n")
         previewLabel.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
         previewLabel.textColor = styleSheet.textFaint
+        previewLabel.alignment = .left
         previewLabel.maximumNumberOfLines = 3
         previewLabel.lineBreakMode = .byTruncatingTail
         previewLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        previewLabel.preferredMaxLayoutWidth = SidebarWidgetPickerRowView.Metrics.contentWidth - 14
 
         previewBox.wantsLayer = true
-        previewBox.layer?.cornerRadius = 5
+        previewBox.layer?.cornerRadius = 6
+        previewBox.layer?.cornerCurve = .continuous
         previewBox.layer?.backgroundColor = styleSheet.background.withAlphaComponent(0.65).cgColor
+        previewBox.layer?.borderWidth = 0.5
+        previewBox.layer?.borderColor = styleSheet.rule.withAlphaComponent(0.55).cgColor
         previewBox.translatesAutoresizingMaskIntoConstraints = false
         previewBox.isHidden = definition.previewLines.isEmpty
         previewBox.addSubview(previewLabel)
@@ -394,14 +461,28 @@ final class SidebarWidgetPickerRowView: NSView {
         NSLayoutConstraint.activate([
             previewLabel.leadingAnchor.constraint(equalTo: previewBox.leadingAnchor, constant: 7),
             previewLabel.trailingAnchor.constraint(equalTo: previewBox.trailingAnchor, constant: -7),
-            previewLabel.topAnchor.constraint(equalTo: previewBox.topAnchor, constant: 4),
-            previewLabel.bottomAnchor.constraint(equalTo: previewBox.bottomAnchor, constant: -4),
+            previewLabel.topAnchor.constraint(equalTo: previewBox.topAnchor, constant: 5),
+            previewLabel.bottomAnchor.constraint(equalTo: previewBox.bottomAnchor, constant: -5),
         ])
 
-        let contentStack = NSStackView(views: [titleRow, summaryLabel, previewBox])
         contentStack.orientation = .vertical
-        contentStack.alignment = .width
+        contentStack.alignment = .leading
         contentStack.spacing = 4
+        contentStack.detachesHiddenViews = true
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addArrangedSubview(titleRow)
+        contentStack.addArrangedSubview(summaryLabel)
+        contentStack.addArrangedSubview(previewBox)
+        contentStack.widthAnchor.constraint(
+            equalToConstant: SidebarWidgetPickerRowView.Metrics.contentWidth
+        ).isActive = true
+        titleRow.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+        if !definition.summary.isEmpty {
+            summaryLabel.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+        }
+        if !definition.previewLines.isEmpty {
+            previewBox.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+        }
 
         rowStack.orientation = .horizontal
         rowStack.alignment = .top
@@ -411,13 +492,12 @@ final class SidebarWidgetPickerRowView: NSView {
         rowStack.addArrangedSubview(contentStack)
         addSubview(rowStack)
         NSLayoutConstraint.activate([
-            rowStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
-            rowStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
-            rowStack.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            rowStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            rowStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            rowStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            rowStack.topAnchor.constraint(equalTo: topAnchor, constant: 9),
+            rowStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -9),
         ])
-        let height = max(54, rowStack.fittingSize.height + 16)
-        heightAnchor.constraint(equalToConstant: height).isActive = true
+        setAccessibilityRole(.button)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -497,5 +577,8 @@ final class SidebarWidgetPickerRowView: NSView {
         layer?.backgroundColor = hovering
             ? styleSheet.text.withAlphaComponent(0.07).cgColor
             : NSColor.clear.cgColor
+        layer?.borderColor = (hovering
+            ? styleSheet.text.withAlphaComponent(0.14)
+            : styleSheet.rule.withAlphaComponent(0.55)).cgColor
     }
 }
