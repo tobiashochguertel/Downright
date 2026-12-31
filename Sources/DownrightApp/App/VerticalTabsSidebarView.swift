@@ -278,6 +278,10 @@ final class VerticalTabsSidebarView: NSView {
     }
     var actionStripIsHiddenForTesting: Bool { actionStrip.isHidden }
     var collapseStrategyIDForTesting: String { collapseStrategy.id }
+    var resizeHandleIsHiddenForTesting: Bool { resizeHandle.isHidden }
+    var resizeHandleWindowFrameForTesting: NSRect? {
+        resizeHandle.window == nil ? nil : resizeHandle.convert(resizeHandle.bounds, to: nil)
+    }
     var documentListIsVisibleForTesting: Bool { !scrollView.isHidden }
     var documentScrollViewForTesting: NSScrollView { scrollView }
     var addWidgetButtonForTesting: NSButton { emptyState.addButton }
@@ -444,6 +448,11 @@ final class VerticalTabsSidebarView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.invalidateCursorRects(for: resizeHandle)
+    }
 
     override func layout() {
         let lane = isCollapsed
@@ -683,10 +692,14 @@ final class VerticalTabsSidebarView: NSView {
         rows.forEach { $0.isCollapsed = compactRows }
         scrollView.isHidden = isCollapsed && !collapseStrategy.showsDocuments
         actionStrip.isHidden = isCollapsed && !collapseStrategy.showsActionStrip
-        resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
+        // The collapse strategy describes the *collapsed* presentation:
+        // showsResizeHandle == false must hide the handle only while collapsed,
+        // never on an expanded sidebar that the reader is dragging.
+        resizeHandle.isHidden = isCollapsed && !collapseStrategy.showsResizeHandle
         separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
         widgetHost.isCollapsed = compactRows && collapseStrategy.showsWidgets
         widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
+        resizeHandle.window?.invalidateCursorRects(for: resizeHandle)
         updateEmptyStateVisibility()
     }
 

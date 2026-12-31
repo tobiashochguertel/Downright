@@ -12,6 +12,10 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Both vertical sidebars resize again.** The collapse strategy no longer
+  hides the resize handle on an expanded sidebar, so dragging the inner edge of
+  the primary or secondary sidebar resizes it live and persists its width.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and
