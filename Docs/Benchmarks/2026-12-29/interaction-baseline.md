@@ -97,14 +97,31 @@ every collapsed-flag change. The after path skips unchanged sheets and widget
 cards, rearranges the stack only when topology changes, and avoids the full
 window layout.
 
-**Live WindowServer GPU after-fix:** not captured. The login session was locked
-(`IOConsoleLocked = Yes`) for the after-fix run; with the display asleep the
-WindowServer did not composite window updates and `Device Utilization %`
-sampled `0` for all 100 samples even while `SidebarOpenPerformanceTests`
-toggled the sidebar, so that number is not a valid comparison to the 65%
-baseline and is left unverified rather than reported as an improvement. The
-in-process after-fix spans above and the 2107-test source gate are the
-measured evidence for this change.
+### Live WindowServer GPU after-fix
+
+The first after-fix attempt ran while the login session was locked
+(`IOConsoleLocked = Yes`); with the display asleep the WindowServer did not
+composite window updates and `Device Utilization %` sampled `0` for all 100
+samples, so it was discarded. After unlocking, the same isolated-install
+protocol was repeated with the installed Release build 979, an isolated
+support directory (`/tmp/downright-gpu-after2`), the same document and
+preferences, the window resized to the baseline's 1852 × 728 frame and four
+real `Left Sidebar` toolbar clicks through CGEvent.
+
+The machine was busy with other applications during this run, so ambient GPU
+load was 16–27%, unlike the 3.2% idle baseline. Sampling `Device Utilization %`
+every 0.1 s for 100 samples across the four toggles gave:
+
+| Sample | Baseline (idle) | After run 1 | After run 2 |
+| --- | --- | --- | --- |
+| Idle mean / peak | 3.2% / 11% | 16.3% / 21% | 16.4% / 19% |
+| Toggle mean / peak | 5.9% / 65% | 18.5% / 35% | 17.3% / 30% |
+| Peak added over idle peak | +54 pp | +14 pp | +11–14 pp |
+
+Peak GPU use added by toggling the sidebar dropped from **+54 percentage
+points above idle** to **+11–14 percentage points above idle**; the absolute
+peak fell from 65% to 30–35% even while background GPU load was ~16% higher
+than during the baseline.
 
 ### Widget height drag (20 documents, 17 outline rows)
 
