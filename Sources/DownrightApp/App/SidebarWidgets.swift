@@ -14,6 +14,22 @@ struct SidebarWidgetSetting: Codable, Equatable, Sendable {
     let id: String
     var enabled: Bool
     var position: VerticalTabsPosition
+    /// Optional reader-chosen widget body height in points. `nil` keeps the
+    /// widget's content-fitted height. Optional so settings files written
+    /// before height resizing decode unchanged.
+    var height: CGFloat? = nil
+
+    init(
+        id: String,
+        enabled: Bool,
+        position: VerticalTabsPosition,
+        height: CGFloat? = nil
+    ) {
+        self.id = id
+        self.enabled = enabled
+        self.position = position
+        self.height = height
+    }
 }
 
 /// The extension point for sidebar widgets.
@@ -172,6 +188,17 @@ enum SidebarWidgetPreferences {
         }
     }
 
+    static func settingHeight(
+        _ saved: [SidebarWidgetSetting],
+        id: String,
+        height: CGFloat,
+        registry: SidebarWidgetRegistry = .shared
+    ) -> [SidebarWidgetSetting] {
+        updating(saved, id: id, registry: registry) { setting in
+            setting.height = height
+        }
+    }
+
     static func moving(
         _ saved: [SidebarWidgetSetting],
         id: String,
@@ -286,6 +313,18 @@ final class SidebarWidgetHostView: NSStackView {
     func toggleCardSectionForTesting(_ id: String) {
         toggleCollapse(id)
     }
+    func cardBodyHeightForTesting(_ id: String) -> CGFloat? {
+        cards[id]?.bodyHeightForTesting
+    }
+    func cardResizeHandleWindowFrameForTesting(_ id: String) -> NSRect? {
+        cards[id]?.resizeHandleWindowFrameForTesting
+    }
+    func cardResizeHandleIsHiddenForTesting(_ id: String) -> Bool? {
+        cards[id]?.resizeHandleIsHiddenForTesting
+    }
+    func dragCardHeightForTesting(_ id: String, by delta: CGFloat, finished: Bool = true) {
+        cards[id]?.dragBodyHeightForTesting(by: delta, finished: finished)
+    }
     func performCardActionForTesting(_ id: String, _ action: SidebarWidgetCardAction) {
         cards[id]?.performOverflowActionForTesting(action)
     }
@@ -307,6 +346,7 @@ final class SidebarWidgetHostView: NSStackView {
         let sameDefinitionIDs = next.map(\.id) == activeDefinitions.map(\.id)
         if sameRegistry && sameDefinitionIDs {
             applyStyle()
+            applyHeights()
             refreshWidgets()
             onActiveWidgetsChange?()
             return
@@ -350,6 +390,28 @@ final class SidebarWidgetHostView: NSStackView {
     private func persist(_ updated: [SidebarWidgetSetting]) {
         Preferences.shared.update { $0.sidebarWidgets = updated }
         configure(settings: Preferences.shared.values.sidebarWidgets, side: side, registry: registry)
+    }
+
+    private func updateWidgetHeight(id: String, height: CGFloat, persist: Bool) {
+        let clamped = SidebarWidgetCardView.clampedBodyHeight(height)
+        if let index = settings.firstIndex(where: { $0.id == id }) {
+            settings[index].height = clamped
+        }
+        cards[id]?.setPreferredBodyHeight(clamped)
+        invalidateIntrinsicContentSize()
+        guard persist else { return }
+        let updated = SidebarWidgetPreferences.settingHeight(
+            settings, id: id, height: clamped, registry: registry
+        )
+        Preferences.shared.update { $0.sidebarWidgets = updated }
+        configure(settings: Preferences.shared.values.sidebarWidgets, side: side, registry: registry)
+    }
+
+    private func applyHeights() {
+        for (id, card) in cards {
+            card.setPreferredBodyHeight(settings.first { $0.id == id }?.height)
+        }
+        invalidateIntrinsicContentSize()
     }
 
     /// Builds the widget picker for this host's registry and current side.
@@ -445,11 +507,17 @@ final class SidebarWidgetHostView: NSStackView {
                     widget: widget,
                     styleSheet: styleSheet,
                     isCollapsed: collapsedWidgetIDs.contains(definition.id),
+                    preferredHeight: settings.first { $0.id == definition.id }?.height,
                     canMoveUp: index > 0,
                     canMoveDown: index < activeDefinitions.count - 1,
                     onToggleCollapse: { [weak self] in self?.toggleCollapse(definition.id) },
                     onAction: { [weak self] action, anchor in
                         self?.perform(action, id: definition.id, anchor: anchor)
+                    },
+                    onHeightChange: { [weak self] height, finished in
+                        self?.updateWidgetHeight(
+                            id: definition.id, height: height, persist: finished
+                        )
                     }
                 )
                 cards[definition.id] = card
@@ -729,11 +797,22 @@ final class SidebarWidgetCardView: NSView {
         didSet { applyStyle() }
     }
 
+    static let minimumBodyHeight: CGFloat = 64
+    static let maximumBodyHeight: CGFloat = 420
+    static func clampedBodyHeight(_ height: CGFloat) -> CGFloat {
+        guard height.isFinite else { return minimumBodyHeight }
+        return min(maximumBodyHeight, max(minimumBodyHeight, height))
+    }
+
     let widget: SidebarWidget
     private let header: SidebarWidgetSectionHeaderView
     private let bodyContainer = NSView()
+    private let resizeHandle = SidebarWidgetHeightHandle()
     private let separator = NSView()
     private var isSectionCollapsed: Bool
+    private var bodyHeightConstraint: NSLayoutConstraint?
+    private(set) var preferredBodyHeight: CGFloat?
+    private let onHeightChange: (CGFloat, Bool) -> Void
 
     var titleForTesting: String { header.titleForTesting }
     var titleColorForTesting: NSColor? { header.titleColorForTesting }
@@ -742,17 +821,25 @@ final class SidebarWidgetCardView: NSView {
     var headerIsVisibleForTesting: Bool { !header.isHidden }
     var overflowMenuTitlesForTesting: [String] { header.overflowMenuTitlesForTesting }
     var overflowMenuEnabledStatesForTesting: [Bool] { header.overflowMenuEnabledStatesForTesting }
+    var bodyHeightForTesting: CGFloat { bodyContainer.frame.height }
+    var resizeHandleIsHiddenForTesting: Bool { resizeHandle.isHidden }
+    var resizeHandleWindowFrameForTesting: NSRect? {
+        resizeHandle.window == nil ? nil : resizeHandle.convert(resizeHandle.bounds, to: nil)
+    }
 
     init(
         definition: SidebarWidgetDefinition,
         widget: SidebarWidget,
         styleSheet: StyleSheet,
         isCollapsed: Bool,
+        preferredHeight: CGFloat? = nil,
         canMoveUp: Bool,
         canMoveDown: Bool,
         onToggleCollapse: @escaping () -> Void,
-        onAction: @escaping (SidebarWidgetCardAction, NSView) -> Void
+        onAction: @escaping (SidebarWidgetCardAction, NSView) -> Void,
+        onHeightChange: @escaping (CGFloat, Bool) -> Void = { _, _ in }
     ) {
+        self.onHeightChange = onHeightChange
         self.styleSheet = styleSheet
         self.widget = widget
         self.isSectionCollapsed = isCollapsed
@@ -768,10 +855,10 @@ final class SidebarWidgetCardView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
 
-        let stack = NSStackView(views: [header, bodyContainer, separator])
+        let stack = NSStackView(views: [header, bodyContainer, resizeHandle, separator])
         stack.orientation = .vertical
         // Vertical stacks need a valid alignment; width is pinned explicitly
-        // below so header, body and separator always span the card.
+        // below so header, body, handle and separator always span the card.
         stack.alignment = .leading
         stack.spacing = 0
         stack.detachesHiddenViews = true
@@ -784,6 +871,25 @@ final class SidebarWidgetCardView: NSView {
         bodyContainer.addSubview(widgetView)
         bodyContainer.isHidden = isCollapsed
 
+        resizeHandle.translatesAutoresizingMaskIntoConstraints = false
+        resizeHandle.isHidden = isCollapsed
+        resizeHandle.styleSheet = styleSheet
+        resizeHandle.setAccessibilityLabel(L10n.tr("Resize widget height"))
+        resizeHandle.setAccessibilityHelp(L10n.tr("Drag up or down to change this widget's height"))
+        resizeHandle.currentHeight = { [weak self] in
+            guard let self else { return Self.minimumBodyHeight }
+            if let height = self.preferredBodyHeight { return height }
+            return max(Self.minimumBodyHeight, self.bodyContainer.frame.height)
+        }
+        resizeHandle.onResize = { [weak self] height in
+            self?.applyHeightDuringDrag(height)
+        }
+        resizeHandle.onResizeEnded = { [weak self] height in
+            guard let self else { return }
+            self.applyHeightDuringDrag(height)
+            self.onHeightChange(Self.clampedBodyHeight(height), true)
+        }
+
         separator.wantsLayer = true
         separator.translatesAutoresizingMaskIntoConstraints = false
         separator.heightAnchor.constraint(equalToConstant: 1).isActive = true
@@ -795,6 +901,8 @@ final class SidebarWidgetCardView: NSView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             header.widthAnchor.constraint(equalTo: stack.widthAnchor),
             bodyContainer.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            resizeHandle.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            resizeHandle.heightAnchor.constraint(equalToConstant: 6),
             separator.widthAnchor.constraint(equalTo: stack.widthAnchor),
             header.heightAnchor.constraint(equalToConstant: 28),
 
@@ -804,6 +912,7 @@ final class SidebarWidgetCardView: NSView {
             widgetView.bottomAnchor.constraint(equalTo: bodyContainer.bottomAnchor, constant: -8),
         ])
 
+        setPreferredBodyHeight(preferredHeight)
         setAccessibilityRole(.group)
         setAccessibilityLabel(definition.title)
         applyStyle()
@@ -814,7 +923,49 @@ final class SidebarWidgetCardView: NSView {
     func setSectionCollapsed(_ collapsed: Bool) {
         isSectionCollapsed = collapsed
         bodyContainer.isHidden = collapsed
+        resizeHandle.isHidden = collapsed
         header.setCollapsed(collapsed)
+    }
+
+    func setPreferredBodyHeight(_ height: CGFloat?) {
+        let clamped = height.map(Self.clampedBodyHeight)
+        preferredBodyHeight = clamped
+        if let clamped {
+            if let constraint = bodyHeightConstraint {
+                constraint.constant = clamped
+                constraint.isActive = true
+            } else {
+                let constraint = bodyContainer.heightAnchor.constraint(equalToConstant: clamped)
+                constraint.isActive = true
+                bodyHeightConstraint = constraint
+            }
+        } else {
+            bodyHeightConstraint?.isActive = false
+            bodyHeightConstraint = nil
+        }
+        needsLayout = true
+        superview?.needsLayout = true
+        invalidateIntrinsicContentSize()
+    }
+
+    private func applyHeightDuringDrag(_ height: CGFloat) {
+        let clamped = Self.clampedBodyHeight(height)
+        preferredBodyHeight = clamped
+        if let constraint = bodyHeightConstraint {
+            constraint.constant = clamped
+        } else {
+            let constraint = bodyContainer.heightAnchor.constraint(equalToConstant: clamped)
+            constraint.isActive = true
+            bodyHeightConstraint = constraint
+        }
+        needsLayout = true
+        superview?.needsLayout = true
+        superview?.superview?.needsLayout = true
+        invalidateIntrinsicContentSize()
+    }
+
+    func dragBodyHeightForTesting(by delta: CGFloat, finished: Bool = true) {
+        resizeHandle.dragForTesting(by: delta, finished: finished)
     }
 
     func performOverflowActionForTesting(_ action: SidebarWidgetCardAction) {
@@ -823,9 +974,74 @@ final class SidebarWidgetCardView: NSView {
 
     private func applyStyle() {
         header.styleSheet = styleSheet
+        resizeHandle.styleSheet = styleSheet
         separator.layer?.backgroundColor = styleSheet.rule.cgColor
         widget.applyStyleSheet(styleSheet)
     }
+}
+
+/// The bottom-edge grab strip for resizing a widget card vertically.
+@MainActor
+final class SidebarWidgetHeightHandle: NSView {
+    var currentHeight: () -> CGFloat = { SidebarWidgetCardView.minimumBodyHeight }
+    var onResize: ((CGFloat) -> Void)?
+    var onResizeEnded: ((CGFloat) -> Void)?
+    var styleSheet: StyleSheet? {
+        didSet { applyStyle() }
+    }
+
+    private var startY: CGFloat = 0
+    private var startHeight: CGFloat = SidebarWidgetCardView.minimumBodyHeight
+    private var latestHeight: CGFloat = SidebarWidgetCardView.minimumBodyHeight
+
+    override var isFlipped: Bool { false }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .resizeUpDown)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        startY = event.locationInWindow.y
+        startHeight = currentHeight()
+        latestHeight = startHeight
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        // Window coordinates grow upward; dragging the bottom edge down means
+        // a smaller window y and therefore a taller widget body.
+        let delta = startY - event.locationInWindow.y
+        latestHeight = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
+        onResize?(latestHeight)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if event.locationInWindow.y != startY {
+            let delta = startY - event.locationInWindow.y
+            latestHeight = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
+            onResize?(latestHeight)
+        }
+        onResizeEnded?(latestHeight)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    private func applyStyle() {
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+    }
+
+#if DEBUG
+    func dragForTesting(by delta: CGFloat, finished: Bool) {
+        latestHeight = SidebarWidgetCardView.clampedBodyHeight(currentHeight() + delta)
+        onResize?(latestHeight)
+        if finished { onResizeEnded?(latestHeight) }
+    }
+#endif
 }
 
 @MainActor
@@ -889,10 +1105,14 @@ final class DocumentStatsWidget: SidebarWidget {
         detailLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         stack.orientation = .vertical
-        stack.alignment = .width
+        stack.alignment = .leading
         stack.spacing = 2
         stack.addArrangedSubview(titleLabel)
         stack.addArrangedSubview(detailLabel)
+        NSLayoutConstraint.activate([
+            titleLabel.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+            detailLabel.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+        ])
         widgetView = stack
         widgetView.translatesAutoresizingMaskIntoConstraints = false
         widgetView.setAccessibilityElement(true)
