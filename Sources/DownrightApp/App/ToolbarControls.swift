@@ -1148,6 +1148,8 @@ class ToolbarInteractiveButton: NSButton {
         refreshInteractionFeedback(animated: true)
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func mouseDown(with event: NSEvent) {
         setPressedFeedback(true)
         defer { setPressedFeedback(false) }

@@ -653,132 +653,50 @@ final class FindBarView: NSView {
     /// glass can stretch like one body; readable content arrives only once
     /// that body is close to its final width, avoiding the rubber-type look
     /// produced by scaling a populated search field from the toolbar lens.
+    var contentIsImmediatelyVisibleForTesting: Bool {
+        rows.alphaValue >= 0.99 && layer?.mask == nil
+    }
+
     func prepareForLiquidEntrance() {
         entranceGeneration &+= 1
         layer?.removeAnimation(forKey: "find-liquid-presence")
         layer?.mask = nil
         rows.wantsLayer = true
         rows.layer?.removeAnimation(forKey: "find-content-arrival")
-        rows.alphaValue = 0
-        rows.layer?.setAffineTransform(CGAffineTransform(translationX: 0, y: -2))
+        rows.alphaValue = 1
+        rows.layer?.setAffineTransform(.identity)
     }
 
     /// Reveals the real glass body from a compact lens near the toolbar's Find
     /// control. This changes the surface topology instead of scaling a finished
     /// search field, so the opening reads as liquid while text stays crisp.
     func playLiquidEntrance(fromWindowPoint source: NSPoint?) {
+        _ = source
         layoutSubtreeIfNeeded()
-        guard !styleSheet.reduceMotion, window != nil, bounds.width > 1, bounds.height > 1,
-              let layer
-        else {
-            self.layer?.mask = nil
-            playLiquidEntranceContent()
-            return
-        }
-
-        let seedX = source.map { convert($0, from: nil).x } ?? bounds.maxX
-        let clampedX = min(bounds.maxX - 17, max(bounds.minX + 17, seedX))
-        let start = liquidEntranceRect(
-            width: 34,
-            height: min(34, bounds.height),
-            centerX: clampedX
-        )
-        let firstPour = liquidEntranceRect(
-            width: bounds.width * 0.42,
-            height: bounds.height * 0.82,
-            centerX: bounds.maxX - bounds.width * 0.21
-        )
-        let overshoot = bounds.insetBy(dx: -2.5, dy: 1)
-        let paths = [
-            PanelMetrics.continuousRoundedPath(rect: start, radius: start.height / 2),
-            PanelMetrics.continuousRoundedPath(rect: firstPour, radius: firstPour.height / 2),
-            PanelMetrics.continuousRoundedPath(
-                rect: overshoot,
-                radius: PanelMetrics.chromePillRadius + 1
-            ),
-            PanelMetrics.continuousRoundedPath(
-                rect: bounds,
-                radius: PanelMetrics.chromePillRadius
-            ),
-        ]
-        entranceMask.frame = bounds
-        entranceMask.fillColor = NSColor.black.cgColor
-        entranceMask.path = paths.last
-        entranceMask.actions = ["path": NSNull(), "frame": NSNull()]
-        layer.mask = entranceMask
-
-        let reveal = CAKeyframeAnimation(keyPath: "path")
-        reveal.values = paths
-        reveal.keyTimes = [0, 0.46, 0.82, 1]
-        reveal.timingFunctions = [
-            Motion.timing(.structural),
-            Motion.timing(.structural),
-            Motion.timing(.decelerate),
-        ]
-        let presence = CAKeyframeAnimation(keyPath: "opacity")
-        presence.values = [0.62, 0.94, 1]
-        presence.keyTimes = [0, 0.58, 1]
-        presence.timingFunctions = [Motion.timing(.easeOut), Motion.timing(.decelerate)]
-        let group = CAAnimationGroup()
-        group.animations = [reveal, presence]
-        group.duration = Motion.liquidSettle
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            self?.layer?.mask = nil
-        }
-        layer.add(group, forKey: "find-liquid-presence")
-        CATransaction.commit()
+        layer?.mask = nil
+        layer?.removeAnimation(forKey: "find-liquid-presence")
         playLiquidEntranceContent()
-    }
-
-    private func liquidEntranceRect(
-        width: CGFloat,
-        height: CGFloat,
-        centerX: CGFloat
-    ) -> NSRect {
-        let width = min(bounds.width, max(1, width))
-        let height = min(bounds.height, max(1, height))
-        let originX = min(bounds.maxX - width, max(bounds.minX, centerX - width / 2))
-        return NSRect(
-            x: originX,
-            y: bounds.midY - height / 2,
-            width: width,
-            height: height
-        )
     }
 
     func playLiquidEntranceContent() {
         let generation = entranceGeneration
-        guard !styleSheet.reduceMotion, window != nil, let layer = rows.layer else {
-            rows.alphaValue = 1
-            rows.layer?.setAffineTransform(.identity)
-            return
-        }
-
-        let opacity = CAKeyframeAnimation(keyPath: "opacity")
-        opacity.values = [0, 0.72, 1]
-        opacity.keyTimes = [0, 0.58, 1]
-        let transform = CAKeyframeAnimation(keyPath: "transform")
-        transform.values = [
-            CATransform3DMakeTranslation(0, -2, 0),
-            CATransform3DMakeTranslation(0, 0.5, 0),
-            CATransform3DIdentity,
-        ]
-        transform.keyTimes = [0, 0.72, 1]
-        let group = CAAnimationGroup()
-        group.animations = [opacity, transform]
-        group.duration = Motion.standard
-        group.beginTime = CACurrentMediaTime() + Motion.floatingContentRevealLead
-        group.fillMode = .backwards
-        group.timingFunction = Motion.timing(.decelerate)
+        rows.layer?.removeAnimation(forKey: "find-content-arrival")
+        rows.alphaValue = 1
+        rows.layer?.setAffineTransform(.identity)
+        guard !styleSheet.reduceMotion, window != nil, let layer else { return }
+        // One compositor-only presence fade: the controls are visible and
+        // focusable on frame one, without a delayed content reveal or mask.
+        let presence = CABasicAnimation(keyPath: "opacity")
+        presence.fromValue = 0.88
+        presence.toValue = 1
+        presence.duration = Motion.quick
+        presence.timingFunction = Motion.timing(.easeOut)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             guard let self, self.entranceGeneration == generation else { return }
-            self.rows.layer?.removeAnimation(forKey: "find-content-arrival")
+            layer.removeAnimation(forKey: "find-liquid-presence")
         }
-        rows.alphaValue = 1
-        layer.setAffineTransform(.identity)
-        layer.add(group, forKey: "find-content-arrival")
+        layer.add(presence, forKey: "find-liquid-presence")
         CATransaction.commit()
     }
 
