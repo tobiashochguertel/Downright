@@ -682,6 +682,7 @@ enum ToolbarPresentationPalette {
 final class ToolbarPresentationControl: Motion.SpringSurfaceView {
     var styleSheet: StyleSheet = .current {
         didSet {
+            guard styleSheet != oldValue else { return }
             glass.styleSheet = styleSheet
             documentButton.styleSheet = styleSheet
             sourceButton.styleSheet = styleSheet
@@ -1072,7 +1073,12 @@ final class ToolbarPresentationControl: Motion.SpringSurfaceView {
 /// sync across the mode rail and trailing menu.
 @MainActor
 class ToolbarInteractiveButton: NSButton {
-    var styleSheet: StyleSheet = .current { didSet { styleSheetDidChange() } }
+    var styleSheet: StyleSheet = .current {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            styleSheetDidChange()
+        }
+    }
     func styleSheetDidChange() {}
     var feedbackInsetX: CGFloat = 5
     var feedbackInsetY: CGFloat = 3

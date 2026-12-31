@@ -13,7 +13,7 @@ import MarkdownCore
 /// `theme` or `revision` after construction does not recompute anything —
 /// build a new `StyleSheet` instead.  `revision` is what fragment caches
 /// compare against (§11.2), so a stale sheet is detectable rather than silent.
-public struct StyleSheet {
+public struct StyleSheet: Equatable {
     public var theme: Theme
     public var revision: Int
     /// The concrete appearance used to snapshot every dynamic colour below.
@@ -736,6 +736,57 @@ public struct StyleSheet {
             .diffRemoved: resolver.resolve(code.diffRemoved),
             .diffHeader: resolver.resolve(code.diffHeader),
         ]
+    }
+}
+
+extension StyleSheet {
+    /// Value equality lets windows skip reapplying an identical sheet. Without
+    /// it every preference notification reassigns every themed view, and the
+    /// document restyles its whole attributed buffer for no visible change.
+    public static func == (lhs: StyleSheet, rhs: StyleSheet) -> Bool {
+        lhs.theme == rhs.theme
+            && lhs.revision == rhs.revision
+            && lhs.appearance.name == rhs.appearance.name
+            && lhs.body == rhs.body
+            && lhs.headings == rhs.headings
+            && lhs.mono == rhs.mono
+            && lhs.inlineCodeMono == rhs.inlineCodeMono
+            && lhs.emphasis == rhs.emphasis
+            && lhs.baselineGrid == rhs.baselineGrid
+            && lhs.lineHeight == rhs.lineHeight
+            && lhs.averageCharacterWidth == rhs.averageCharacterWidth
+            && lhs.measureWidth == rhs.measureWidth
+            && lhs.mathPointSize == rhs.mathPointSize
+            && lhs.background == rhs.background
+            && lhs.surface == rhs.surface
+            && lhs.text == rhs.text
+            && lhs.textSecondary == rhs.textSecondary
+            && lhs.textFaint == rhs.textFaint
+            && lhs.marker == rhs.marker
+            && lhs.accent == rhs.accent
+            && lhs.link == rhs.link
+            && lhs.rule == rhs.rule
+            && lhs.codeBackground == rhs.codeBackground
+            && lhs.inlineCodeBackground == rhs.inlineCodeBackground
+            && lhs.codeRule == rhs.codeRule
+            && lhs.inlineCodeBorders == rhs.inlineCodeBorders
+            && lhs.inlineCodeBackgroundEnabled == rhs.inlineCodeBackgroundEnabled
+            && lhs.inlineCodeBackgroundOverride == rhs.inlineCodeBackgroundOverride
+            && lhs.railTick == rhs.railTick
+            && lhs.railTickCurrent == rhs.railTickCurrent
+            && lhs.quoteRule == rhs.quoteRule
+            && lhs.pathMissing == rhs.pathMissing
+            && lhs.searchHit == rhs.searchHit
+            && lhs.searchHitCurrent == rhs.searchHitCurrent
+            && lhs.selection == rhs.selection
+            && lhs.startActionAccent == rhs.startActionAccent
+            && lhs.headingColors == rhs.headingColors
+            && lhs.calloutColors == rhs.calloutColors
+            && lhs.changeColors == rhs.changeColors
+            && lhs.codeColors == rhs.codeColors
+            && lhs.reduceMotion == rhs.reduceMotion
+            && lhs.increaseContrast == rhs.increaseContrast
+            && lhs.reduceTransparency == rhs.reduceTransparency
     }
 }
 
