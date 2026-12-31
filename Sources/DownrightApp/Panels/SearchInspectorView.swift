@@ -9,8 +9,10 @@ final class SearchInspectorView: NSView {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             backdrop.styleSheet = styleSheet
             findBar.styleSheet = styleSheet
+            (results as? StyleSheetThemed)?.styleSheet = styleSheet
             guidance.textColor = styleSheet.textFaint
         }
     }
@@ -103,6 +105,7 @@ final class SearchInspectorView: NSView {
         results = view
         guidance.isHidden = view != nil
         guard let view else { return }
+        (view as? StyleSheetThemed)?.styleSheet = styleSheet
         view.translatesAutoresizingMaskIntoConstraints = false
         resultHost.addSubview(view)
         NSLayoutConstraint.activate([

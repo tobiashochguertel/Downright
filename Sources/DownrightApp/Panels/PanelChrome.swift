@@ -283,10 +283,20 @@ enum RelativeTime {
 /// than set on a layer so a dynamic
 /// `NSColor` re-resolves when the effective appearance changes.
 final class PanelBackdrop: NSView {
-    var styleSheet: StyleSheet { didSet { applyStyle() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
+    }
     /// Optional opaque replacement used when Reduce Transparency is on. It
     /// keeps an accessibility-safe panel visually distinct from the page.
-    var opaqueSurfaceColor: NSColor? { didSet { applyStyle() } }
+    var opaqueSurfaceColor: NSColor? {
+        didSet {
+            guard !Self.sameColor(opaqueSurfaceColor, oldValue) else { return }
+            applyStyle()
+        }
+    }
     /// When true, draws the theme's `surface` colour instead of the material —
     /// for panels that must read as a distinct card against the page rather
     /// than chrome that dissolves into it (§11.4).
@@ -359,7 +369,16 @@ final class PanelBackdrop: NSView {
     /// state in the middle of AppKit's layout pass.
     private var isInsideDetachedGlass = false
 
+    private static func sameColor(_ lhs: NSColor?, _ rhs: NSColor?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case let (lhs?, rhs?): return lhs.isEqual(rhs)
+        default: return false
+        }
+    }
+
     private func applyStyle() {
+        effect.appearance = styleSheet.appearance
         let hidden = prefersOpaque || usesSurfaceFill || isInsideDetachedGlass
         // A hidden NSVisualEffectView can still participate in the window's
         // compositor on macOS 26. Remove the child entirely while the parent
@@ -1016,7 +1035,12 @@ class MessageBarView: NSView {
 @MainActor
 final class PanelSegmentedControl: NSView {
     private let items: [String]
-    var styleSheet: StyleSheet { didSet { applyStyle() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
+    }
     private(set) var selectedIndex: Int
     var onChange: ((Int) -> Void)?
 
@@ -1172,6 +1196,8 @@ final class PanelSegmentedControl: NSView {
         CATransaction.commit()
     }
 
+    var segmentTextColorsForTesting: [CGColor] { textLayers.compactMap(\.foregroundColor) }
+
     private func applySelectionColors() {
         for (index, textLayer) in textLayers.enumerated() {
             let selected = index == selectedIndex
@@ -1179,22 +1205,29 @@ final class PanelSegmentedControl: NSView {
                 ? Self.labelFont
                 : PanelFont.system(11.5, weight: .medium)) as CTFont
             textLayer.fontSize = Self.labelFont.pointSize
-            let alpha: CGFloat = disabledIndices.contains(index)
-                ? (styleSheet.increaseContrast ? 0.45 : 0.30)
-                : (selected ? 1 : dimmedAlpha(for: index))
-            textLayer.foregroundColor = color(forSegment: index, selected: selected)
-                .withAlphaComponent(alpha).cgColor
+            let disabled = disabledIndices.contains(index)
+            let hovered = isPointerInside && hoveredIndex == index
+            textLayer.foregroundColor = Self.labelColor(
+                styleSheet: styleSheet,
+                selected: selected,
+                hovered: hovered,
+                disabled: disabled
+            ).cgColor
         }
     }
 
-    private func color(forSegment index: Int, selected: Bool) -> NSColor {
-        selected ? styleSheet.text : styleSheet.textSecondary
-    }
-
-    private func dimmedAlpha(for index: Int) -> CGFloat {
-        let contrast = styleSheet.increaseContrast
-        if isPointerInside, hoveredIndex == index { return contrast ? 0.92 : 0.78 }
-        return contrast ? 0.82 : 0.62
+    /// Enabled labels use opaque theme tokens so the translucent material
+    /// cannot drag them below the 4.5:1 body floor. Disabled labels keep the
+    /// faint token, still above 3:1 against the panel in both themes.
+    static func labelColor(
+        styleSheet: StyleSheet,
+        selected: Bool,
+        hovered: Bool,
+        disabled: Bool
+    ) -> NSColor {
+        if disabled { return styleSheet.textFaint }
+        if selected || hovered { return styleSheet.text }
+        return styleSheet.textSecondary
     }
 
     private func applyStyle() {
@@ -1974,9 +2007,21 @@ final class PanelEmptyStateView: NSView {
     private let symbolView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(wrappingLabelWithString: "")
+    private var configuredSymbol = "checklist"
+    private var configuredTitle = ""
+    private var configuredSubtitle = ""
+    private var hasConfiguration = false
 
     var title: String { titleLabel.stringValue }
     var subtitle: String { subtitleLabel.stringValue }
+    var titleColorForTesting: NSColor? { titleLabel.textColor }
+    var subtitleColorForTesting: NSColor? { subtitleLabel.textColor }
+    var styleSheet: StyleSheet = .current {
+        didSet {
+            guard styleSheet != oldValue, hasConfiguration else { return }
+            applyConfiguration()
+        }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -2039,6 +2084,15 @@ final class PanelEmptyStateView: NSView {
     }
 
     func configure(symbol: String, title: String, subtitle: String, styleSheet: StyleSheet) {
+        configuredSymbol = symbol
+        configuredTitle = title
+        configuredSubtitle = subtitle
+        hasConfiguration = true
+        self.styleSheet = styleSheet
+        applyConfiguration()
+    }
+
+    private func applyConfiguration() {
         let contrast = styleSheet.increaseContrast
         // A neutral well, not an accent wash: an empty state is the *absence*
         // of content, and the theme's loudest colour made it read as an alert
@@ -2048,17 +2102,21 @@ final class PanelEmptyStateView: NSView {
         discLayer.opacity = 1
 
         symbolView.image = NSImage(
-            systemSymbolName: symbol,
-            accessibilityDescription: title
+            systemSymbolName: configuredSymbol,
+            accessibilityDescription: configuredTitle
         )?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 17, weight: .medium))
         symbolView.contentTintColor = styleSheet.textSecondary
 
-        titleLabel.stringValue = title
+        titleLabel.stringValue = configuredTitle
         titleLabel.textColor = styleSheet.text
-        subtitleLabel.stringValue = subtitle
+        subtitleLabel.stringValue = configuredSubtitle
         subtitleLabel.textColor = styleSheet.textSecondary
         setAccessibilityRole(.group)
-        setAccessibilityLabel(subtitle.isEmpty ? title : "\(title): \(subtitle)")
+        setAccessibilityLabel(
+            configuredSubtitle.isEmpty
+                ? configuredTitle
+                : "\(configuredTitle): \(configuredSubtitle)"
+        )
     }
 
     /// Centre the state over `list` and hide it.  Every panel installs it the

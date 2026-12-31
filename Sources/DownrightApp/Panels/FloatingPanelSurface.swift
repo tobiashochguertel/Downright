@@ -88,11 +88,22 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
+            let appearance = ChromeGlass.materialAppearance(styleSheet)
+            self.appearance = appearance
+            content.appearance = appearance
+            fallback.appearance = appearance
+            window?.appearance = appearance
+            glassLayoutContent?.appearance = appearance
             fallback.styleSheet = styleSheet
             fallback.opaqueSurfaceColor = Self.opaqueFallbackColor(styleSheet)
-            if let host = content as? InspectorHostView { host.styleSheet = styleSheet }
+            fallback.veilAlpha = Self.panelWashAlpha(styleSheet)
+            if let host = content as? InspectorHostView {
+                host.styleSheet = styleSheet
+            } else if let themed = content as? StyleSheetThemed {
+                themed.styleSheet = styleSheet
+            }
             updateMaterial()
-            applySurfaceStyle()
         }
     }
 
@@ -147,6 +158,10 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func finishInit() {
+        let appearance = ChromeGlass.materialAppearance(styleSheet)
+        self.appearance = appearance
+        content.appearance = appearance
+        fallback.appearance = appearance
         wantsLayer = true
         layer?.shadowColor = NSColor.black.cgColor
         layer?.shadowRadius = 24
@@ -638,7 +653,7 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
     /// keep the rim and lensing from reading as a flat card; Increase
     /// Contrast closes that too.
     static func panelWashAlpha(_ styleSheet: StyleSheet) -> CGFloat {
-        styleSheet.increaseContrast ? 0.99 : 0.95
+        styleSheet.increaseContrast ? 1 : 0.99
     }
 
     static func panelWashColor(_ styleSheet: StyleSheet) -> NSColor {
@@ -672,13 +687,23 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
             mountContentOnSelf()
         case (true, true):
             if #available(macOS 26.0, *) {
-                glassEffect?.appearance = ChromeGlass.materialAppearance(styleSheet)
-                glassEffect?.tintColor = nil
-                glassEffect?.alphaValue = Self.glassMaterialAlpha(styleSheet)
-                glassLayoutContent?.layer?.backgroundColor = Self.clearGlassDimmingColor(styleSheet).cgColor
+                applyGlassMaterialProperties()
             }
         }
         applySurfaceStyle()
+    }
+
+    @available(macOS 26.0, *)
+    private func applyGlassMaterialProperties() {
+        let appearance = ChromeGlass.materialAppearance(styleSheet)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glassEffect?.appearance = appearance
+        glassEffect?.tintColor = nil
+        glassEffect?.alphaValue = Self.glassMaterialAlpha(styleSheet)
+        glassLayoutContent?.appearance = appearance
+        glassLayoutContent?.layer?.backgroundColor = Self.clearGlassDimmingColor(styleSheet).cgColor
+        CATransaction.commit()
     }
 
     /// AppKit requires controls to be the glass view's `contentView`; a sibling
@@ -710,6 +735,7 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
 
         content.removeFromSuperview()
         let layoutContent = NSView(frame: bounds)
+        layoutContent.appearance = ChromeGlass.materialAppearance(styleSheet)
         layoutContent.wantsLayer = true
         layoutContent.layer?.backgroundColor = Self.clearGlassDimmingColor(styleSheet).cgColor
         layoutContent.clipsToBounds = true
@@ -728,16 +754,21 @@ final class FloatingPanelSurface: Motion.SpringSurfaceView {
     /// material identity continuous; this refresh changes properties only.
     func refreshGlassAfterWindowAttach() {
         guard usesGlass, #available(macOS 26.0, *) else { return }
-        glassEffect?.appearance = ChromeGlass.materialAppearance(styleSheet)
-        glassEffect?.tintColor = nil
-        glassEffect?.alphaValue = Self.glassMaterialAlpha(styleSheet)
-        glassLayoutContent?.layer?.backgroundColor = Self.clearGlassDimmingColor(styleSheet).cgColor
+        applyGlassMaterialProperties()
         applySurfaceStyle()
     }
 
     var glassIdentityForTesting: ObjectIdentifier? {
         glass.map(ObjectIdentifier.init)
     }
+    var dimmingAlphaForTesting: CGFloat? {
+        glassLayoutContent?.layer?.backgroundColor?.alpha
+            ?? fallback.layer?.backgroundColor?.alpha
+    }
+    var dimmingColorForTesting: CGColor? {
+        glassLayoutContent?.layer?.backgroundColor ?? fallback.layer?.backgroundColor
+    }
+    var childWindowAppearanceForTesting: NSAppearance? { window?.appearance }
     var glassAlphaForTesting: CGFloat? { glass?.alphaValue }
     var usesClearNativeGlassForTesting: Bool {
         guard #available(macOS 26.0, *) else { return false }

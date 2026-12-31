@@ -55,6 +55,7 @@ public final class DensityGutterView: Motion.SpringSurfaceView {
 
     public var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             preview.styleSheet = styleSheet
             outline.styleSheet = styleSheet
             updateMarkLayers(animated: false)

@@ -31,7 +31,11 @@ final class TrustPromptView: NSView, PanelSurface, FloatingContentMeasuring {
     }
 
     var styleSheet: StyleSheet {
-        didSet { backdrop.styleSheet = styleSheet; applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            applyStyle()
+        }
     }
 
     var preferredWidth: CGFloat { PanelMetrics.detailWidth }

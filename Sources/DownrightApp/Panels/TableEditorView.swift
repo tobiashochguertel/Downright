@@ -16,7 +16,13 @@ final class TableEditorView: NSView, PanelSurface, NSTableViewDataSource, NSTabl
     let sourceRevision: MarkdownParseRevision
 
     var preferredWidth: CGFloat { PanelMetrics.wideWidth }
-    var styleSheet: StyleSheet { didSet { backdrop.styleSheet = styleSheet; applyStyle() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            applyStyle()
+        }
+    }
 
     private let backdrop: PanelBackdrop
     private let titleLabel = NSTextField(labelWithString: L10n.tr("Table"))

@@ -218,7 +218,11 @@ inline-code background toggle and colour override, and reader-profile motion).
 settings, compare/setup/start/update windows, notices and inspector panels all
 resolve their sheet through `AppTheme`. A preference or theme change must flow
 through `ThemeStore` observation or `applyStyleSheet()` and reapply colours to
-existing controls, never only at construction time.
+existing controls, never only at construction time. `InspectorHostView` and
+`FloatingPanelSurface` push a changed sheet into their existing content via the
+`StyleSheetThemed` protocol and propagate the resolved appearance to the
+floating child window; views must not overwrite an assigned sheet with
+`StyleSheet.current` from `viewDidChangeEffectiveAppearance()`.
 
 `Preferences.Values.appearanceMode` is the single System / Light / Dark choice
 driving the theme slot and window appearance; `followsSystemAppearance` remains

@@ -238,6 +238,7 @@ public final class MarkdownTextView: NSTextView {
 
     public var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             guard preparePresentationRefresh() else { return }
             let anchor = captureViewportAnchor()
             synchronizeStyleSheet()

@@ -745,7 +745,6 @@ extension StyleSheet {
     /// document restyles its whole attributed buffer for no visible change.
     public static func == (lhs: StyleSheet, rhs: StyleSheet) -> Bool {
         lhs.theme == rhs.theme
-            && lhs.revision == rhs.revision
             && lhs.appearance.name == rhs.appearance.name
             && lhs.body == rhs.body
             && lhs.headings == rhs.headings

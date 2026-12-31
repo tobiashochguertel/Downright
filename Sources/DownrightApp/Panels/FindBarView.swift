@@ -107,6 +107,7 @@ final class FindBarView: NSView {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             backdrop.styleSheet = styleSheet
             glass?.styleSheet = styleSheet
             applyStyle()

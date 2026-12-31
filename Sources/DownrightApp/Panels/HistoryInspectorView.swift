@@ -15,6 +15,8 @@ final class HistoryInspectorView: NSView {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
             timeline.styleSheet = styleSheet
             applyStyle()
         }

@@ -722,6 +722,9 @@ final class ToolbarPresentationControl: Motion.SpringSurfaceView {
     var segmentTitles: [String] {
         [documentButton.displayTitle, sourceButton.displayTitle]
     }
+    func modeTitleColorForTesting(segment: Int) -> NSColor? {
+        (segment == 0 ? documentButton : sourceButton).titleColorForTesting
+    }
 
     init(
         onChange: @escaping (Int) -> Void,
@@ -1232,6 +1235,9 @@ private final class ToolbarModeButton: ToolbarInteractiveButton {
     var onNavigate: ((Int) -> Void)?
 
     override var permitsHoverFeedback: Bool { !isSelected }
+    var titleColorForTesting: NSColor? {
+        attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+    }
 
     var isSelected = false {
         didSet {
@@ -1289,6 +1295,10 @@ private final class ToolbarModeButton: ToolbarInteractiveButton {
     func setWindowActive(_ active: Bool) {
         guard active != isWindowActive else { return }
         isWindowActive = active
+        updateTitle()
+    }
+
+    override func styleSheetDidChange() {
         updateTitle()
     }
 

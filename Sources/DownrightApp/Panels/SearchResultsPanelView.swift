@@ -16,7 +16,11 @@ final class SearchResultsPanelView: NSView, PanelSurface {
     weak var delegate: SearchResultsDelegate?
 
     var styleSheet: StyleSheet {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            emptyState.styleSheet = styleSheet
+            applyStyle()
+        }
     }
 
     var hits: [SiblingSearch.Hit] = [] { didSet { reload() } }

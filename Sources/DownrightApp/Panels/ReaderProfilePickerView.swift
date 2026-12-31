@@ -21,7 +21,11 @@ final class ReaderProfilePickerView: NSView, PanelSurface, FloatingContentMeasur
     weak var delegate: ReaderProfilePickerDelegate?
 
     var styleSheet: StyleSheet {
-        didSet { backdrop.styleSheet = styleSheet; applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            applyStyle()
+        }
     }
 
     var preferredWidth: CGFloat { PanelMetrics.listWidth }
