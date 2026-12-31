@@ -40,6 +40,14 @@ every release; Sparkle orders updates by it.
   work for every preference notification. The 200-document sidebar toggle drops
   from seconds to milliseconds.
 
+- **Toolbar hover and press feedback no longer starts a WindowServer animation.**
+  Toolbar buttons now commit opacity and press-scale changes in one
+  non-animated Core Animation transaction. Direct layer updates during mouse
+  handling had inherited AppKit's implicit 0.25 s action, so every hover,
+  press and toggle reaction triggered a full fade of compositor work and a
+  visible GPU spike. Feedback stays immediate; the background animation is
+  gone.
+
 - **Both vertical sidebars resize again.** The collapse strategy no longer
   hides the resize handle on an expanded sidebar, so dragging the inner edge of
   the primary or secondary sidebar resizes it live and persists its width.

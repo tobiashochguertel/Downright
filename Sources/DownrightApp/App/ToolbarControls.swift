@@ -1186,39 +1186,34 @@ class ToolbarInteractiveButton: NSButton {
     }
 
     private func animateFeedbackOpacity(to opacity: Float, animated: Bool) {
-        let reduceMotion = styleSheet.reduceMotion
-        guard animated, !reduceMotion else {
-            feedbackLayer.removeAnimation(forKey: "feedback-opacity")
-            feedbackLayer.opacity = opacity
-            return
-        }
-        let animation = CABasicAnimation(keyPath: "opacity")
-        animation.fromValue = feedbackLayer.presentation()?.opacity ?? feedbackLayer.opacity
-        animation.toValue = opacity
-        animation.duration = ToolbarChromePolicy.hoverDuration
-        animation.timingFunction = ToolbarChromePolicy.timingFunction()
-        feedbackLayer.add(animation, forKey: "feedback-opacity")
+        // Apply feedback in one non-animated transaction. Direct CALayer
+        // mutations during event handling inherit AppKit's implicit 0.25 s
+        // action, so hover, press and on-state changes were each starting a
+        // WindowServer animation and spiking GPU for the whole fade. The state
+        // change stays immediate; only the animation is gone.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        feedbackLayer.removeAnimation(forKey: "feedback-opacity")
         feedbackLayer.opacity = opacity
+        CATransaction.commit()
     }
 
     private func updatePressTransform(animated: Bool) {
         let scale = isPressedForFeedback ? ToolbarChromePolicy.pressedScale : 1
         let transform = CATransform3DMakeScale(scale, scale, 1)
-        let reduceMotion = styleSheet.reduceMotion
-        guard animated, !reduceMotion else {
-            layer?.transform = transform
-            return
-        }
-        let animation = CABasicAnimation(keyPath: "transform")
-        animation.fromValue = layer?.presentation()?.transform ?? layer?.transform
-        animation.toValue = transform
-        animation.duration = isPressedForFeedback
-            ? ToolbarChromePolicy.pressInDuration
-            : ToolbarChromePolicy.pressOutDuration
-        animation.timingFunction = ToolbarChromePolicy.timingFunction()
-        layer?.add(animation, forKey: "press-transform")
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.removeAnimation(forKey: "press-transform")
         layer?.transform = transform
+        CATransaction.commit()
     }
+
+#if DEBUG
+    var feedbackOpacityForTesting: Float { feedbackLayer.opacity }
+    var pressTransformForTesting: CATransform3D { layer?.transform ?? CATransform3DIdentity }
+    var feedbackAnimationKeysForTesting: [String] { feedbackLayer.animationKeys() ?? [] }
+    var pressAnimationKeysForTesting: [String] { layer?.animationKeys() ?? [] }
+#endif
 }
 
 /// One segment in `ToolbarPresentationControl`.

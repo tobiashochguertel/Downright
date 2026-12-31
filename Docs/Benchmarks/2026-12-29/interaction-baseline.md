@@ -150,3 +150,30 @@ above is the representative number.)
 The first click now opens and focuses the bar immediately (toolbar controls
 accept first mouse, entrance is one short opacity fade, no forced full-window
 layout) and repeated clicks preserve the last query.
+
+
+## 2026-12-31 follow-up: toolbar feedback implicit animation
+
+The residual GPU peak observed on real toolbar clicks was isolated with a
+non-intrusive in-app probe (no global mouse events; the cursor and frontmost
+window were never touched). An injected loop toggled the left sidebar 20 times
+over 5 s with `performClick(nil)`; a second variant called `window.becomeKey()`
+and simulated hover, press and on-state feedback in-process, reproducing the
+real mouse path without moving the user's pointer.
+
+The probe identified the cost as toolbar feedback layers, not sidebar layout:
+assigning `CALayer.opacity` / `transform` during event handling inherited
+AppKit's implicit 0.25 s Core Animation action, so every hover, press and
+isOn change started WindowServer animations. (A no-sidebar/no-feedback control
+measured only +2.0 pp.)
+
+| Probe (5 s rapid toggles, 20 samples/s) | Idle pre | Toggle | Idle post | Toggle minus idle |
+| --- | --- | --- | --- | --- |
+| Before: implicit feedback animation | 18.4% | 26.0% | 16.1% | **+8.8 pp** |
+| After: `CATransaction.setDisableActions(true)` | 16.8–21.8% | 20.2–24.1% | 16.0–20.6% | **+1.4 to +6.1 pp** (avg +3.1 pp) |
+
+After the fix five runs averaged +3.1 pp over adjacent idle blocks, compared
+with +8.8 pp before; the no-sidebar control measured +2.0 pp, so the
+systematic compositor-animation bump is gone and the remainder is ambient
+noise. The visual hover/press/on state remains immediate (no fade or press
+scale animation).
