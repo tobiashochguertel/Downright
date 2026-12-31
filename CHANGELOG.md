@@ -12,6 +12,11 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Density-gutter hover previews show their section titles again.** The hover
+  card no longer hides itself when a sidebar or larger text leaves a narrow
+  margin; it falls back to a compact overlay over the prose and clears the rail
+  hit area.
+
 - **The Action Bar search button opens Find on the first click.** Toolbar
   controls accept first-mouse clicks, the bar is visible and focused
   immediately without a delayed mask/type reveal, opening no longer forces a
