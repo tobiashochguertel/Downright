@@ -4478,3 +4478,342 @@ todos:
       date: '2026-12-30'
       time: 00:18:19
       timezone: +01:00
+  - id: center-sidebar-count-badge
+    title: Center the red document-count badge text in sidebar folder headers
+    description:
+      short: |
+        The small red badge showing the number of open documents in sidebar
+        project/folder headers has its number off-center. Make the digits centered
+        horizontally and vertically inside the badge and keep the activity badge
+        equally crisp.
+      long: |
+        ProjectSectionHeaderView uses NSTextField labels with a layer corner radius
+        for the Dock-style red document-count badge (and the activity badge). The
+        label's cell metrics/baseline leave the number visually off-center in the
+        fixed 14 pt badge, especially for single digits. Render the badge text with
+        explicit centered drawing or a custom badge view whose text rect is centered
+        both axes, keeping the existing red/accent colours, pill sizing, theme
+        updates, accessibility labels and zero-count hiding. Audit the optional
+        activity badge and the row opening-order badge for the same centering issue.
+    status: todo
+    priority: medium
+    tags: [sidebar, badge, alignment, ui, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The document-count number is visually centered horizontally and vertically inside its red badge for counts 1, 2-9, 10-99 and 100+; no baseline drift or glyph clipping.
+      - Badge width/pill shape, corner radius, red danger background, white bold digits, hiding at zero, accessibility label/value and live theme updates remain intact.
+      - The optional activity badge and opening-order row badge use the same centered treatment so they do not show the same offset.
+      - Unit tests assert the computed text draw rect is centered in the badge bounds (within 0.5 pt) and the badge value/colour/accessibility; integration tests inspect header badges in a laid-out sidebar; e2e tests render a grouped sidebar and assert badge text geometry/visible header state through the real controller window. Localization/changelog updated if copy changes.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Tests/DownrightAppTests/VerticalSidebarProjectTests.swift
+    references:
+      - target: sidebar-folder-count-badge
+        kind: todo
+        relation: relates-to
+        title: Badge implementation that introduced the label
+  - id: fix-outline-widget-layout
+    title: Fix the Outline widget's narrow header, empty body and collapse/expand layout
+    description:
+      short: |
+        Adding Outline to a sidebar renders its header pushed right and not using
+        the sidebar width, with a scrollbar and no visible content; collapsing and
+        expanding the section makes the header full width but leaves the body
+        narrow/empty with a stray bottom border. Make the widget fill the sidebar
+        width and present its content correctly in both states.
+      long: |
+        NSStackView vertical alignment `.width` is ignored by AppKit, so the
+        sidebar's widget host/column and the widget card stack place arranged views
+        at their intrinsic width and inconsistent x positions. Card header/body/
+        separator are not width-pinned, and the Outline widget's own required height
+        constraint competes with any card height. Fix the sidebar column, widget
+        host, card stack and Outline layout so the header and body always fill the
+        available sidebar content width (including after collapse/expand, resize and
+        in both sidebars), the Outline body shows its heading rows or the correct
+        empty message with no orphan scrollbar, scrolling appears only when rows
+        exceed the body height, and no stray border/seam appears below the body.
+    status: todo
+    priority: high
+    tags: [sidebar, widgets, outline, layout, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Initially adding Outline to an expanded sidebar gives the card header and body the full available sidebar content width (respecting the scroller lane/resize handle), with the header title left aligned instead of pushed right.
+      - The Outline body displays the active document's heading rows (or "No open document"/"No headings" when appropriate); no orphan scrollbar or blank pane appears when content fits, and scrolling works only when the rows exceed the body height.
+      - Collapsing and expanding the widget section keeps header and body aligned to the full content width with the correct body heights; no stray bottom border/seam remains beyond the intended card separator, and the document list below remains correctly laid out.
+      - Holds in left/right/dual sidebars after sidebar resizing and in the icon-rail collapse strategy's expanded state; card height preferences do not reintroduce conflicts.
+      - Unit tests cover stack/card width and height constraints/frames; integration tests add Outline to both sidebars and assert header/body full width, visible rows, scrollbar policy and collapse/expand stability; e2e tests open a document with headings, add Outline through the picker and verify geometry/content/frames in a real window. CHANGELOG/architecture updated.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SecondarySidebarView.swift
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/App/SidebarOutlineWidget.swift
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+    references:
+      - target: sidebar-widget-picker-and-section-headers
+        kind: todo
+        relation: relates-to
+        title: Widget card layout that introduced the defect
+  - id: header-appearance-mode-switch
+    title: Add a System/Light/Dark appearance switch to the header
+    description:
+      short: |
+        The header has no direct appearance control: changing between System, Light
+        and Dark means opening Settings or View > Theme. Add a right-side header
+        toggle that shows the current mode and opens a dropdown with all three
+        modes and the active one highlighted.
+      long: |
+        Add a right-side toolbar control in the trailing cluster that reflects the
+        current appearance mode with a distinct glyph and tooltip, and opens a
+        dropdown menu listing System, Light and Dark with the active mode checked.
+        Persist the mode as one preference (migrating the existing
+        followsSystemAppearance flag), resolve the theme pair from it centrally, and
+        apply a change immediately to every open window, panel, sidebar and the
+        selected palette. Keep the existing Light/Dark theme pickers and Toggle
+        Light-Dark command consistent with the chosen mode.
+    status: todo
+    priority: high
+    tags: [header, toolbar, theme, appearance, settings, feature]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The header's right-side trailing cluster exposes one appearance control whose glyph and tooltip identify the current mode: System, Light or Dark.
+      - Activating the control opens a dropdown listing System, Light and Dark; the currently selected mode is visibly checked/highlighted, and selecting any entry switches directly to that mode.
+      - The selection persists across relaunch and round-trips through preferences; an existing preferences file using followsSystemAppearance decodes safely (legacy repair still defaults to System).
+      - Selecting System follows the real macOS appearance live and switches between the chosen light/dark themes; selecting Light forces the light theme and light system appearance; selecting Dark forces the dark theme and dark system appearance; every open window, sidebar, palette-driven chrome and settings/surface updates immediately without restart.
+      - Existing theme selection and View > Theme / Toggle Light-Dark stay coherent; choosing a palette does not silently change the appearance mode.
+      - Unit tests cover AppearanceMode mapping, legacy decode and preference round-trip; integration tests cover controller toolbar button glyph/menu checkmarks and central theme resolution for all three modes; e2e tests drive the toolbar control/menu selection through WindowInput/UIDriver and assert window/sidebar colours plus the persisted preference. zh-Hans strings and CHANGELOG/README notes are updated.
+    related_files:
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/ThemedWindowAppearance.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Actions.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ToolbarControls.swift
+      - Sources/DownrightApp/Support/L10n.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/AppLayerTests.swift
+      - Tests/DownrightAppTests/ThemeResolutionTests.swift
+      - Tests/DownrightAppTests/WindowChromeTests.swift
+    references:
+      - target: theme-resolved-per-document-not-central
+        kind: todo
+        relation: relates-to
+        title: Central theme resolution this builds on
+  - id: polish-widget-picker-ux
+    title: Redesign the Add Widget picker layout and row hierarchy
+    description:
+      short: |
+        The Add Widget popover looks awkward and partly broken: heading and rows
+        shift around, preview boxes sit on the wrong side, row widths differ and the
+        spacing reads unfinished. Give the picker a clean, consistent, themed
+        layout.
+      long: |
+        SidebarWidgetPickerView relies on NSStackView vertical alignment `.width`,
+        which AppKit ignores for vertical stacks, so header and rows take varying
+        intrinsic widths/positions and preview boxes appear detached. Rework the
+        picker with valid leading alignment and full-width row/header constraints,
+        consistent padding, left-aligned icon/title/summary/preview hierarchy,
+        readable wrapping at the 340 pt popover width, uniform row surfaces and
+        hover/added states, and correct dynamic preferred height in light/dark
+        themes and zh-Hans. Keep the existing direct row-click model (no extra
+        action button per row).
+    status: todo
+    priority: high
+    tags: [sidebar, widgets, picker, layout, ui, ux, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - The picker's heading, subtitle, and every widget row share the same left/right content inset and full row width; no row is offset or narrowed by intrinsic content.
+      - Each row shows icon, left-aligned title, summary and preview in a consistent hierarchy with no clipped/overlapping/wrapped-off text; preview sits under the text column, not floating to the right; row heights accommodate content and added state is clear.
+      - The popover's preferred size fits the stack exactly (no dead space or clipping), and light/dark/high-contrast theme styles update all text, borders/surfaces and hover states.
+      - Tests assert geometry (header/row leading/trailing/full width, non-overlap, preferred height) for both rows in light and dark; integration tests inspect a laid-out picker; e2e tests present the picker inside a real window, assert row/heading frames and select a widget while the popover is visible; zh-Hans/CHANGELOG updated.
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgetPicker.swift
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+    references:
+      - target: sidebar-widget-picker-and-section-headers
+        kind: todo
+        relation: relates-to
+        title: Picker introduced in the previous batch
+  - id: resizable-sidebar-widget-height
+    title: Make sidebar widgets resizable in height and persist the chosen height
+    description:
+      short: |
+        Widgets in the sidebar use a fixed content height and cannot be resized
+        vertically. Let the reader drag a widget's bottom edge to set its height,
+        persist that height per widget, and let Outline scroll within it.
+      long: |
+        Sidebar widget cards currently size only from their widget content (Outline
+        clamps 56-320 pt), so tall lists cannot be enlarged while the sidebar has
+        room. Add a bottom-edge resize handle to every widget card with a vertical
+        resize cursor, live drag resizing between sensible minimum/maximum bounds,
+        and persistence of the chosen height per widget id in preferences (restored
+        across relaunch/crash). Ensure the rendered widget view fills the assigned
+        height, Outline scrolls its rows inside it, collapsed sections hide the
+        body/handle, other widgets and the document list reflow, and theme/collapse
+        strategies keep working.
+    status: todo
+    priority: medium
+    tags: [sidebar, widgets, resize, layout, persistence, feature]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Every expanded widget card exposes a bottom-edge resize handle with an up-down resize cursor and accessible label/help; dragging it changes the widget body/card height live within min/max bounds while other cards and the document list reflow.
+      - The chosen height is persisted per widget id (optional height on SidebarWidgetSetting), survives preferences round-trip and relaunch/crash, and is reapplied on rebuild; removing/re-adding or moving sides keeps a sensible height and collapse/expand preserves it.
+      - Outline's heading list fills the assigned height and scrolls when rows exceed it; empty states and Document statistics render cleanly at minimum and larger heights without clipping or overlap; collapsed sections hide the handle.
+      - Unit tests cover setting height Codable/round-trip and clamping; integration tests drag the card handle and assert live/persisted height and Outline scrolling; e2e tests use WindowInput drag on the real handle in a document window, verify height changes/persists and the Outline rows remain visible/scrollable. Localization/changelog updated.
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/App/SidebarOutlineWidget.swift
+      - Sources/DownrightApp/Support/Preferences.swift
+      - Sources/DownrightApp/Resources/zh-Hans.lproj/Localizable.strings
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+    references:
+      - target: sidebar-widgets
+        kind: todo
+        relation: relates-to
+        title: Widget system being extended
+      - target: fix-outline-widget-layout
+        kind: todo
+        relation: relates-to
+        title: Width and card layout prerequisite
+  - id: resize-both-sidebars
+    title: Make both vertical sidebars resizable by dragging their boundary
+    description:
+      short: |
+        The expanded primary and secondary sidebars show a resize boundary but
+        dragging it does nothing. Make both sidebars resize with a real pointer drag
+        in every placement, respecting minimum/maximum widths and persistence.
+      long: |
+        VerticalTabsSidebarView and SecondarySidebarView own a SidebarResizeHandle,
+        but applyCollapsePresentation hides the handle whenever the active collapse
+        strategy reports showsResizeHandle == false, even while the sidebar is
+        expanded. A real pointer at the inner boundary currently hits the scroll
+        view/stack instead of the handle. Fix the visibility condition so expanded
+        sidebars always expose a grab-able inner-edge handle with the resize cursor,
+        hide it only when collapsed and disallowed by the strategy, and verify both
+        sidebars (left/right/dual/swapped placements) resize through real pointer
+        events and persist their widths without breaking rail/collapse/auto-collapse.
+    status: todo
+    priority: high
+    tags: [sidebar, layout, resize, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - With the default hidden collapse strategy, an expanded primary or secondary sidebar shows its inner-edge resize handle with a left-right resize cursor; hit testing at the boundary reaches the handle rather than the list/stack beneath it.
+      - Dragging the boundary with real window pointer events resizes both sidebars between 160 and 420 pt, live during the drag, and persists each width on mouse-up; the document area reflows.
+      - Works for left and right placements, dual sidebars and swapped open-documents placement; collapsed states hide the handle, and icon-rail/narrow-window auto-collapse behavior is unchanged.
+      - Unit tests cover strategy visibility rules; integration tests cover both sidebars' frames/constraints; e2e tests use WindowInput drag on the actual handle geometry for both sidebars and assert live frame changes plus persisted preferences. CHANGELOG/architecture notes updated if needed.
+    related_files:
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SecondarySidebarView.swift
+      - Sources/DownrightApp/App/SidebarCollapseStrategy.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Tests/DownrightAppTests/DualSidebarTests.swift
+      - Tests/DownrightAppTests/SidebarCollapseStrategyTests.swift
+      - Tests/DownrightAppTests/SidebarNarrowWindowTests.swift
+    references:
+      - target: resizable-vertical-sidebar-width
+        kind: todo
+        relation: relates-to
+        title: Earlier sidebar resize work
+      - target: sidebar-collapse-strategy
+        kind: todo
+        relation: relates-to
+        title: Collapse presentation that regressed handle visibility
+  - id: widget-picker-full-row-click
+    title: Make the entire widget picker row clickable to add the widget
+    description:
+      short: |
+        Clicking in the Add Widget popover only works on some parts of a widget row
+        (the header/left border); labels and preview boxes swallow the click. Make
+        the whole widget row/item clickable so anywhere inside it adds the widget.
+      long: |
+        SidebarWidgetPickerRowView handles mouseDown itself, but its subviews
+        (image view, title/summary/preview labels, stacks, preview box) intercept
+        hit testing, so only uncovered parts of the row trigger selection. Override
+        hit testing so every point inside the row bounds resolves to the row, keep
+        hover tracking and accessibility/keyboard activation working, and ensure a
+        click anywhere in the card adds the widget exactly once and dismisses the
+        picker. Keep the row-click model rather than adding a separate button per
+        widget.
+    status: todo
+    priority: high
+    tags: [sidebar, widgets, picker, click, hit-testing, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A click at any point inside a widget row's bounds, including over the icon, title, summary, preview box/text, internal padding, left/right edges and empty space, selects that widget and adds it to the sidebar that opened the picker.
+      - The row still receives hover/mouse-exit tracking, keyboard Return/Space and VoiceOver press activation; only one selection occurs per click.
+      - Works after layout/resizing and in both sidebars; no subview intercepts clicks or swallows mouse-down.
+      - Unit tests probe hitTest over a grid of points across the row including every subview's center and assert it returns the row; integration tests click each representative point; e2e tests use WindowInput clicks at previously dead spots and assert Outline is added and persisted.
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgetPicker.swift
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+    references:
+      - target: polish-widget-picker-ux
+        kind: todo
+        relation: relates-to
+        title: Picker UX batch
+  - id: widget-picker-pointer-cursor
+    title: Show the pointing-hand cursor over the whole Add Widget picker row
+    description:
+      short: |
+        Hovering the widget list in the Add Widget dialog shows a text-selection
+        I-beam cursor over labels, which is wrong for a clickable row. Make every
+        point over a widget row show the pointing-hand cursor.
+      long: |
+        SidebarWidgetPickerRowView installs a pointing-hand cursor rect only for its
+        own bounds; its NSTextField labels and subviews cover most of the row and
+        contribute the default text cursor. Make the row labels non-selectable,
+        non-editable, non-focusable and suppress/override their cursor rects, and
+        ensure the row's pointing-hand cursor covers icons, titles, summaries,
+        preview boxes, padding and empty space, updating after layout/theme changes.
+        Keyboard and VoiceOver activation of the row must stay intact.
+    status: todo
+    priority: medium
+    tags: [sidebar, widgets, picker, cursor, ui, bug]
+    created:
+      date: "2026-12-31"
+      time: "13:29:10"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Moving the pointer anywhere over a picker row (icon, title, summary, preview text/box, left/right padding and empty area) presents the pointing-hand cursor; no descendant contributes an I-beam/text cursor.
+      - No label in the row is selectable/editable or accepts first responder; clicking still selects the row and keyboard/VoiceOver activation works.
+      - Cursor rects remain correct after resizing/re-layout and in light/dark themes.
+      - Unit tests assert label configuration and the row's cursor resolution at sample points across its bounds; integration tests verify every subview's cursor policy; e2e tests use WindowInput mouse movement/hit checks across the row and assert the pointer-hand path is selected without focus changes.
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgetPicker.swift
+      - Tests/DownrightAppTests/SidebarWidgetTests.swift
+    references:
+      - target: polish-widget-picker-ux
+        kind: todo
+        relation: relates-to
+        title: Picker rows whose cursor is fixed
