@@ -415,6 +415,9 @@ final class DocumentWindowController: NSWindowController {
     private var findRefreshWorkItem: DispatchWorkItem?
     private var findQueryWorkItem: DispatchWorkItem?
     private var findSelectionScope: NSRange?
+    /// Query retained across a toolbar/search close so reopening Find restores
+    /// the reader's last search without a second click or retyping.
+    private var lastVisibleFindQuery = FindQuery()
     /// A closing find bar stays mounted until its material exit completes.
     /// Keep this separate from `findBar` so commands can reopen immediately
     /// without the old animation retiring the new bar.
@@ -910,6 +913,7 @@ final class DocumentWindowController: NSWindowController {
 
         stopSpeaking()
         findSession.clear()
+        lastVisibleFindQuery = FindQuery()
         setFindSelectionScope(nil)
         clearFindHighlights()
         findBar?.statusText = ""
@@ -3393,7 +3397,7 @@ final class DocumentWindowController: NSWindowController {
         let previousBar = visibleFindBar
         let selection = selectionForFind()
         let scope = selection ?? (previousBar == nil ? nil : findSelectionScope)
-        let requestedQuery = queryAfterFocus ?? previousBar?.currentQuery ?? FindQuery()
+        let requestedQuery = queryAfterFocus ?? previousBar?.currentQuery ?? lastVisibleFindQuery
         // Reopening while the previous pill is travelling owns the same
         // visual lane. Cancel the stale exit before installing the new bar;
         // otherwise its completion could retire the freshly reopened view.
@@ -3427,35 +3431,67 @@ final class DocumentWindowController: NSWindowController {
         if let findBar {
             bar = findBar
         } else {
-            let created = FindBarView(styleSheet: activeStyleSheet, presentation: .bar)
-            created.delegate = self
-            findBar = created
-            created.prepareForLiquidEntrance()
-            created.translatesAutoresizingMaskIntoConstraints = false
-            rootView.addSubview(created, positioned: .above, relativeTo: nil)
-            // Search floats above a stable document. Opening transient chrome
-            // must not move the page under the reader.
-            let width = created.widthAnchor.constraint(equalToConstant: FindBarDensity.barWidth)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                width,
-                created.widthAnchor.constraint(
-                    lessThanOrEqualTo: rootView.widthAnchor,
-                    constant: -2 * PanelMetrics.inset
-                ),
-                created.centerXAnchor.constraint(equalTo: rootView.centerXAnchor),
-                created.topAnchor.constraint(
-                    equalTo: rootView.safeAreaLayoutGuide.topAnchor,
-                    constant: 14
-                ),
-            ])
-            bar = created
-            created.wantsLayer = true
-            window?.contentView?.layoutSubtreeIfNeeded()
-            let source = toolbarFindButton.map {
-                $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: nil)
+            let created = PerformanceTrace.span("ui.search", "open.prepare") {
+                let created = PerformanceTrace.span("ui.search", "open.init") {
+                    let created = FindBarView(styleSheet: activeStyleSheet, presentation: .bar)
+                    created.delegate = self
+                    created.showsReplace = replace
+                    return created
+                }
+                findBar = created
+                PerformanceTrace.span("ui.search", "open.attach") {
+                    created.prepareForLiquidEntrance()
+                    created.translatesAutoresizingMaskIntoConstraints = false
+                    rootView.addSubview(created, positioned: .above, relativeTo: nil)
+                    // Search floats above a stable document. Opening transient chrome
+                    // must not move the page under the reader.
+                    let width = created.widthAnchor.constraint(
+                        equalToConstant: FindBarDensity.barWidth
+                    )
+                    width.priority = .defaultHigh
+                    NSLayoutConstraint.activate([
+                        width,
+                        created.widthAnchor.constraint(
+                            lessThanOrEqualTo: rootView.widthAnchor,
+                            constant: -2 * PanelMetrics.inset
+                        ),
+                        created.centerXAnchor.constraint(equalTo: rootView.centerXAnchor),
+                        created.topAnchor.constraint(
+                            equalTo: rootView.safeAreaLayoutGuide.topAnchor,
+                            constant: 14
+                        ),
+                    ])
+                    created.wantsLayer = true
+                }
+                let widthValue = min(
+                    FindBarDensity.barWidth,
+                    max(1, rootView.bounds.width - 2 * PanelMetrics.inset)
+                )
+                PerformanceTrace.span("ui.search", "open.layout") {
+                    if rootView.bounds.width > 1, rootView.bounds.height > 1 {
+                        let height = created.intrinsicContentSize.height
+                        let top = rootView.safeAreaInsets.top + 14
+                        let y = rootView.isFlipped
+                            ? top
+                            : rootView.bounds.height - top - height
+                        created.frame = NSRect(
+                            x: (rootView.bounds.width - widthValue) / 2,
+                            y: y,
+                            width: widthValue,
+                            height: height
+                        )
+                        created.layoutSubtreeIfNeeded()
+                    }
+                }
+                let source = toolbarFindButton.map {
+                    $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: nil)
+                }
+                PerformanceTrace.span("ui.search", "open.entrance") {
+                    created.playLiquidEntrance(fromWindowPoint: source)
+                }
+                return created
             }
-            created.playLiquidEntrance(fromWindowPoint: source)
+            bar = created
         }
 
         bar.showsReplace = replace
@@ -3465,26 +3501,39 @@ final class DocumentWindowController: NSWindowController {
         // normal path must not inherit either selection or a stale query.
         // Toggling Replace augments an existing search; clearing the query here
         // left stale highlights and a stale match count beside an empty field.
-        // A newly summoned ordinary Find still starts clean.
-        setFindSelectionScope(scope)
-        bar.setQuery(requestedQuery, selectionScope: scope)
-        bar.focusSearchField(selectAll: false)
-        bar.setQueryText(requestedQuery.text, notify: false)
-        let queryRevision = bar.queryRevision
-        runFind(requestedQuery.resolvingScope(scope), scrollToMatch: queryAfterFocus?.isEmpty == false)
-        // AppKit may seed the field once more as first responder activation
-        // settles. Reassert the field text only while this invocation still
-        // owns it, so an edit or a second Find command wins.
-        DispatchQueue.main.async { [weak self, weak bar] in
-            guard let self, let bar, self.visibleFindBar === bar,
-                  bar.window != nil, bar.queryRevision == queryRevision else { return }
-            bar.window?.layoutIfNeeded()
-            guard self.visibleFindBar === bar, bar.queryRevision == queryRevision else { return }
-            if bar.currentQuery.text != requestedQuery.text {
-                bar.setQueryText(requestedQuery.text, notify: false)
+        // A newly summoned ordinary Find starts clean unless the previous
+        // visible bar was dismissed without opening a new document.
+        PerformanceTrace.span("ui.search", "open.focus") {
+            setFindSelectionScope(scope)
+            bar.setQuery(requestedQuery, selectionScope: scope)
+            bar.focusSearchField(selectAll: false)
+            bar.setQueryText(requestedQuery.text, notify: false)
+            let queryRevision = bar.queryRevision
+            runFind(
+                requestedQuery.resolvingScope(scope),
+                scrollToMatch: queryAfterFocus?.isEmpty == false
+            )
+            // AppKit may seed the field once more as first responder activation
+            // settles. Reassert the field text only while this invocation still
+            // owns it, so an edit or a second Find command wins.
+            DispatchQueue.main.async { [weak self, weak bar] in
+                guard let self, let bar, self.visibleFindBar === bar,
+                      bar.window != nil, bar.queryRevision == queryRevision else { return }
+                if bar.currentQuery.text != requestedQuery.text {
+                    bar.setQueryText(requestedQuery.text, notify: false)
+                }
             }
         }
-        refreshToolbarSelectionState()
+        PerformanceTrace.span("ui.search", "open.toolbar") {
+            refreshFindButtonState()
+        }
+        }
+    }
+
+    private func refreshFindButtonState() {
+        if let button = toolbarFindButton {
+            if button.styleSheet != activeStyleSheet { button.styleSheet = activeStyleSheet }
+            button.isOn = findBar != nil
         }
     }
 
@@ -3530,6 +3579,7 @@ final class DocumentWindowController: NSWindowController {
         let presentation = searchInspector != nil ? "inspector" : "bar"
         cancelSiblingSearch()
         guard let leaving = findBar else { return }
+        lastVisibleFindQuery = leaving.currentQuery
 
         findBarExitGeneration &+= 1
         let generation = findBarExitGeneration
@@ -3693,13 +3743,18 @@ final class DocumentWindowController: NSWindowController {
     }
 
     private func presentFindResults(revealingMatches: Bool) {
+        let matches = findSession.matches
+        let currentMatch = findSession.currentMatch
+        let highlightChanged = documentPanes.contains {
+            $0.textView.searchHits != matches || $0.textView.currentSearchHit != currentMatch
+        }
         for pane in documentPanes {
-            pane.textView.setSearchHits(findSession.matches, revealingMatches: revealingMatches)
-            pane.textView.currentSearchHit = findSession.currentMatch
+            pane.textView.setSearchHits(matches, revealingMatches: revealingMatches)
+            pane.textView.currentSearchHit = currentMatch
         }
         visibleFindBar?.statusText = findSession.statusText
         visibleFindBar?.isQueryValid = FindEngine.isValid(currentFindQuery)
-        refreshDensityBands()
+        if highlightChanged { refreshDensityBands() }
     }
 
     private func clearFindHighlights() {

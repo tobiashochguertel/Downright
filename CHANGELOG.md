@@ -12,6 +12,11 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **The Action Bar search button opens Find on the first click.** Toolbar
+  controls accept first-mouse clicks, the bar is visible and focused
+  immediately without a delayed mask/type reveal, opening no longer forces a
+  full-window layout, and closing/reopening Find keeps the last query.
+
 - **Smooth widget-height resizing with an immediate cursor reset.** Dragging a
   widget card's handle updates its height constraint without duplicating layout
   invalidation or reapplying the sidebar, persists the height once on release,
