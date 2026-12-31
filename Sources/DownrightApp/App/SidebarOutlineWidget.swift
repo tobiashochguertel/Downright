@@ -132,6 +132,10 @@ final class SidebarOutlineWidget: NSObject, SidebarWidget {
         container.addSubview(emptyLabel)
 
         heightConstraint = container.heightAnchor.constraint(equalToConstant: 56)
+        // The card's explicit height (and future reader resize) must be able
+        // to win over the content-driven height; keep this as the preferred
+        // fitting height instead of a required constraint.
+        heightConstraint.priority = NSLayoutConstraint.Priority(500)
         NSLayoutConstraint.activate([
             heightConstraint,
             scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),

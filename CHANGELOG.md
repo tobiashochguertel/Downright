@@ -16,6 +16,12 @@ every release; Sparkle orders updates by it.
   hides the resize handle on an expanded sidebar, so dragging the inner edge of
   the primary or secondary sidebar resizes it live and persists its width.
 
+- **Outline and widget cards use the full sidebar width.** Widget card
+  headers and bodies now pin their width inside the sidebar column instead of
+  drifting to a narrow intrinsic width, so adding Outline shows its heading
+  rows (or the right empty state) and collapse/expand keeps the body aligned
+  without a stray seam or orphan scrollbar.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and
