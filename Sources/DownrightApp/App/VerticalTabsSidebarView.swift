@@ -267,6 +267,21 @@ final class VerticalTabsSidebarView: NSView {
     func sectionCountBadgeBackgroundColorForTesting(_ sectionID: String) -> CGColor? {
         headers[sectionID]?.countBadgeBackgroundColorForTesting
     }
+    func sectionCountBadgeTextRectForTesting(_ sectionID: String) -> NSRect? {
+        headers[sectionID]?.countBadgeTextDrawRectForTesting
+    }
+    func sectionCountBadgeFrameForTesting(_ sectionID: String) -> NSRect? {
+        headers[sectionID]?.countBadgeFrameInHeaderForTesting
+    }
+    func sectionActivityBadgeTextRectForTesting(_ sectionID: String) -> NSRect? {
+        headers[sectionID]?.activityBadgeTextDrawRectForTesting
+    }
+    func sectionActivityBadgeFrameForTesting(_ sectionID: String) -> NSRect? {
+        headers[sectionID]?.activityBadgeFrameInHeaderForTesting
+    }
+    func rowBadgeTextRectForTesting(_ id: ObjectIdentifier) -> NSRect? {
+        rows.first { $0.id == id }?.badgeTextDrawRectForTesting
+    }
     func sectionActivityBadgeBackgroundColorForTesting(_ sectionID: String) -> CGColor? {
         headers[sectionID]?.activityBadgeBackgroundColorForTesting
     }
@@ -1099,6 +1114,77 @@ private final class FlippedSidebarContainer: NSView {
     override var isFlipped: Bool { true }
 }
 
+/// Small rounded count badge with explicitly centered digit drawing.
+///
+/// NSTextField's cell metrics left digits visually high/low inside a 14 pt
+/// badge. Drawing the text from an explicit centered rect keeps the number in
+/// the optical middle for every digit count and pill width.
+@MainActor
+final class SidebarCountBadgeView: NSView {
+    var value: String = "" {
+        didSet {
+            guard value != oldValue else { return }
+            isHidden = value.isEmpty
+            needsDisplay = true
+        }
+    }
+    var font: NSFont = .monospacedDigitSystemFont(ofSize: 9, weight: .bold) {
+        didSet { needsDisplay = true }
+    }
+    var fillColor: NSColor = .white {
+        didSet {
+            layer?.backgroundColor = fillColor.cgColor
+            needsDisplay = true
+        }
+    }
+    var textColor: NSColor = .white {
+        didSet { needsDisplay = true }
+    }
+    var badgeCornerRadius: CGFloat = 7 {
+        didSet {
+            layer?.cornerRadius = badgeCornerRadius
+            layer?.cornerCurve = .continuous
+        }
+    }
+
+    override var isFlipped: Bool { true }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        layer?.cornerRadius = 7
+        layer?.cornerCurve = .continuous
+        setAccessibilityElement(false)
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private var attributedText: NSAttributedString {
+        NSAttributedString(string: value, attributes: [
+            .font: font,
+            .foregroundColor: textColor,
+        ])
+    }
+
+    var textDrawRectForTesting: NSRect {
+        let size = attributedText.size()
+        return NSRect(
+            x: (bounds.width - size.width) / 2,
+            y: (bounds.height - size.height) / 2,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard !value.isEmpty else { return }
+        let rect = textDrawRectForTesting
+        attributedText.draw(at: rect.origin)
+    }
+}
+
 /// A collapsible project header above its indented document rows.
 @MainActor
 private final class ProjectSectionHeaderView: NSView {
@@ -1118,9 +1204,9 @@ private final class ProjectSectionHeaderView: NSView {
     private let chevron = NSImageView()
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
-    private let activityBadge = NSTextField(labelWithString: "")
+    private let activityBadge = SidebarCountBadgeView()
     private var activityBadgeWidth: NSLayoutConstraint!
-    private let countLabel = NSTextField(labelWithString: "")
+    private let countLabel = SidebarCountBadgeView()
     private var countBadgeWidth: NSLayoutConstraint!
     private var isCollapsed = false
     private var isHovered = false { didSet { applyStyle() } }
@@ -1145,17 +1231,12 @@ private final class ProjectSectionHeaderView: NSView {
         // activity badge uses the theme accent so the two counts never read
         // as duplicate red badges.
         countLabel.font = .monospacedDigitSystemFont(ofSize: 9, weight: .bold)
-        countLabel.alignment = .center
-        countLabel.lineBreakMode = .byClipping
         countLabel.textColor = .white
-        countLabel.wantsLayer = true
-        countLabel.layer?.cornerRadius = 7
+        countLabel.badgeCornerRadius = 7
         countLabel.isHidden = true
         activityBadge.font = .monospacedDigitSystemFont(ofSize: 9, weight: .bold)
-        activityBadge.alignment = .center
         activityBadge.textColor = .white
-        activityBadge.wantsLayer = true
-        activityBadge.layer?.cornerRadius = 7
+        activityBadge.badgeCornerRadius = 7
         activityBadge.isHidden = true
 
         for view in [chevron, iconView, titleLabel, activityBadge, countLabel] as [NSView] {
@@ -1202,12 +1283,12 @@ private final class ProjectSectionHeaderView: NSView {
         self.indentation = indentation
         titleLabel.stringValue = title
         let shownCount = max(0, documentCount)
-        countLabel.stringValue = "\(shownCount)"
+        countLabel.value = shownCount > 0 ? "\(shownCount)" : ""
         countLabel.isHidden = shownCount == 0
         countBadgeWidth.constant = shownCount > 0
             ? max(16, CGFloat(shownCount.description.count * 6 + 6)) : 0
         let shownActivity = max(0, activityCount)
-        activityBadge.stringValue = shownActivity > 0 ? "\(shownActivity)" : ""
+        activityBadge.value = shownActivity > 0 ? "\(shownActivity)" : ""
         activityBadge.isHidden = shownActivity == 0
         activityBadgeWidth.constant = shownActivity > 0 ? max(16, CGFloat(shownActivity.description.count * 6 + 6)) : 0
         if self.isCollapsed != isCollapsed {
@@ -1249,21 +1330,33 @@ private final class ProjectSectionHeaderView: NSView {
     func setHoveredForTesting(_ hovered: Bool) { isHovered = hovered }
     var isHoveredForTesting: Bool { isHovered }
     var activityBadgeValueForTesting: String? {
-        activityBadge.isHidden ? nil : activityBadge.stringValue
+        activityBadge.isHidden ? nil : activityBadge.value
     }
     var countBadgeValueForTesting: String? {
-        countLabel.isHidden ? nil : countLabel.stringValue
+        countLabel.isHidden ? nil : countLabel.value
     }
-    var countBadgeCornerRadiusForTesting: CGFloat { countLabel.layer?.cornerRadius ?? 0 }
+    var countBadgeCornerRadiusForTesting: CGFloat { countLabel.badgeCornerRadius }
     var countBadgeBackgroundColorForTesting: CGColor? { countLabel.layer?.backgroundColor }
     var activityBadgeBackgroundColorForTesting: CGColor? { activityBadge.layer?.backgroundColor }
+    var countBadgeTextDrawRectForTesting: NSRect { countLabel.textDrawRectForTesting }
+    var activityBadgeTextDrawRectForTesting: NSRect { activityBadge.textDrawRectForTesting }
+    var countBadgeFrameForTesting: NSRect { countLabel.frame }
+    var activityBadgeFrameForTesting: NSRect { activityBadge.frame }
+    var countBadgeFrameInHeaderForTesting: NSRect {
+        countLabel.convert(countLabel.bounds, to: self)
+    }
+    var activityBadgeFrameInHeaderForTesting: NSRect {
+        activityBadge.convert(activityBadge.bounds, to: self)
+    }
 #endif
 
     private func applyStyle() {
         titleLabel.textColor = styleSheet.textSecondary
         countLabel.textColor = .white
+        countLabel.fillColor = styleSheet.calloutColor(.danger)
         countLabel.layer?.backgroundColor = styleSheet.calloutColor(.danger).cgColor
         activityBadge.textColor = .white
+        activityBadge.fillColor = styleSheet.accent
         activityBadge.layer?.backgroundColor = styleSheet.accent.cgColor
         chevron.contentTintColor = styleSheet.textFaint
         iconView.contentTintColor = styleSheet.textFaint
@@ -1308,7 +1401,7 @@ private final class VerticalTabRowView: NSView {
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
     private let textStack = NSStackView()
-    private let orderBadge = NSTextField(labelWithString: "")
+    private let orderBadge = SidebarCountBadgeView()
     private var badgeTrailingExpanded: NSLayoutConstraint!
     private var badgeTrailingCollapsed: NSLayoutConstraint!
     private let closeButton: NSButton
@@ -1372,11 +1465,8 @@ private final class VerticalTabRowView: NSView {
         closeButton.isHidden = true
 
         orderBadge.font = .monospacedDigitSystemFont(ofSize: 9, weight: .medium)
-        orderBadge.alignment = .center
-        orderBadge.wantsLayer = true
-        orderBadge.layer?.cornerRadius = 3
+        orderBadge.badgeCornerRadius = 3
         orderBadge.translatesAutoresizingMaskIntoConstraints = false
-        orderBadge.setAccessibilityElement(false)
 
         addSubview(iconView)
         addSubview(textStack)
@@ -1416,7 +1506,7 @@ private final class VerticalTabRowView: NSView {
         isCollapsed = collapsed
         applyStyle()
         setAccessibilityRole(.button)
-        orderBadge.stringValue = item.openOrder > 0 ? "\(item.openOrder)" : ""
+        orderBadge.value = item.openOrder > 0 ? "\(item.openOrder)" : ""
         orderBadge.isHidden = item.openOrder <= 0
         setAccessibilityLabel(accessibilityText)
         toolTip = item.url?.path ?? item.title
@@ -1445,7 +1535,7 @@ private final class VerticalTabRowView: NSView {
         }
         subtitleLabel.stringValue = newItem.subtitle
         subtitleLabel.isHidden = newItem.subtitle.isEmpty
-        orderBadge.stringValue = newItem.openOrder > 0 ? "\(newItem.openOrder)" : ""
+        orderBadge.value = newItem.openOrder > 0 ? "\(newItem.openOrder)" : ""
         orderBadge.isHidden = newItem.openOrder <= 0
         if previous.url != newItem.url {
             iconView.image = newItem.url.map { NSWorkspace.shared.icon(forFile: $0.path) }
@@ -1515,7 +1605,8 @@ private final class VerticalTabRowView: NSView {
     }
 
     func clearHoverHighlight() { isHovered = false }
-    var badgeTextForTesting: String { orderBadge.stringValue }
+    var badgeTextForTesting: String { orderBadge.value }
+    var badgeTextDrawRectForTesting: NSRect { orderBadge.textDrawRectForTesting }
     var indentationForTesting: CGFloat { indentation }
 
 #if DEBUG
@@ -1527,7 +1618,7 @@ private final class VerticalTabRowView: NSView {
         titleLabel.textColor = styleSheet.text
         subtitleLabel.textColor = styleSheet.textFaint
         orderBadge.textColor = styleSheet.textFaint
-        orderBadge.layer?.backgroundColor = styleSheet.text.withAlphaComponent(0.08).cgColor
+        orderBadge.fillColor = styleSheet.text.withAlphaComponent(0.08)
         closeButton.contentTintColor = styleSheet.textSecondary
         if item.isActive {
             layer?.backgroundColor = styleSheet.accent.withAlphaComponent(0.16).cgColor

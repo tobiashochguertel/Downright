@@ -35,6 +35,10 @@ every release; Sparkle orders updates by it.
   hierarchy, full-width wrapped preview plates, uniform row borders and hover
   states, and a content-fitted height.
 
+- **Centered sidebar badge digits.** Project/folder count badges, activity
+  badges and opening-order badges draw their numbers from an explicitly
+  centered text rect, fixing the off-center single-digit alignment.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and
