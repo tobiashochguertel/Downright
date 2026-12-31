@@ -498,6 +498,14 @@ enum L10n {
         }
     }
 
+    static func appearanceModeTitle(_ mode: AppearanceMode) -> String {
+        switch mode {
+        case .system: return tr("System", context: "appearance")
+        case .light: return tr("Light", context: "appearance")
+        case .dark: return tr("Dark", context: "appearance")
+        }
+    }
+
     static func bodyPresetTitle(_ preset: TypographyConfig.BodyPreset) -> String {
         switch preset {
         case .reading: return tr("Reading", context: "typographyPreset")

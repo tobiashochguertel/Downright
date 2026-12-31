@@ -1130,6 +1130,8 @@
 "appearance::Dark" = "深色";
 "appearance::Light" = "浅色";
 "appearance::System" = "跟随系统";
+"Appearance: %@" = "外观：%@";
+"Choose System, Light or Dark appearance" = "选择跟随系统、浅色或深色外观";
 "characters" = "字符";
 "chromeDensity::Comfortable" = "舒适";
 "chromeDensity::Compact" = "紧凑";

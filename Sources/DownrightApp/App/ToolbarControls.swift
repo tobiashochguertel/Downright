@@ -1386,6 +1386,7 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
 
     private var glass: ChromeGlass?
     private let symbolView = NSImageView()
+    private(set) var symbolName: String
 
     /// Lit the way the task ring lights when its panel is open, so "this panel
     /// is showing" is said the same way by every control that owns one.
@@ -1408,6 +1409,7 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
         action: Selector,
         usesGlassSurface: Bool = false
     ) {
+        symbolName = symbol
         super.init(frame: .zero)
         feedbackInsetX = 1
         feedbackInsetY = 1
@@ -1469,6 +1471,7 @@ final class ToolbarActionButton: ToolbarInteractiveButton {
 
     /// Swap the glyph for a state change (sidebar side, play/pause, …).
     func setSymbol(_ name: String) {
+        symbolName = name
         let configured = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .medium))
         image = configured

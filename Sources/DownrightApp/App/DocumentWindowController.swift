@@ -126,6 +126,10 @@ final class DocumentWindowController: NSWindowController {
     private var horizontalTabsBarHeight: NSLayoutConstraint!
     weak var toolbarLeftSidebarButton: ToolbarActionButton?
     weak var toolbarRightSidebarButton: ToolbarActionButton?
+    weak var toolbarAppearanceButton: ToolbarActionButton?
+    /// Test seam: the appearance menu normally pops up attached to the header
+    /// button; tests can capture it instead of entering a tracking loop.
+    var appearanceMenuPresenter: ((NSMenu, NSView) -> Void)?
 
     /// How a collapsed vertical sidebar is presented. Defaults to fully
     /// hidden; the icon rail remains selectable as another strategy.
@@ -608,6 +612,7 @@ final class DocumentWindowController: NSWindowController {
         toolbarDocumentIdentityView = nil
         toolbarLeftSidebarButton = nil
         toolbarRightSidebarButton = nil
+        toolbarAppearanceButton = nil
         toolbarFindButton = nil
         toolbarOverflowButton = nil
         updateStatusPill = nil
@@ -1946,6 +1951,7 @@ final class DocumentWindowController: NSWindowController {
         (rootView as? DocumentRootView)?.backgroundColor = activeStyleSheet.background
         toolbarGlassBand?.styleSheet = activeStyleSheet
         window?.backgroundColor = activeStyleSheet.background
+        refreshAppearanceButton()
         applyRenderConfiguration()
     }
 

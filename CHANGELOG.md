@@ -12,6 +12,11 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Header appearance switch.** The right side of the window header now has a
+  System / Light / Dark control showing the active mode, with a dropdown that
+  selects any mode directly and checks the current one. The choice persists and
+  updates every open window, sidebar and theme immediately.
+
 ### Changed
 
 - **Scrollbars span the full pane height.** The vertical scrollers for the
