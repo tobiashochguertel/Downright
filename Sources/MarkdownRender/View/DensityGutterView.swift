@@ -1515,6 +1515,17 @@ public final class DensityGutterView: Motion.SpringSurfaceView {
         schedulePreviewHide()
     }
 
+    /// Tests drive the same preview path without waiting on the dispatch
+    /// timer that production hover uses. Geometry/hysteresis tests cover the
+    /// timer policy separately.
+    func hoverImmediatelyForTesting(at point: NSPoint) {
+        pointerLocation = point
+        updateHoveredBand(at: point, animated: false)
+        if hoveredBandIndex != nil {
+            showPreview(at: point, showsSnippet: true)
+        }
+    }
+
     var previewIsVisibleForTesting: Bool { preview.isVisibleForTesting }
     var previewTitleForTesting: String { preview.titleForTesting }
     var previewWindowForTesting: NSWindow { preview }
@@ -1556,12 +1567,17 @@ public final class DensityGutterView: Motion.SpringSurfaceView {
 
     private func schedulePreviewHide() {
         previewHideWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
+        let hide = { [weak self] in
             guard let self, !self.pointerIsInPreview else { return }
             self.preview.hide()
             self.updateHoveredBand(at: nil, animated: true)
             self.pointerLocation = nil
         }
+        guard !styleSheet.reduceMotion else {
+            hide()
+            return
+        }
+        let work = DispatchWorkItem(block: hide)
         previewHideWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.previewExitDelay, execute: work)
     }

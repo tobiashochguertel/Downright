@@ -1996,6 +1996,7 @@ final class DocumentWindowController: NSWindowController {
             applyVerticalTabsPreference()
             updateSidebarForWindowWidth()
             refreshThemeResolution()
+            applyRenderConfiguration()
             applyFocusMode(Preferences.shared.values.focusMode, animated: true)
             applyStatusBarPreference()
             rebuildSiblingScannerIfFoldersChanged()
@@ -3441,15 +3442,15 @@ final class DocumentWindowController: NSWindowController {
         if let findBar {
             bar = findBar
         } else {
-            let created = PerformanceTrace.span("ui.search", "open.prepare") {
-                let created = PerformanceTrace.span("ui.search", "open.init") {
+            let created = PerformanceTrace.span("ui.search.phase", "open.prepare") {
+                let created = PerformanceTrace.span("ui.search.phase", "open.init") {
                     let created = FindBarView(styleSheet: activeStyleSheet, presentation: .bar)
                     created.delegate = self
                     created.showsReplace = replace
                     return created
                 }
                 findBar = created
-                PerformanceTrace.span("ui.search", "open.attach") {
+                PerformanceTrace.span("ui.search.phase", "open.attach") {
                     created.prepareForLiquidEntrance()
                     created.translatesAutoresizingMaskIntoConstraints = false
                     rootView.addSubview(created, positioned: .above, relativeTo: nil)
@@ -3477,7 +3478,7 @@ final class DocumentWindowController: NSWindowController {
                     FindBarDensity.barWidth,
                     max(1, rootView.bounds.width - 2 * PanelMetrics.inset)
                 )
-                PerformanceTrace.span("ui.search", "open.layout") {
+                PerformanceTrace.span("ui.search.phase", "open.layout") {
                     if rootView.bounds.width > 1, rootView.bounds.height > 1 {
                         let height = created.intrinsicContentSize.height
                         let top = rootView.safeAreaInsets.top + 14
@@ -3496,7 +3497,7 @@ final class DocumentWindowController: NSWindowController {
                 let source = toolbarFindButton.map {
                     $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: nil)
                 }
-                PerformanceTrace.span("ui.search", "open.entrance") {
+                PerformanceTrace.span("ui.search.phase", "open.entrance") {
                     created.playLiquidEntrance(fromWindowPoint: source)
                 }
                 return created
@@ -3513,7 +3514,7 @@ final class DocumentWindowController: NSWindowController {
         // left stale highlights and a stale match count beside an empty field.
         // A newly summoned ordinary Find starts clean unless the previous
         // visible bar was dismissed without opening a new document.
-        PerformanceTrace.span("ui.search", "open.focus") {
+        PerformanceTrace.span("ui.search.phase", "open.focus") {
             setFindSelectionScope(scope)
             bar.setQuery(requestedQuery, selectionScope: scope)
             bar.focusSearchField(selectAll: false)
@@ -3534,7 +3535,7 @@ final class DocumentWindowController: NSWindowController {
                 }
             }
         }
-        PerformanceTrace.span("ui.search", "open.toolbar") {
+        PerformanceTrace.span("ui.search.phase", "open.toolbar") {
             refreshFindButtonState()
         }
         }

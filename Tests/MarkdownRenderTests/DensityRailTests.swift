@@ -769,7 +769,7 @@ struct DensityRailTests {
 
     @Test("Hovering a heading mark presents its section title in a real window")
     @MainActor
-    func hoveringAMarkShowsTheSectionPreview() async throws {
+    func hoveringAMarkShowsTheSectionPreview() throws {
         _ = NSApplication.shared
         let parent = NSWindow(
             contentRect: NSRect(x: 40, y: 80, width: 900, height: 520),
@@ -804,14 +804,13 @@ struct DensityRailTests {
         #expect(marks.count == 3)
         let point = NSPoint(x: gutter.bounds.midX, y: marks[1])
         let windowPoint = gutter.convert(point, to: nil)
-        let event = try #require(NSEvent.mouseEvent(
-            with: .mouseMoved, location: windowPoint, modifierFlags: [],
+        let event = try #require(NSEvent.otherEvent(
+            with: .applicationDefined, location: windowPoint, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: parent.windowNumber, context: nil,
-            eventNumber: 1, clickCount: 0, pressure: 0
+            subtype: 0, data1: 0, data2: 0
         ))
-        gutter.mouseMoved(with: event)
-        try await Task.sleep(for: .milliseconds(90))
+        gutter.hoverImmediatelyForTesting(at: point)
         #expect(gutter.previewIsVisibleForTesting)
         #expect(gutter.previewTitleForTesting == "Second section")
         #expect(gutter.previewWindowForTesting.parent === parent)
@@ -823,7 +822,6 @@ struct DensityRailTests {
         ])
         #expect(!gutter.outlineIsVisibleForTesting)
         gutter.mouseExited(with: event)
-        try await Task.sleep(for: .milliseconds(110))
         #expect(!gutter.previewIsVisibleForTesting)
     }
 

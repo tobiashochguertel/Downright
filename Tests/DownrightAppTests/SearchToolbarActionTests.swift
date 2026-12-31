@@ -146,7 +146,10 @@ struct SearchToolbarActionTests {
             let clickDuration = start.duration(to: .now)
             ui.layout()
             let totalDuration = start.duration(to: .now)
-            let searchRecords = records.filter { $0.component == LogComponent("ui.search") }
+            let searchRecords = records.filter {
+                $0.component == LogComponent("ui.search")
+                    || $0.component == LogComponent("ui.search.phase")
+            }
             if let output = ProcessInfo.processInfo.environment["DOWNRIGHT_SEARCH_BASELINE_OUTPUT"] {
                 let lines = [
                     String(format: "click_ms\t%.3f", clickDuration.inMilliseconds),

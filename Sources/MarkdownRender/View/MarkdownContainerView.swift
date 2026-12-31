@@ -21,7 +21,6 @@ public final class MarkdownContainerView: NSView {
     public var styleSheet: StyleSheet {
         get { textView.styleSheet }
         set {
-            guard textView.styleSheet != newValue else { return }
             textView.styleSheet = newValue
             scrollView.backgroundColor = newValue.background
             needsDisplay = true
