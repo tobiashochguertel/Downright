@@ -180,6 +180,7 @@ final class VerticalTabsSidebarView: NSView {
     private let emptyState: SidebarWidgetEmptyStateView
     private var columnTrailingConstraint: NSLayoutConstraint?
     private var footerTrailingConstraint: NSLayoutConstraint?
+    private var actionStripWidthConstraint: NSLayoutConstraint?
     private let actionStrip = NSView()
     private let actionButtons = NSStackView()
     private let refreshButton = SidebarActionButton()
@@ -331,7 +332,9 @@ final class VerticalTabsSidebarView: NSView {
 
         for stack in [column, footerColumn] {
             stack.orientation = .vertical
-            stack.alignment = .width
+            // `.width` is not a valid vertical NSStackView alignment (AppKit
+            // ignores it), which left widget cards narrow and trailing-aligned.
+            stack.alignment = .leading
             stack.spacing = 0
             stack.detachesHiddenViews = true
             stack.translatesAutoresizingMaskIntoConstraints = false
@@ -355,6 +358,7 @@ final class VerticalTabsSidebarView: NSView {
 
         configureActionStrip()
         column.addArrangedSubview(widgetHost)
+        widgetHost.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
         layoutActionStrip()
 
         scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
@@ -1005,11 +1009,15 @@ final class VerticalTabsSidebarView: NSView {
             footerColumn.removeArrangedSubview(actionStrip)
             actionStrip.removeFromSuperview()
         }
+        actionStripWidthConstraint?.isActive = false
+        let target = actionPosition == .top ? column : footerColumn
         if actionPosition == .top {
             column.insertArrangedSubview(actionStrip, at: 0)
         } else {
             footerColumn.addArrangedSubview(actionStrip)
         }
+        actionStripWidthConstraint = actionStrip.widthAnchor.constraint(equalTo: target.widthAnchor)
+        actionStripWidthConstraint?.isActive = true
         needsLayout = true
     }
 

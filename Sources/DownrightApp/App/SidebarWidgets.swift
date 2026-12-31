@@ -770,7 +770,9 @@ final class SidebarWidgetCardView: NSView {
 
         let stack = NSStackView(views: [header, bodyContainer, separator])
         stack.orientation = .vertical
-        stack.alignment = .width
+        // Vertical stacks need a valid alignment; width is pinned explicitly
+        // below so header, body and separator always span the card.
+        stack.alignment = .leading
         stack.spacing = 0
         stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -791,6 +793,9 @@ final class SidebarWidgetCardView: NSView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            header.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            bodyContainer.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            separator.widthAnchor.constraint(equalTo: stack.widthAnchor),
             header.heightAnchor.constraint(equalToConstant: 28),
 
             widgetView.leadingAnchor.constraint(equalTo: bodyContainer.leadingAnchor, constant: 10),

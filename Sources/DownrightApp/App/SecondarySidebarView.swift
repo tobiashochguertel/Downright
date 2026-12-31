@@ -101,13 +101,14 @@ final class SecondarySidebarView: NSView {
         wantsLayer = true
 
         column.orientation = .vertical
-        column.alignment = .width
+        column.alignment = .leading
         column.spacing = 0
         column.detachesHiddenViews = true
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
 
         column.addArrangedSubview(widgetHost)
+        widgetHost.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
 
         emptyState.translatesAutoresizingMaskIntoConstraints = false
         addSubview(emptyState)
