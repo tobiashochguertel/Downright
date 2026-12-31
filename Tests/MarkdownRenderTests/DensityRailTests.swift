@@ -94,7 +94,7 @@ struct DensityRailTests {
         ) == 296)
     }
 
-    @Test("Hover cards leave the entire rail hit area clear", arguments: [520, 600, 720, 800, 1020, 1400])
+    @Test("Hover cards always show, clear of the rail hit area", arguments: [520, 600, 720, 800, 1020, 1400])
     @MainActor
     func previewDoesNotCoverTheRail(width: Int) throws {
         _ = NSApplication.shared
@@ -110,25 +110,22 @@ struct DensityRailTests {
         ))
         defer { preview.hide() }
 
-        let proseBoundary = rail.maxX + (width <= 800 ? 24 : 180)
-        for allowContentOverlap in [false, true] {
+        // 145 points is what larger text leaves in a default-size window,
+        // a little less than the card and its gap need.
+        for margin: CGFloat in [24, 145, 180] {
+            let proseBoundary = rail.maxX + margin
             preview.show(
                 title: "A section title", snippet: "The opening sentence of the section.",
                 footer: "19 words · 1 min read", beside: rail, pointerY: rail.midY,
                 over: parent, maximumTrailingX: proseBoundary, reduceMotion: true,
-                interactive: true, allowContentOverlap: allowContentOverlap
+                interactive: true
             )
-            let shouldShow = allowContentOverlap || width > 800
-            #expect((preview.parent === parent) == shouldShow)
-            if shouldShow {
-                #expect(!preview.frame.intersects(rail), "Card \(preview.frame) intersects rail \(rail)")
-                #expect(preview.frame.maxX <= parent.frame.maxX)
-                if width <= 800 {
-                    #expect(preview.ignoresMouseEvents)
-                } else {
-                    #expect(preview.frame.maxX <= proseBoundary)
-                }
-            }
+            #expect(preview.parent === parent, "No card with a \(margin)pt margin")
+            #expect(preview.titleForTesting == "A section title")
+            #expect(!preview.frame.intersects(rail), "Card \(preview.frame) intersects rail \(rail)")
+            #expect(preview.frame.maxX <= parent.frame.maxX)
+            #expect(preview.ignoresMouseEvents == (margin < 180))
+            if margin >= 180 { #expect(preview.frame.maxX <= proseBoundary) }
             preview.hide()
         }
     }
@@ -758,4 +755,76 @@ struct DensityRailTests {
         }
         #expect(loudTaps > 0)
     }
+    @MainActor
+    private final class PreviewDelegate: DensityGutterDelegate {
+        var previews: [String] = []
+        func densityGutter(_ gutter: DensityGutterView, didRequestScrollToFraction fraction: CGFloat) {}
+        func densityGutter(
+            _ gutter: DensityGutterView, previewAtFraction fraction: CGFloat
+        ) -> (title: String, snippet: String, context: String)? {
+            previews.append("fraction \(fraction)")
+            return ("Second section", "The section opening prose.", "Section 2 of 3")
+        }
+    }
+
+    @Test("Hovering a heading mark presents its section title in a real window")
+    @MainActor
+    func hoveringAMarkShowsTheSectionPreview() async throws {
+        _ = NSApplication.shared
+        let parent = NSWindow(
+            contentRect: NSRect(x: 40, y: 80, width: 900, height: 520),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        parent.isReleasedWhenClosed = false
+        defer { parent.orderOut(nil); parent.close() }
+        let host = NSView(frame: parent.contentView!.bounds)
+        parent.contentView = host
+        let gutter = DensityGutterView(styleSheet: StyleSheet(
+            theme: ThemeStore.shared.current,
+            appearance: parent.effectiveAppearance,
+            reduceMotionOverride: true
+        ))
+        let delegate = PreviewDelegate()
+        gutter.delegate = delegate
+        gutter.frame = NSRect(x: 0, y: 0, width: DensityGutterView.width, height: 520)
+        host.addSubview(gutter)
+        gutter.bands = [
+            DensityBand(kind: .heading(level: 2), startFraction: 0.0, endFraction: 0.3),
+            DensityBand(kind: .heading(level: 2), startFraction: 0.35, endFraction: 0.65),
+            DensityBand(kind: .heading(level: 2), startFraction: 0.7, endFraction: 1.0),
+        ]
+        gutter.outlineEntries = [
+            DensityOutlineEntry(title: "First section", level: 2, fraction: 0.0),
+            DensityOutlineEntry(title: "Second section", level: 2, fraction: 0.35),
+            DensityOutlineEntry(title: "Third section", level: 2, fraction: 0.7),
+        ]
+        gutter.layoutSubtreeIfNeeded()
+        gutter.updateTrackingAreas()
+        let marks = gutter.markPositionsForTesting
+        #expect(marks.count == 3)
+        let point = NSPoint(x: gutter.bounds.midX, y: marks[1])
+        let windowPoint = gutter.convert(point, to: nil)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: windowPoint, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: parent.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 0, pressure: 0
+        ))
+        gutter.mouseMoved(with: event)
+        try await Task.sleep(for: .milliseconds(90))
+        #expect(gutter.previewIsVisibleForTesting)
+        #expect(gutter.previewTitleForTesting == "Second section")
+        #expect(gutter.previewWindowForTesting.parent === parent)
+        #expect(!gutter.previewWindowForTesting.frame.intersects(
+            parent.convertToScreen(gutter.convert(gutter.bounds, to: nil))
+        ))
+        #expect(gutter.outlineEntryTitlesForTesting == [
+            "First section", "Second section", "Third section",
+        ])
+        #expect(!gutter.outlineIsVisibleForTesting)
+        gutter.mouseExited(with: event)
+        try await Task.sleep(for: .milliseconds(110))
+        #expect(!gutter.previewIsVisibleForTesting)
+    }
+
 }
