@@ -322,9 +322,11 @@ final class SidebarWidgetHostView: NSStackView {
     func cardResizeHandleIsHiddenForTesting(_ id: String) -> Bool? {
         cards[id]?.resizeHandleIsHiddenForTesting
     }
+#if DEBUG
     func dragCardHeightForTesting(_ id: String, by delta: CGFloat, finished: Bool = true) {
         cards[id]?.dragBodyHeightForTesting(by: delta, finished: finished)
     }
+#endif
     func performCardActionForTesting(_ id: String, _ action: SidebarWidgetCardAction) {
         cards[id]?.performOverflowActionForTesting(action)
     }
@@ -964,9 +966,11 @@ final class SidebarWidgetCardView: NSView {
         invalidateIntrinsicContentSize()
     }
 
+#if DEBUG
     func dragBodyHeightForTesting(by delta: CGFloat, finished: Bool = true) {
         resizeHandle.dragForTesting(by: delta, finished: finished)
     }
+#endif
 
     func performOverflowActionForTesting(_ action: SidebarWidgetCardAction) {
         header.performActionForTesting(action)
