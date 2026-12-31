@@ -39,6 +39,10 @@ every release; Sparkle orders updates by it.
   badges and opening-order badges draw their numbers from an explicitly
   centered text rect, fixing the off-center single-digit alignment.
 
+- **Resizable sidebar widgets.** Each widget card has a bottom-edge resize
+  handle (64–420 pt); dragging resizes it live and persists the height per
+  widget across relaunch, with Outline scrolling inside the chosen height.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and

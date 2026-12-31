@@ -1317,6 +1317,8 @@
 "Add Widget…" = "添加小组件…";
 "Remove from Sidebar" = "从侧边栏移除";
 "Widget actions" = "小组件操作";
+"Resize widget height" = "调整小组件高度";
+"Drag up or down to change this widget's height" = "上下拖动以更改此小组件的高度";
 "Collapse %@" = "折叠 %@";
 "Expand %@" = "展开 %@";
 "Shows the active document title, word count and reading time." = "显示当前文档的标题、字数与预计阅读时间。";
