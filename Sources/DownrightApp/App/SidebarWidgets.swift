@@ -218,7 +218,10 @@ enum SidebarWidgetPreferences {
 @MainActor
 final class SidebarWidgetHostView: NSStackView {
     var styleSheet: StyleSheet {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
     }
 
     var isCollapsed: Bool = false {
@@ -233,7 +236,19 @@ final class SidebarWidgetHostView: NSStackView {
     var isSuppressedByCollapse: Bool = false {
         didSet {
             guard isSuppressedByCollapse != oldValue else { return }
-            rebuild()
+            if isSuppressedByCollapse {
+                // The sidebar itself is hidden by the hidden collapse strategy.
+                // Keep the rendered cards and widgets alive so reopening the
+                // sidebar does not recreate tables, scroll views and layers.
+                isHidden = true
+                invalidateIntrinsicContentSize()
+            } else if !activeDefinitions.isEmpty,
+                      renderedDefinitionIDs == activeDefinitions.map(\.id) {
+                isHidden = false
+                invalidateIntrinsicContentSize()
+            } else {
+                rebuild()
+            }
         }
     }
 
@@ -244,6 +259,7 @@ final class SidebarWidgetHostView: NSStackView {
     private(set) var side: VerticalTabsPosition = .left
     private var registry: SidebarWidgetRegistry = .shared
     private var activeDefinitions: [SidebarWidgetDefinition] = []
+    private var renderedDefinitionIDs: [String] = []
     private var settings: [SidebarWidgetSetting] = []
     private var collapsedWidgetIDs: Set<String> = []
     private var widgets: [String: SidebarWidget] = [:]
@@ -338,6 +354,7 @@ final class SidebarWidgetHostView: NSStackView {
         registry: SidebarWidgetRegistry = .shared
     ) {
         let resolved = SidebarWidgetPreferences.resolved(settings, registry: registry)
+        let previousSettings = self.settings
         self.settings = resolved
         let next = resolved
             .filter { $0.enabled && $0.position == side }
@@ -347,10 +364,12 @@ final class SidebarWidgetHostView: NSStackView {
         self.registry = registry
         let sameDefinitionIDs = next.map(\.id) == activeDefinitions.map(\.id)
         if sameRegistry && sameDefinitionIDs {
-            applyStyle()
-            applyHeights()
-            refreshWidgets()
-            onActiveWidgetsChange?()
+            if resolved != previousSettings {
+                applyHeights()
+            }
+            if renderedDefinitionIDs != activeDefinitions.map(\.id) {
+                rebuild()
+            }
             return
         }
         activeDefinitions = next
@@ -476,18 +495,20 @@ final class SidebarWidgetHostView: NSStackView {
     }
 
     private func rebuild() {
-        for view in arrangedSubviews {
-            removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        widgets.removeAll()
-        cards.removeAll()
-        railItems.removeAll()
-        guard !activeDefinitions.isEmpty, !isSuppressedByCollapse else {
+        let nextIDs = activeDefinitions.map(\.id)
+        if activeDefinitions.isEmpty {
+            clearRenderedViews()
             isHidden = true
             invalidateIntrinsicContentSize()
             return
         }
+        if isSuppressedByCollapse {
+            if renderedDefinitionIDs != nextIDs { clearRenderedViews() }
+            isHidden = true
+            invalidateIntrinsicContentSize()
+            return
+        }
+        clearRenderedViews()
         isHidden = false
         spacing = isCollapsed ? 4 : 0
         alignment = isCollapsed ? .centerX : .leading
@@ -527,7 +548,19 @@ final class SidebarWidgetHostView: NSStackView {
                 card.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
             }
         }
+        renderedDefinitionIDs = nextIDs
         invalidateIntrinsicContentSize()
+    }
+
+    private func clearRenderedViews() {
+        for view in arrangedSubviews {
+            removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        widgets.removeAll()
+        cards.removeAll()
+        railItems.removeAll()
+        renderedDefinitionIDs = []
     }
 
     private func applyStyle() {
@@ -535,6 +568,9 @@ final class SidebarWidgetHostView: NSStackView {
         cards.values.forEach { $0.styleSheet = styleSheet }
         railItems.values.forEach { $0.styleSheet = styleSheet }
         widgets.values.forEach { $0.applyStyleSheet(styleSheet) }
+        if renderedDefinitionIDs == activeDefinitions.map(\.id), !activeDefinitions.isEmpty {
+            isHidden = isSuppressedByCollapse
+        }
     }
 }
 
@@ -550,7 +586,10 @@ enum SidebarWidgetCardAction {
 @MainActor
 final class SidebarWidgetSectionHeaderView: NSView {
     var styleSheet: StyleSheet {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
     }
 
     let disclosureButton = NSButton()
@@ -796,7 +835,10 @@ final class SidebarWidgetSectionHeaderView: NSView {
 @MainActor
 final class SidebarWidgetCardView: NSView {
     var styleSheet: StyleSheet {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
     }
 
     static let minimumBodyHeight: CGFloat = 64

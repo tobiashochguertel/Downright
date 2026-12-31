@@ -140,6 +140,42 @@ final class DocumentWindowController: NSWindowController {
         }
     }
 
+    private struct SidebarConfiguration: Equatable {
+        let tabPlacement: TabPlacement
+        let verticalTabsCollapsed: Bool
+        let verticalTabsSidebarWidth: CGFloat
+        let secondSidebarEnabled: Bool
+        let openDocumentsSidebarPosition: VerticalTabsPosition
+        let secondarySidebarCollapsed: Bool
+        let secondarySidebarWidth: CGFloat
+        let sidebarWidgets: [SidebarWidgetSetting]
+        let groupVerticalTabsByProject: Bool
+        let verticalSidebarProjectSort: ProjectSortOrder
+        let verticalSidebarDocumentSort: DocumentSortOrder
+        let verticalSidebarCollapsedSections: [String]
+        let verticalSidebarNestedFolders: Bool
+        let verticalSidebarFoldersVisible: Bool
+        let verticalSidebarCollapsedFolders: [String]
+        let verticalSidebarAutoExpandProjectOnOpen: Bool
+        let verticalSidebarProjectActivityBadges: Bool
+        let verticalSidebarRefreshAfterTimer: Bool
+        let verticalSidebarRefreshIntervalSeconds: Int
+        let verticalSidebarRefreshButtonPosition: SidebarActionPosition
+        let verticalSidebarRefreshVisualFeedback: Bool
+        let verticalSidebarRefreshSound: Bool
+        let sidebarCollapsedForWidth: Bool
+        let collapseStrategyID: String
+    }
+
+    private enum SidebarRowArrangement: Equatable {
+        case horizontal
+        case single(VerticalTabsPosition)
+        case second(openSide: VerticalTabsPosition)
+    }
+
+    private var lastSidebarConfiguration: SidebarConfiguration?
+    private var sidebarRowArrangement: SidebarRowArrangement?
+
     // Persistent chrome
     let breadcrumbView = BreadcrumbView()
     let densityGutterView = DensityGutterView()
@@ -598,6 +634,8 @@ final class DocumentWindowController: NSWindowController {
         documentArea = nil
         verticalTabsSidebar = nil
         secondarySidebar = nil
+        lastSidebarConfiguration = nil
+        sidebarRowArrangement = nil
         horizontalTabsBar = nil
         contentRow = nil
         barStack = nil
@@ -1083,6 +1121,8 @@ final class DocumentWindowController: NSWindowController {
     // MARK: - Interface
 
     private func buildInterface() {
+        lastSidebarConfiguration = nil
+        sidebarRowArrangement = nil
         primaryContainer = MarkdownContainerView(storage: markdownDocument.storage)
         primaryContainer.textView.plantUMLRenderer = LocalPlantUMLRenderer()
         primaryContainer.textView.markdownDelegate = self
@@ -1563,13 +1603,16 @@ final class DocumentWindowController: NSWindowController {
     /// app-wide reader settings.
     func refreshThemeResolution() {
         guard let window else { return }
-        window.applyThemeAppearance(for: ThemeStore.shared.current)
-        let resolved = makeStyleSheet(
-            theme: ThemeStore.shared.current,
-            appearance: window.effectiveAppearance
-        )
-        activeStyleSheet = resolved
-        applyStyleSheet()
+        PerformanceTrace.span("ui.theme", "resolve") {
+            window.applyThemeAppearance(for: ThemeStore.shared.current)
+            let resolved = makeStyleSheet(
+                theme: ThemeStore.shared.current,
+                appearance: window.effectiveAppearance
+            )
+            guard resolved != activeStyleSheet else { return }
+            activeStyleSheet = resolved
+            applyStyleSheet()
+        }
     }
 
     @objc private func accessibilityDisplayOptionsDidChange() {
@@ -1587,8 +1630,14 @@ final class DocumentWindowController: NSWindowController {
     private func updateTabSurfaces() {
         let items = OpenDocumentsModel.shared.items
         let vertical = Preferences.shared.values.tabPlacement.isVertical
-        verticalTabsSidebar?.update(items: vertical ? items : [])
-        horizontalTabsBar?.update(items: vertical ? [] : items)
+        if let sidebar = verticalTabsSidebar {
+            let desired = vertical ? items : []
+            if sidebar.items != desired { sidebar.update(items: desired) }
+        }
+        if let horizontal = horizontalTabsBar {
+            let desired = vertical ? [] : items
+            if horizontal.items != desired { horizontal.update(items: desired) }
+        }
     }
 
     /// First press opts into the vertical surface and expands it; later presses
@@ -1611,28 +1660,41 @@ final class DocumentWindowController: NSWindowController {
     /// sidebar so the documents sidebar can stay where the reader placed it.
     func toggleSidebar(on side: VerticalTabsPosition) {
         let values = Preferences.shared.values
-        guard values.tabPlacement.isVertical else {
+        let opening = !sidebarIsShowing(
+            on: side,
+            vertical: values.tabPlacement.isVertical,
+            openSide: values.secondSidebarEnabled
+                ? values.openDocumentsSidebarPosition
+                : values.tabPlacement.sidebarPosition,
+            values: values
+        )
+        PerformanceTrace.span(
+            "ui.sidebar", "toggle",
+            metadata: ["side": side.rawValue, "opening": opening ? "true" : "false"]
+        ) {
+            guard values.tabPlacement.isVertical else {
+                Preferences.shared.update {
+                    $0.tabPlacement = side == .left ? .verticalLeading : .verticalTrailing
+                    $0.verticalTabsCollapsed = false
+                }
+                return
+            }
+            if let surface = sidebarSurface(on: side, values: values) {
+                switch surface {
+                case .openDocuments:
+                    Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
+                case .secondary:
+                    Preferences.shared.update { $0.secondarySidebarCollapsed.toggle() }
+                }
+                return
+            }
+            // A single sidebar lives on the opposite side. Open an empty second
+            // sidebar on the requested side while keeping documents where they are.
             Preferences.shared.update {
-                $0.tabPlacement = side == .left ? .verticalLeading : .verticalTrailing
-                $0.verticalTabsCollapsed = false
+                $0.secondSidebarEnabled = true
+                $0.openDocumentsSidebarPosition = side == .left ? .right : .left
+                $0.secondarySidebarCollapsed = false
             }
-            return
-        }
-        if let surface = sidebarSurface(on: side, values: values) {
-            switch surface {
-            case .openDocuments:
-                Preferences.shared.update { $0.verticalTabsCollapsed.toggle() }
-            case .secondary:
-                Preferences.shared.update { $0.secondarySidebarCollapsed.toggle() }
-            }
-            return
-        }
-        // A single sidebar lives on the opposite side. Open an empty second
-        // sidebar on the requested side while keeping documents where they are.
-        Preferences.shared.update {
-            $0.secondSidebarEnabled = true
-            $0.openDocumentsSidebarPosition = side == .left ? .right : .left
-            $0.secondarySidebarCollapsed = false
         }
     }
 
@@ -1717,6 +1779,50 @@ final class DocumentWindowController: NSWindowController {
               secondarySidebarWidthConstraint != nil
         else { return }
         let values = Preferences.shared.values
+        let configuration = SidebarConfiguration(
+            tabPlacement: values.tabPlacement,
+            verticalTabsCollapsed: values.verticalTabsCollapsed,
+            verticalTabsSidebarWidth: values.verticalTabsSidebarWidth,
+            secondSidebarEnabled: values.secondSidebarEnabled,
+            openDocumentsSidebarPosition: values.openDocumentsSidebarPosition,
+            secondarySidebarCollapsed: values.secondarySidebarCollapsed,
+            secondarySidebarWidth: values.secondarySidebarWidth,
+            sidebarWidgets: values.sidebarWidgets,
+            groupVerticalTabsByProject: values.groupVerticalTabsByProject,
+            verticalSidebarProjectSort: values.verticalSidebarProjectSort,
+            verticalSidebarDocumentSort: values.verticalSidebarDocumentSort,
+            verticalSidebarCollapsedSections: values.verticalSidebarCollapsedSections,
+            verticalSidebarNestedFolders: values.verticalSidebarNestedFolders,
+            verticalSidebarFoldersVisible: values.verticalSidebarFoldersVisible,
+            verticalSidebarCollapsedFolders: values.verticalSidebarCollapsedFolders,
+            verticalSidebarAutoExpandProjectOnOpen: values.verticalSidebarAutoExpandProjectOnOpen,
+            verticalSidebarProjectActivityBadges: values.verticalSidebarProjectActivityBadges,
+            verticalSidebarRefreshAfterTimer: values.verticalSidebarRefreshAfterTimer,
+            verticalSidebarRefreshIntervalSeconds: values.verticalSidebarRefreshIntervalSeconds,
+            verticalSidebarRefreshButtonPosition: values.verticalSidebarRefreshButtonPosition,
+            verticalSidebarRefreshVisualFeedback: values.verticalSidebarRefreshVisualFeedback,
+            verticalSidebarRefreshSound: values.verticalSidebarRefreshSound,
+            sidebarCollapsedForWidth: sidebarCollapsedForWidth,
+            collapseStrategyID: sidebarCollapseStrategy.id
+        )
+        guard configuration != lastSidebarConfiguration else { return }
+        let previous = lastSidebarConfiguration
+        lastSidebarConfiguration = configuration
+        PerformanceTrace.span("ui.sidebar", "apply") {
+            applyVerticalTabsPreferenceBody(
+                sidebar: sidebar, secondary: secondary, contentRow: contentRow,
+                values: values, previous: previous
+            )
+        }
+    }
+
+    private func applyVerticalTabsPreferenceBody(
+        sidebar: VerticalTabsSidebarView,
+        secondary: SecondarySidebarView,
+        contentRow: NSStackView,
+        values: Preferences.Values,
+        previous: SidebarConfiguration?
+    ) {
         let placement = values.tabPlacement
         let vertical = placement.isVertical
         let showSecond = vertical && values.secondSidebarEnabled
@@ -1735,8 +1841,9 @@ final class DocumentWindowController: NSWindowController {
         secondary.collapseStrategy = collapseStrategy
         sidebar.position = openSide
         sidebar.isCollapsed = effectiveSidebarCollapsed
-        sidebar.isHidden = !vertical
+        let sidebarHidden = !vertical
             || (effectiveSidebarCollapsed && collapseStrategy.hidesSidebarWhenCollapsed)
+        if sidebar.isHidden != sidebarHidden { sidebar.isHidden = sidebarHidden }
         sidebar.groupsByProject = values.groupVerticalTabsByProject
         sidebar.projectSortOrder = values.verticalSidebarProjectSort
         sidebar.documentSortOrder = values.verticalSidebarDocumentSort
@@ -1749,32 +1856,77 @@ final class DocumentWindowController: NSWindowController {
         sidebar.actionPosition = values.verticalSidebarRefreshButtonPosition
         sidebar.refreshVisualFeedbackEnabled = values.verticalSidebarRefreshVisualFeedback
         sidebar.refreshSoundEnabled = values.verticalSidebarRefreshSound
-        configureProjectRefresh()
+        let timerSettingsChanged = previous == nil
+            || previous?.groupVerticalTabsByProject != values.groupVerticalTabsByProject
+            || previous?.verticalSidebarRefreshAfterTimer != values.verticalSidebarRefreshAfterTimer
+            || previous?.verticalSidebarRefreshIntervalSeconds
+                != values.verticalSidebarRefreshIntervalSeconds
+        if timerSettingsChanged { configureProjectRefresh() }
         sidebar.setExpandedWidth(
             VerticalTabsSidebarView.clampedWidth(values.verticalTabsSidebarWidth)
         )
         // Optional: a resize can arrive while `buildInterface` is still
         // creating this constraint, and a nil here used to crash the window.
-        sidebarWidthConstraint?.constant = vertical
+        let sidebarWidth: CGFloat = vertical
             ? (effectiveSidebarCollapsed ? sidebar.preferredWidth : sidebar.expandedWidth)
             : 0
+        if sidebarWidthConstraint?.constant != sidebarWidth {
+            sidebarWidthConstraint?.constant = sidebarWidth
+        }
         let secondarySide: VerticalTabsPosition = openSide == .left ? .right : .left
         secondary.position = secondarySide
         secondary.isCollapsed = effectiveSecondarySidebarCollapsed
-        secondary.isHidden = !showSecond
+        let secondaryHidden = !showSecond
             || (effectiveSecondarySidebarCollapsed && collapseStrategy.hidesSidebarWhenCollapsed)
+        if secondary.isHidden != secondaryHidden { secondary.isHidden = secondaryHidden }
         secondary.setExpandedWidth(
             SecondarySidebarView.clampedWidth(values.secondarySidebarWidth)
         )
-        secondarySidebarWidthConstraint?.constant = showSecond
+        let secondaryWidth: CGFloat = showSecond
             ? (effectiveSecondarySidebarCollapsed ? secondary.preferredWidth : secondary.expandedWidth)
             : 0
+        if secondarySidebarWidthConstraint?.constant != secondaryWidth {
+            secondarySidebarWidthConstraint?.constant = secondaryWidth
+        }
         let widgetSettings = SidebarWidgetPreferences.resolved(values.sidebarWidgets)
-        sidebar.configureWidgets(side: openSide, settings: widgetSettings)
-        secondary.configureWidgets(side: secondarySide, settings: widgetSettings)
+        PerformanceTrace.span("ui.sidebar", "widgets") {
+            sidebar.configureWidgets(side: openSide, settings: widgetSettings)
+            secondary.configureWidgets(side: secondarySide, settings: widgetSettings)
+        }
         // The sidebar no longer dictates the floor: below its own threshold it
         // collapses to the rail, so the window can be half a laptop screen wide.
-        window?.minSize = NSSize(width: 520, height: 400)
+        if window?.minSize != NSSize(width: 520, height: 400) {
+            window?.minSize = NSSize(width: 520, height: 400)
+        }
+        let arrangement: SidebarRowArrangement = !vertical
+            ? .horizontal
+            : (showSecond ? .second(openSide: openSide) : .single(placement.sidebarPosition))
+        if sidebarRowArrangement != arrangement {
+            sidebarRowArrangement = arrangement
+            applySidebarRowArrangement(
+                arrangement, sidebar: sidebar, secondary: secondary, contentRow: contentRow
+            )
+        }
+        refreshSidebarToggleButtons()
+        if horizontalTabsBar?.isHidden != vertical { horizontalTabsBar?.isHidden = vertical }
+        let horizontalHeight: CGFloat = vertical ? 0 : 32
+        if horizontalTabsBarHeight?.constant != horizontalHeight {
+            horizontalTabsBarHeight?.constant = horizontalHeight
+        }
+        PerformanceTrace.span("ui.sidebar", "tabs") {
+            updateTabSurfaces()
+        }
+        if previous == nil || previous?.tabPlacement != values.tabPlacement {
+            window?.toolbar?.validateVisibleItems()
+        }
+    }
+
+    private func applySidebarRowArrangement(
+        _ arrangement: SidebarRowArrangement,
+        sidebar: VerticalTabsSidebarView,
+        secondary: SecondarySidebarView,
+        contentRow: NSStackView
+    ) {
         sidebarHeightConstraint?.isActive = false
         secondarySidebarHeightConstraint?.isActive = false
         if sidebar.superview === contentRow {
@@ -1785,28 +1937,24 @@ final class DocumentWindowController: NSWindowController {
             contentRow.removeArrangedSubview(secondary)
             secondary.removeFromSuperview()
         }
-        if vertical {
-            if showSecond {
-                if openSide == .left {
-                    contentRow.insertArrangedSubview(sidebar, at: 0)
-                    contentRow.addArrangedSubview(secondary)
-                } else {
-                    contentRow.insertArrangedSubview(secondary, at: 0)
-                    contentRow.addArrangedSubview(sidebar)
-                }
-                sidebarHeightConstraint?.isActive = true
-                secondarySidebarHeightConstraint?.isActive = true
+        switch arrangement {
+        case .horizontal:
+            break
+        case .single(let placement):
+            let index = placement == .left ? 0 : contentRow.arrangedSubviews.count
+            contentRow.insertArrangedSubview(sidebar, at: index)
+            sidebarHeightConstraint?.isActive = true
+        case .second(let openSide):
+            if openSide == .left {
+                contentRow.insertArrangedSubview(sidebar, at: 0)
+                contentRow.addArrangedSubview(secondary)
             } else {
-                let index = placement == .verticalLeading ? 0 : contentRow.arrangedSubviews.count
-                contentRow.insertArrangedSubview(sidebar, at: index)
-                sidebarHeightConstraint?.isActive = true
+                contentRow.insertArrangedSubview(secondary, at: 0)
+                contentRow.addArrangedSubview(sidebar)
             }
+            sidebarHeightConstraint?.isActive = true
+            secondarySidebarHeightConstraint?.isActive = true
         }
-        refreshSidebarToggleButtons()
-        horizontalTabsBar?.isHidden = vertical
-        horizontalTabsBarHeight?.constant = vertical ? 0 : 32
-        updateTabSurfaces()
-        window?.toolbar?.validateVisibleItems()
     }
 
     /// Schedules the optional periodic project re-scan. The manual Refresh
@@ -1833,14 +1981,16 @@ final class DocumentWindowController: NSWindowController {
 #endif
 
     @objc private func preferencesDidChange() {
-        applyVerticalTabsPreference()
-        updateSidebarForWindowWidth()
-        refreshThemeResolution()
-        applyFocusMode(Preferences.shared.values.focusMode, animated: true)
-        applyStatusBarPreference()
-        rebuildSiblingScannerIfFoldersChanged()
-        syncPathResolutionPreference()
-        refreshCitationResolution()
+        PerformanceTrace.span("ui.window", "preferences") {
+            applyVerticalTabsPreference()
+            updateSidebarForWindowWidth()
+            refreshThemeResolution()
+            applyFocusMode(Preferences.shared.values.focusMode, animated: true)
+            applyStatusBarPreference()
+            rebuildSiblingScannerIfFoldersChanged()
+            syncPathResolutionPreference()
+            refreshCitationResolution()
+        }
     }
 
     private func syncPathResolutionPreference() {
@@ -1925,34 +2075,36 @@ final class DocumentWindowController: NSWindowController {
     }
 
     func applyStyleSheet() {
-        primaryContainer.styleSheet = activeStyleSheet
-        splitContainer?.styleSheet = activeStyleSheet
-        verticalTabsSidebar?.styleSheet = activeStyleSheet
-        secondarySidebar?.styleSheet = activeStyleSheet
-        horizontalTabsBar?.styleSheet = activeStyleSheet
-        splitViewContainer?.styleSheet = activeStyleSheet
-        breadcrumbView.styleSheet = activeStyleSheet
-        densityGutterView.styleSheet = activeStyleSheet
-        statusBarView.styleSheet = activeStyleSheet
-        progressRing.styleSheet = activeStyleSheet
-        taskPanel?.styleSheet = activeStyleSheet
-        floatingSurface?.styleSheet = activeStyleSheet
-        findBar?.styleSheet = activeStyleSheet
-        searchInspector?.styleSheet = activeStyleSheet
-        historyInspector?.styleSheet = activeStyleSheet
-        conflictBar?.styleSheet = activeStyleSheet
-        changeSummaryBar?.styleSheet = activeStyleSheet
-        searchResults?.styleSheet = activeStyleSheet
-        frontMatterEditor?.styleSheet = activeStyleSheet
-        assetDoctorPanel?.styleSheet = activeStyleSheet
-        // The inspector header is chrome like any other panel's; it never
-        // followed the theme before because nothing assigned it one.
-        inspectorHost?.styleSheet = activeStyleSheet
-        (rootView as? DocumentRootView)?.backgroundColor = activeStyleSheet.background
-        toolbarGlassBand?.styleSheet = activeStyleSheet
-        window?.backgroundColor = activeStyleSheet.background
-        refreshAppearanceButton()
-        applyRenderConfiguration()
+        PerformanceTrace.span("ui.theme", "apply") {
+            primaryContainer.styleSheet = activeStyleSheet
+            splitContainer?.styleSheet = activeStyleSheet
+            verticalTabsSidebar?.styleSheet = activeStyleSheet
+            secondarySidebar?.styleSheet = activeStyleSheet
+            horizontalTabsBar?.styleSheet = activeStyleSheet
+            splitViewContainer?.styleSheet = activeStyleSheet
+            breadcrumbView.styleSheet = activeStyleSheet
+            densityGutterView.styleSheet = activeStyleSheet
+            statusBarView.styleSheet = activeStyleSheet
+            progressRing.styleSheet = activeStyleSheet
+            taskPanel?.styleSheet = activeStyleSheet
+            floatingSurface?.styleSheet = activeStyleSheet
+            findBar?.styleSheet = activeStyleSheet
+            searchInspector?.styleSheet = activeStyleSheet
+            historyInspector?.styleSheet = activeStyleSheet
+            conflictBar?.styleSheet = activeStyleSheet
+            changeSummaryBar?.styleSheet = activeStyleSheet
+            searchResults?.styleSheet = activeStyleSheet
+            frontMatterEditor?.styleSheet = activeStyleSheet
+            assetDoctorPanel?.styleSheet = activeStyleSheet
+            // The inspector header is chrome like any other panel's; it never
+            // followed the theme before because nothing assigned it one.
+            inspectorHost?.styleSheet = activeStyleSheet
+            (rootView as? DocumentRootView)?.backgroundColor = activeStyleSheet.background
+            toolbarGlassBand?.styleSheet = activeStyleSheet
+            window?.backgroundColor = activeStyleSheet.background
+            refreshAppearanceButton()
+            applyRenderConfiguration()
+        }
     }
 
     private func applyRenderConfiguration() {

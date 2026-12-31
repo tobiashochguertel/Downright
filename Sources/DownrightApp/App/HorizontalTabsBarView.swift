@@ -11,6 +11,7 @@ import MarkdownRender
 final class HorizontalTabsBarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             applyStyle()
             chips.forEach { $0.styleSheet = styleSheet }
         }

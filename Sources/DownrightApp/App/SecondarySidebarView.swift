@@ -10,6 +10,7 @@ import MarkdownRender
 final class SecondarySidebarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             applyStyle()
             emptyState.styleSheet = styleSheet
             widgetHost.styleSheet = styleSheet

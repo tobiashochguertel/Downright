@@ -12,6 +12,12 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Opening and closing the sidebar is immediate again.** Toggling a sidebar
+  now updates only its collapsed state instead of rebuilding the open-document
+  list, re-arranging the window stack, recreating widgets and required theme
+  work for every preference notification. The 200-document sidebar toggle drops
+  from seconds to milliseconds.
+
 - **Both vertical sidebars resize again.** The collapse strategy no longer
   hides the resize handle on an expanded sidebar, so dragging the inner edge of
   the primary or secondary sidebar resizes it live and persists its width.

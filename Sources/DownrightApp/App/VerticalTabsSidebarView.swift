@@ -7,6 +7,7 @@ import MarkdownRender
 final class VerticalTabsSidebarView: NSView {
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             applyStyle()
             rows.forEach { $0.styleSheet = styleSheet }
             headers.values.forEach { $0.styleSheet = styleSheet }
@@ -18,9 +19,12 @@ final class VerticalTabsSidebarView: NSView {
     var isCollapsed: Bool = false {
         didSet {
             guard isCollapsed != oldValue else { return }
+            let wasGrouping = groupsByProject
+                && (!oldValue || collapseStrategy.showsProjectGrouping)
             applyCollapsePresentation()
-            update(items: items)
-            needsLayout = true
+            let isGrouping = groupsByProject
+                && (!isCollapsed || collapseStrategy.showsProjectGrouping)
+            if wasGrouping != isGrouping { update(items: items) } else { needsLayout = true }
         }
     }
 
@@ -29,9 +33,12 @@ final class VerticalTabsSidebarView: NSView {
     var collapseStrategy: any SidebarCollapseStrategy = SidebarCollapseStrategies.hidden {
         didSet {
             guard collapseStrategy.id != oldValue.id else { return }
+            let wasGrouping = groupsByProject
+                && (!isCollapsed || oldValue.showsProjectGrouping)
             applyCollapsePresentation()
-            update(items: items)
-            needsLayout = true
+            let isGrouping = groupsByProject
+                && (!isCollapsed || collapseStrategy.showsProjectGrouping)
+            if wasGrouping != isGrouping { update(items: items) } else { needsLayout = true }
         }
     }
 

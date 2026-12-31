@@ -17,7 +17,12 @@ final class ChromeGlass: Motion.SpringSurfaceView {
         case control
     }
 
-    var styleSheet: StyleSheet { didSet { updateMaterial() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            updateMaterial()
+        }
+    }
     var cornerRadius: CGFloat { didSet { applyStyle() } }
     var roundedCorners: RoundedCorners { didSet { applyStyle() } }
     var tint: Tint { didSet { updateMaterial() } }
