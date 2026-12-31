@@ -5193,3 +5193,44 @@ todos:
           time: 20:14:07
           timezone: +01:00
         text: 'Follow-up on branch fix/toolbar-feedback-gpu-animation (77a9cb7): the residual GPU peak on real toolbar clicks came from implicit 0.25 s Core Animation actions on ToolbarInteractiveButton hover/press/isOn feedback layers, not sidebar layout. Feedback layer opacity and transform updates now run inside CATransaction.setDisableActions(true), keeping the visual state immediate without starting WindowServer animations. A non-intrusive in-process probe (no cursor movement or focus steal; sidebar toggle loop with simulated hover/press feedback) measured +8.8 pp over adjacent idle before the fix versus +1.4 to +6.1 pp (avg +3.1 pp over five runs) after, with a +2.0 pp no-sidebar/no-feedback control. Added ToolbarFeedbackTransactionTests; CHANGELOG and benchmark doc updated. Full source gate passed: 2111 tests executed.'
+  - id: session-merge
+    title: Merge saved session files into the current running session
+    description:
+      short: |
+        Merge Session… and `down session merge PATH` add the documents from a
+        saved named session into the active workspace without closing or
+        replacing the reader's current documents.
+      long: |
+        Add a File menu command and CLI action that load a named YAML session
+        and append its documents to the active workspace. Keep the active
+        document and existing open documents, skip duplicates by file identity,
+        add new documents lazily with their saved modes, create a workspace
+        when none exists, report missing paths once, and leave state untouched
+        for malformed files.
+    status: done
+    priority: medium
+    tags: [session, cli, menu, files]
+    created:
+      date: "2026-12-31"
+      time: "21:08:56"
+      timezone: "+01:00"
+    related_files:
+      - Sources/DownrightApp/App/AppDelegate.swift
+      - Sources/DownrightApp/App/MainMenu.swift
+      - Sources/DownrightApp/Support/Commands.swift
+      - Sources/drdownright/CommandLineSessionRequest.swift
+      - Sources/drdownright/MarkdownCLI.swift
+      - Sources/down/main.swift
+      - Tests/DownrightAppTests/NamedSessionTests.swift
+      - Tests/MarkdownCLITests/NamedSessionFormatTests.swift
+      - Docs/NAMED-SESSIONS.md
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 21:08:56
+          timezone: +01:00
+        text: 'Implemented on branch feat/session-merge (db3f11a): File → Merge Session… and `down session merge PATH` load a named YAML session and add its documents to the active workspace without replacing open documents, keep the active document, dedupe by FileIdentity, preserve saved modes for new documents, create a workspace when none exists, report missing files once, and reject malformed YAML before mutation. Added NamedSession merge tests, CLI parser/handoff tests and menu command assertions; NAMED-SESSIONS.md and CHANGELOG updated. Full source gate passed: 2114 tests executed.'
+    updated:
+      date: '2026-12-31'
+      time: 21:08:56
+      timezone: +01:00

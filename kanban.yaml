@@ -121,5 +121,6 @@ board:
         - fix-action-bar-search-lag
         - fix-dark-mode-switch-defects
         - fix-density-gutter-hover-titles
+        - session-merge
       started: true
       finished: true
