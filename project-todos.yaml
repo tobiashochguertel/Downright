@@ -4914,7 +4914,7 @@ todos:
         or panel animation) and fix it so clicking the toolbar search action
         immediately shows the search bar focused with no second click. Keep toggle
         behavior consistent with the keyboard shortcut and Escape/close paths.
-    status: todo
+    status: done
     priority: high
     tags: [toolbar, search, find, performance, interaction, bug]
     created:
@@ -4940,6 +4940,17 @@ todos:
         kind: todo
         relation: relates-to
         title: Earlier search focus fix
+    updated:
+      date: '2026-12-31'
+      time: 18:02:20
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 18:02:20
+          timezone: +01:00
+        text: 'Implemented on branch fix-action-bar-search-lag (2ce298a, merged e5b95fb as part of chore/sidebar-perf-darkmode-next-batch): toolbar controls accept first mouse; FindBar entrance is an immediate single opacity presence fade; showFindBar computes its frame directly and no longer forces full-window layout; targeted toolbar refresh and query retention across close/reopen. Added Tests/DownrightAppTests/SearchToolbarActionTests.swift using real WindowInput first clicks in Document/Source/Read modes with sidebar and panel open. Debug first-click open span 38.6 -> 29.5-32.6 ms (22.1 ms earlier run), focus 5.2 -> 1.2-2.6 ms, toolbar 5.2 -> 0.14-0.15 ms. Full source gate passed: 2107 tests executed.'
+
   - id: fix-dark-mode-switch-defects
     title: Fix dark-mode UI defects after switching from System/Light appearance
     description:
@@ -4961,7 +4972,7 @@ todos:
         update order, contrast and geometry changes on live light<->dark switches.
         Add a contrast/legibility check and fix the concrete defects without
         regressing light mode.
-    status: todo
+    status: done
     priority: high
     tags: [theme, dark-mode, appearance, glass, contrast, toolbar, layout, bug]
     created:
@@ -4994,6 +5005,17 @@ todos:
         kind: todo
         relation: relates-to
         title: New header control that triggers live mode switches
+    updated:
+      date: '2026-12-31'
+      time: 18:02:20
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 18:02:20
+          timezone: +01:00
+        text: 'Implemented on branch fix-dark-mode-switch-defects (1303a1c, merged 779e5fc as part of chore/sidebar-perf-darkmode-next-batch; follow-up fixes e50931a/e3bfde4): added StyleSheet Equatable and StyleSheetThemed propagation from InspectorHostView/FloatingPanelSurface to existing panels, child window appearance and dimming wash (0.99 opaque, 1.0 with Increase Contrast); opaque high-contrast PanelSegmentedControl labels; task/empty-state/toolbar title colours update live; removed stale StyleSheet.current overrides and duplicate DocumentLens observer; initial window sheet resolves the System-mode palette through resolvedTheme. Added Tests/DownrightAppTests/DarkModeLiveSwitchTests.swift (real header control click, live panel/task/sidebar/gutter/toolbar contrast and unchanged geometry, light->dark->light, empty state) plus updated FloatingPanelLegibilityTests; CHANGELOG and Docs/ARCHITECTURE.md updated. Full source gate passed: 2107 tests executed.'
+
   - id: fix-density-gutter-hover-titles
     title: Restore section-title hover previews on the density gutter widget
     description:
@@ -5012,7 +5034,7 @@ todos:
         changes dismiss or suppress the hover windows. Ensure hover shows the
         section-title outline/preview again in both themes and with sidebars open,
         while click/drag jumping and normal scrolling stay intact.
-    status: todo
+    status: done
     priority: medium
     tags: [document, density-gutter, hover, outline, widget, bug]
     created:
@@ -5041,6 +5063,17 @@ todos:
         kind: todo
         relation: relates-to
         title: Theme-switch work that may affect hover windows
+    updated:
+      date: '2026-12-31'
+      time: 18:02:20
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 18:02:20
+          timezone: +01:00
+        text: 'Implemented on branch fix-density-gutter-hover-titles (943e8bc, merged c44d57f as part of chore/sidebar-perf-darkmode-next-batch; follow-up e3bfde4): removed allowsPreviewContentOverlap so narrow margins always fall back to the compact overlay card, restored section-title hover previews with sidebars open; outline/preview windows propagate appearance/styleSheet; deterministic hover test seam and mouse-exit hide. Updated DensityRailTests and added Tests/DownrightAppTests/DensityGutterHoverTests.swift (real window hover with sidebar open shows Beta section, synthetic mouseExited hides it without focus steal). Added a compositor-stall fallback teardown for the preview child window. CHANGELOG updated. Full source gate passed: 2107 tests executed.'
+
   - id: fix-widget-height-resize-lag-cursor
     title: Make widget-height resizing smooth and reset the cursor on drag end
     description:
@@ -5061,7 +5094,7 @@ todos:
         relayout and unnecessary widget refreshes; preserve Outline scrolling), and
         explicitly invalidate cursor rects/reset the pointer cursor on mouse-up,
         cancel and mouse-exit. Keep persisted height and clamping semantics.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, widgets, resize, performance, cursor, bug]
     created:
@@ -5084,6 +5117,17 @@ todos:
         kind: todo
         relation: relates-to
         title: Feature that introduced the handle and drag path
+    updated:
+      date: '2026-12-31'
+      time: 18:02:20
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 18:02:20
+          timezone: +01:00
+        text: 'Implemented on branch fix-widget-height-resize-lag-cursor (fcc1ef3, merged 102f306 as part of chore/sidebar-perf-darkmode-next-batch): SidebarWidgetHeightHandle resets its cursor on mouse-up, mouse-exit, cancel and Escape, tracks drag state and has a cancel path; duplicate card invalidation and the post-persist sidebar configure were removed; PerformanceTrace spans added. Tests: WidgetHeightResizeTests (cancel/cursor reset) and WidgetHeightResizePerformanceTests. Clean 20-document run: drag 5.9 -> 4.9 ms, layout 5.8 -> 4.0 ms, drag-end 4.2 -> 3.4 ms, mouse-up 4.2 -> 3.4 ms; persisted height still written once. Full source gate passed: 2107 tests executed.'
+
   - id: profile-fix-sidebar-open-gpu-lag
     title: Profile and fix the slow sidebar open transition and WindowServer GPU load
     description:
@@ -5101,7 +5145,7 @@ todos:
         Measure before/after with in-process PerformanceTrace timings plus a
         WindowServer/Instruments GPU observation and fix the concrete hot path while
         keeping sidebar state, widths, widgets and themes intact.
-    status: todo
+    status: done
     priority: high
     tags: [performance, gpu, windowserver, sidebar, layout, bug]
     created:
@@ -5133,3 +5177,13 @@ todos:
         kind: todo
         relation: relates-to
         title: Sidebar widget host/cards involved in open layout
+    updated:
+      date: '2026-12-31'
+      time: 18:02:20
+      timezone: +01:00
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 18:02:20
+          timezone: +01:00
+        text: 'Implemented on branch profile-fix-sidebar-open-gpu-lag (d6748e7, merged a5bcc82 as part of chore/sidebar-perf-darkmode-next-batch): sidebar toggle no longer reapplies the unchanged style sheet, rebuilds rows/widgets or restacks the content row; snapshot/topology guards and idempotent arrangement keep the existing card identities; updateTabSurfaces, toolbar/glass/sidebar/stack updates skip unchanged sheets. Added PerformanceTrace spans and Tests/DownrightAppTests/SidebarOpenPerformanceTests.swift. Before/after on 200 docs + 2 widgets: median toggle span 1365 ms -> 35.7 ms (after 24-57 ms), wall 1456 ms -> 98.4 ms (82-129 ms); benchmark doc updated with baseline and after evidence (baseline WindowServer GPU peak 65%, after GPU measurement blocked by locked display session). Full source gate passed: 2107 tests executed.'

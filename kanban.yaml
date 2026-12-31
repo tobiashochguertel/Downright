@@ -3,12 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - profile-fix-sidebar-open-gpu-lag
-        - fix-widget-height-resize-lag-cursor
-        - fix-action-bar-search-lag
-        - fix-dark-mode-switch-defects
-        - fix-density-gutter-hover-titles
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -121,5 +116,10 @@ board:
         - polish-widget-picker-ux
         - center-sidebar-count-badge
         - resizable-sidebar-widget-height
+        - profile-fix-sidebar-open-gpu-lag
+        - fix-widget-height-resize-lag-cursor
+        - fix-action-bar-search-lag
+        - fix-dark-mode-switch-defects
+        - fix-density-gutter-hover-titles
       started: true
       finished: true

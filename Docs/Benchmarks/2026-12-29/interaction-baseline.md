@@ -68,3 +68,68 @@ DOWNRIGHT_INTERACTION_BASELINE_OUTPUT=/tmp/interaction-baseline.txt \
 The recorder is the opt-in `representativeInteractionBaselinesAreRecordedWhenRequested`
 test; the ordinary instrumentation test exercises the same spans without
 writing a baseline file.
+
+## 2026-12-31 follow-up: sidebar, widget and search fixes
+
+- **Environment:** same Debug test build and fixtures as above
+  (`SCRATCH=.build-main Scripts/test.sh`); sidebar toggle on
+  200 documents with 2 widgets, widget drag on 20 documents + 17-row outline,
+  search open on the 2,000-line document.
+- **GPU sampling:** `ioreg -r -d 1 -c IOAccelerator` `Device Utilization %`
+  sampled `0.05 s` apart on an isolated Release `/Applications/Downright.app`
+  instance (build 965, support directory `/tmp/downright-gpu-baseline`), 20
+  idle samples and 100 samples across four sidebar toggles. Baseline idle mean
+  3.2% (peak 11%), toggle peak **65%**.
+
+### Sidebar toggle (200 documents, 2 widgets, 4 toggles)
+
+| Measurement | Baseline | After |
+| --- | --- | --- |
+| `ui.sidebar.toggle` span (median) | 1365.0 ms (320–2702 ms) | 35.7 ms (24–57 ms) |
+| Toggle + layout wall time (median) | 1456.2 ms (438–2806 ms) | 98.4 ms (82–129 ms) |
+| `ui.sidebar.apply` | 300–2691 ms | 6–41 ms |
+| `ui.theme.apply` during toggle | 2.8–7.1 ms | none (unchanged sheet skipped) |
+| `ui.sidebar.widgets` / `ui.sidebar.tabs` | 0.3 ms / 18–20 ms | 0.02–0.04 ms / <0.01 ms |
+
+The dominant cost was the preference handler reapplying the entire theme
+style sheet, recreating sidebar rows/widgets and restacking the content row on
+every collapsed-flag change. The after path skips unchanged sheets and widget
+cards, rearranges the stack only when topology changes, and avoids the full
+window layout.
+
+**Live WindowServer GPU after-fix:** not captured. The login session was locked
+(`IOConsoleLocked = Yes`) for the after-fix run; with the display asleep the
+WindowServer did not composite window updates and `Device Utilization %`
+sampled `0` for all 100 samples even while `SidebarOpenPerformanceTests`
+toggled the sidebar, so that number is not a valid comparison to the 65%
+baseline and is left unverified rather than reported as an improvement. The
+in-process after-fix spans above and the 2107-test source gate are the
+measured evidence for this change.
+
+### Widget height drag (20 documents, 17 outline rows)
+
+| Measurement | Baseline | After (clean run) |
+| --- | --- | --- |
+| Drag gesture (`WindowInput.drag`, 12 steps) | 5.9 ms | 4.9 ms |
+| Post-drag `layoutIfNeeded` | 5.8 ms | 4.0 ms |
+| `ui.sidebar.widget.drag-end` | 4.2 ms | 3.4 ms |
+| `ui.sidebar.widget.mouse-up` | 4.2 ms | 3.4 ms |
+
+Each `drag-apply` stays at ~0.003–0.05 ms. The cursor reset runs on mouse-up,
+cancel and mouse-exit; the host no longer double-invalidates the card layout or
+re-applies sidebar configuration after persistence. (An earlier after run under
+parallel test load measured 11.0 / 8.2 / 7.9 / 8.0 ms; the clean isolated rerun
+above is the representative number.)
+
+### Toolbar Find open (2,000-line document, first click)
+
+| Measurement | Baseline | After |
+| --- | --- | --- |
+| Click-to-open span (`ui.search.open`) | 38.6 ms | 29.5–32.6 ms (22.1 ms in an earlier run) |
+| `open.prepare` (build + attach + layout) | 27.8 ms | 26.8–29.1 ms |
+| `open.focus` | 5.2 ms | 1.2–2.6 ms |
+| `open.toolbar` | 5.2 ms | 0.14–0.15 ms |
+
+The first click now opens and focuses the bar immediately (toolbar controls
+accept first mouse, entrance is one short opacity fade, no forced full-window
+layout) and repeated clicks preserve the last query.
