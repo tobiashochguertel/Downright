@@ -87,8 +87,14 @@ public final class WindowInput {
         }
     }
 
-    public func drag(from start: NSPoint, to end: NSPoint, modifiers: NSEvent.ModifierFlags = []) throws {
-        try gesture(from: start, to: end, clickCount: 1, modifiers: modifiers)
+    public func drag(
+        from start: NSPoint, to end: NSPoint, modifiers: NSEvent.ModifierFlags = [],
+        steps: Int = 1
+    ) throws {
+        try gesture(
+            from: start, to: end, clickCount: 1, modifiers: modifiers,
+            steps: max(1, steps)
+        )
     }
 
     public func doubleClickAndDrag(from start: NSPoint, to end: NSPoint) throws {
@@ -99,16 +105,29 @@ public final class WindowInput {
 
     private func gesture(
         from start: NSPoint, to end: NSPoint, clickCount: Int, modifiers: NSEvent.ModifierFlags,
-        timestamp: TimeInterval? = nil
+        timestamp: TimeInterval? = nil, steps: Int = 1
     ) throws {
         eventNumber += 1
         let down = try mouse(.leftMouseDown, at: start, count: clickCount, modifiers: modifiers, timestamp: timestamp)
         let up = try mouse(.leftMouseUp, at: end, count: clickCount, modifiers: modifiers, timestamp: timestamp)
-        let drag = start == end ? nil : try mouse(
-            .leftMouseDragged, at: end, count: clickCount, modifiers: modifiers, timestamp: timestamp)
+        var tracking: [NSEvent] = []
+        if start != end {
+            for step in 1...max(1, steps) {
+                let fraction = CGFloat(step) / CGFloat(max(1, steps))
+                let point = NSPoint(
+                    x: start.x + (end.x - start.x) * fraction,
+                    y: start.y + (end.y - start.y) * fraction
+                )
+                tracking.append(try mouse(
+                    .leftMouseDragged, at: point, count: clickCount, modifiers: modifiers,
+                    timestamp: timestamp
+                ))
+            }
+        }
+        tracking.append(up)
         // The real NSTextView tracking loop consumes drag/up while
         // processing the initial down. Give those events to this window only.
-        DRSendWindowMouseGesture(window, down, [drag, up].compactMap { $0 })
+        DRSendWindowMouseGesture(window, down, tracking)
     }
 
     /// Built-in menu commands normally resolve against the key window.
