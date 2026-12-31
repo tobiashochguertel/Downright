@@ -198,6 +198,7 @@ final class SidebarWidgetPickerView: NSView {
     var rowTitlesForTesting: [String] { rows.map(\.titleForTesting) }
     var addedFlagsForTesting: [Bool] { rows.map(\.isAddedForTesting) }
     var rowHeightsForTesting: [CGFloat] { rows.map(\.frame.height) }
+    var rowViewsForTesting: [SidebarWidgetPickerRowView] { rows }
     func selectRowForTesting(_ index: Int) {
         guard rows.indices.contains(index) else { return }
         rows[index].select()
@@ -205,7 +206,7 @@ final class SidebarWidgetPickerView: NSView {
 }
 
 @MainActor
-private final class SidebarWidgetPickerRowView: NSView {
+final class SidebarWidgetPickerRowView: NSView {
     let titleForTesting: String
     let isAddedForTesting: Bool
     private let definition: SidebarWidgetDefinition
@@ -331,6 +332,22 @@ private final class SidebarWidgetPickerRowView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var acceptsFirstResponder: Bool { true }
+
+    /// The whole row is one click target. Labels, the icon and the preview
+    /// float above the row's own drawing, so without routing hit testing back
+    /// to the row most of the box swallowed clicks and only uncovered edges
+    /// worked.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point), hit === self || hit.isDescendant(of: self) else {
+            return nil
+        }
+        return self
+    }
+
+    func hitTestForTesting(_ localPoint: NSPoint) -> NSView? {
+        guard let superview else { return nil }
+        return hitTest(convert(localPoint, to: superview))
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

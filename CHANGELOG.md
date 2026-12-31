@@ -22,6 +22,10 @@ every release; Sparkle orders updates by it.
   rows (or the right empty state) and collapse/expand keeps the body aligned
   without a stray seam or orphan scrollbar.
 
+- **The whole Add Widget row is clickable.** Hit testing in the picker now
+  routes clicks on labels, icons, previews and padding to the widget row, so
+  anywhere inside a widget item adds it to the sidebar.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and
