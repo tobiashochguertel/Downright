@@ -35,10 +35,18 @@ final class SecondarySidebarView: NSView {
     }
 
     private func applyCollapsePresentation() {
-        resizeHandle.isHidden = isCollapsed || !collapseStrategy.showsResizeHandle
+        // showsResizeHandle is about the collapsed presentation; an expanded
+        // sidebar always keeps its inner-edge drag handle available.
+        resizeHandle.isHidden = isCollapsed && !collapseStrategy.showsResizeHandle
         separator.isHidden = isCollapsed && !collapseStrategy.showsSeparator
         widgetHost.isCollapsed = isCollapsed && collapseStrategy.showsWidgets
         widgetHost.isSuppressedByCollapse = isCollapsed && !collapseStrategy.showsWidgets
+        resizeHandle.window?.invalidateCursorRects(for: resizeHandle)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.invalidateCursorRects(for: resizeHandle)
     }
 
     var position: VerticalTabsPosition = .left {
@@ -70,6 +78,10 @@ final class SecondarySidebarView: NSView {
     var preferredWidth: CGFloat { isCollapsed ? collapseStrategy.collapsedWidth : expandedWidth }
     var addWidgetButtonForTesting: NSButton { emptyState.addButton }
     var emptyStateIsVisibleForTesting: Bool { !emptyState.isHidden }
+    var resizeHandleIsHiddenForTesting: Bool { resizeHandle.isHidden }
+    var resizeHandleWindowFrameForTesting: NSRect? {
+        resizeHandle.window == nil ? nil : resizeHandle.convert(resizeHandle.bounds, to: nil)
+    }
 
     let widgetHost: SidebarWidgetHostView
     private let column = NSStackView()
