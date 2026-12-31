@@ -121,8 +121,18 @@ struct NamedSessionFormatTests {
         }
         #expect(loadOptions.mode == .load)
         #expect(loadOptions.file == "/tmp/work.yaml")
+        let merge = try MarkdownCLI.parse(["session", "merge", "/tmp/work.yaml"])
+        guard case .session(let mergeOptions) = merge else {
+            Issue.record("expected session merge")
+            return
+        }
+        #expect(mergeOptions.mode == .merge)
+        #expect(mergeOptions.file == "/tmp/work.yaml")
         #expect(throws: MarkdownCLI.ParseError.self) {
             try MarkdownCLI.parse(["session", "load"])
+        }
+        #expect(throws: MarkdownCLI.ParseError.self) {
+            try MarkdownCLI.parse(["session", "merge"])
         }
         #expect(throws: MarkdownCLI.ParseError.self) {
             try MarkdownCLI.parse(["session", "wat"])
@@ -148,8 +158,20 @@ struct NamedSessionFormatTests {
         #expect(CommandLineSessionRequest.receive(delivered, directory: directory) == nil, "one shot")
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
 
+        let merge = CommandLineSessionRequest(
+            action: .merge,
+            file: URL(fileURLWithPath: "/tmp/Other.yaml"),
+            name: nil
+        )
+        let mergeDelivered = try merge.handoffURL(directory: directory)
+        #expect(!mergeDelivered.absoluteString.contains("Other.yaml"))
+        let decodedMerge = try #require(CommandLineSessionRequest.receive(mergeDelivered, directory: directory))
+        #expect(decodedMerge.action == .merge)
+        #expect(decodedMerge.file?.path == "/tmp/Other.yaml")
+
         for forged in [
             "downright-cli://session?action=load&file=/etc/hosts&request=\(UUID().uuidString)",
+            "downright-cli://session?action=merge&request=\(UUID().uuidString)",
             "downright-cli://session?action=save&request=../../etc/hosts",
             "downright-cli://session?action=unknown&request=\(UUID().uuidString)",
         ] {

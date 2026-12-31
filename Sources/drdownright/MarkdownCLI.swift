@@ -97,11 +97,12 @@ public enum MarkdownCLI {
         public init() {}
     }
 
-    /// `down session save|load` — named YAML session commands.
+    /// `down session save|load|merge` — named YAML session commands.
     public struct SessionOptions: Equatable, Sendable {
         public enum Mode: String, Equatable, Sendable {
             case save
             case load
+            case merge
         }
 
         public var mode: Mode
@@ -180,6 +181,7 @@ public enum MarkdownCLI {
           down hook [--print | --install | --uninstall] [--scope user|project]
           down session save [--name NAME] [-o PATH]
           down session load PATH
+          down session merge PATH
           … | down [command] -
 
         COMMANDS
@@ -470,7 +472,8 @@ public enum MarkdownCLI {
                 index += 1
             }
             return .session(SessionOptions(mode: .save, file: output, name: name))
-        case "load":
+        case "load", "merge":
+            let mode: SessionOptions.Mode = first == "merge" ? .merge : .load
             var file: String?
             var index = 1
             while index < arguments.count {
@@ -485,8 +488,8 @@ public enum MarkdownCLI {
                 }
                 index += 1
             }
-            guard let file else { throw ParseError.missingValue("session load requires a path") }
-            return .session(SessionOptions(mode: .load, file: file))
+            guard let file else { throw ParseError.missingValue("session \(mode.rawValue) requires a path") }
+            return .session(SessionOptions(mode: mode, file: file))
         case "-h", "--help": return .help
         case "-v", "--version": return .version
         default:

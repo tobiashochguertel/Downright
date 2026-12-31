@@ -31,10 +31,13 @@ struct NamedSessionTests {
     @Test func commandsAreInTheFileMenuAndReachable() {
         #expect(Command.saveSession.menu == .file)
         #expect(Command.loadSession.menu == .file)
+        #expect(Command.mergeSession.menu == .file)
         #expect(Command.saveSession.title == "Save Session…")
         #expect(Command.loadSession.title == "Load Session…")
+        #expect(Command.mergeSession.title == "Merge Session…")
         #expect(Command.saveSession.requires == .always)
         #expect(Command.loadSession.requires == .always)
+        #expect(Command.mergeSession.requires == .always)
     }
 
     @Test func namedSessionRoundTripsWorkspacesOrderAndActiveDocument() throws {
@@ -117,6 +120,119 @@ struct NamedSessionTests {
             let message = try #require(app.lastWarningForTesting?.message)
             #expect(message.contains("gone-a.md"))
             #expect(message.contains("gone-b.md"))
+            for workspace in app.workspacesForTesting { workspace.window?.orderOut(nil) }
+        }
+    }
+
+
+    @Test func mergeNamedSessionAddsOnlyNewDocumentsToActiveWorkspace() throws {
+        try backingUpSession {
+            let root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("named-merge-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let a = try fixture("a.md", in: root)
+            let b = try fixture("b.md", in: root)
+            let c = try fixture("c.md", in: root)
+            let d = try fixture("d.md", in: root)
+
+            let app = AppDelegate()
+            let workspace = app.newWorkspace()
+            let first = try #require(app.open(a, mode: .live, disposition: .tab, tabbingWith: workspace.window))
+            let second = try #require(app.open(b, mode: .live, disposition: .tab, tabbingWith: workspace.window))
+            #expect(workspace.active === second)
+
+            let sessionURL = root.appendingPathComponent("Merge.yaml")
+            let session = NamedSession(
+                name: "Merge",
+                savedAt: Date(),
+                workspaces: [
+                    NamedSessionWorkspace(
+                        frame: NSStringFromRect(NSRect(x: 100, y: 100, width: 900, height: 620)),
+                        documents: [
+                            NamedSessionDocument(path: b.path, mode: "live"),
+                            NamedSessionDocument(path: c.path, mode: "source"),
+                        ]
+                    ),
+                    NamedSessionWorkspace(
+                        frame: NSStringFromRect(NSRect(x: 200, y: 200, width: 900, height: 620)),
+                        documents: [NamedSessionDocument(path: d.path, mode: "read")]
+                    ),
+                ]
+            )
+            try session.write(to: sessionURL)
+
+            let added = try app.mergeNamedSession(from: sessionURL)
+            #expect(added == 2)
+            #expect(app.workspaceCountForTesting == 1)
+            #expect(workspace.documents.map { $0.documentURL?.path } == [
+                a.path, b.path, c.path, d.path,
+            ])
+            #expect(workspace.documents.map(\.openOrder) == [1, 2, 3, 4])
+            #expect(workspace.active === second, "merging must not replace the active document")
+            #expect(first.documentURL?.path == a.path)
+            workspace.activate(try #require(workspace.documents.dropFirst(2).first))
+            try #require(workspace.documents.dropFirst(2).first).materializeIfNeeded()
+            #expect(try #require(workspace.documents.dropFirst(2).first).mode == .source)
+
+            #expect(try app.mergeNamedSession(from: sessionURL) == 0, "re-merging adds no duplicates")
+            #expect(workspace.documents.count == 4)
+            for workspace in app.workspacesForTesting { workspace.window?.orderOut(nil) }
+        }
+    }
+
+    @Test func mergeNamedSessionCreatesWorkspaceWhenNoneExistsAndReportsMissingFiles() throws {
+        try backingUpSession {
+            let root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("named-merge-missing-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let present = try fixture("present.md", in: root)
+            let missing = root.appendingPathComponent("gone.md")
+            let sessionURL = root.appendingPathComponent("MergeMissing.yaml")
+            let session = NamedSession(
+                name: "MergeMissing",
+                savedAt: Date(),
+                workspaces: [NamedSessionWorkspace(
+                    frame: NSStringFromRect(NSRect(x: 100, y: 100, width: 900, height: 620)),
+                    documents: [
+                        NamedSessionDocument(path: present.path, mode: "live"),
+                        NamedSessionDocument(path: missing.path, mode: "live"),
+                    ]
+                )]
+            )
+            try session.write(to: sessionURL)
+
+            let app = AppDelegate()
+            #expect(app.workspaceCountForTesting == 0)
+            #expect(try app.mergeNamedSession(from: sessionURL) == 1)
+            #expect(app.workspaceCountForTesting == 1)
+            #expect(app.documentControllers.count == 1)
+            #expect(app.warningsRaisedForTesting == 1)
+            let message = try #require(app.lastWarningForTesting?.message)
+            #expect(message.contains("gone.md"))
+            for workspace in app.workspacesForTesting { workspace.window?.orderOut(nil) }
+        }
+    }
+
+    @Test func malformedMergeLeavesLiveSessionUntouched() throws {
+        try backingUpSession {
+            let root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("named-merge-bad-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let doc = try fixture("doc.md", in: root)
+            let app = AppDelegate()
+            let workspace = app.newWorkspace()
+            _ = try #require(app.open(doc, mode: .live, disposition: .tab, tabbingWith: workspace.window))
+            let originalCount = app.documentControllers.count
+            let badURL = root.appendingPathComponent("bad.yaml")
+            try Data("version: 99\n".utf8).write(to: badURL)
+            #expect(throws: NamedSessionError.self) {
+                _ = try app.mergeNamedSession(from: badURL)
+            }
+            #expect(app.documentControllers.count == originalCount)
+            #expect(app.workspaceCountForTesting == 1)
             for workspace in app.workspacesForTesting { workspace.window?.orderOut(nil) }
         }
     }

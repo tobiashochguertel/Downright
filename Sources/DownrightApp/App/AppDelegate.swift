@@ -969,6 +969,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return didRestore
     }
 
+    /// Merges a named YAML session's documents into the active live workspace
+    /// without replacing or closing anything. Existing open documents are left
+    /// alone and duplicate paths are skipped; missing files are reported once.
+    /// Returns the number of documents added.
+    @discardableResult
+    func mergeNamedSession(from url: URL) throws -> Int {
+        let named = try NamedSession.read(from: url)
+        let documents = named.workspaces.flatMap(\.documents)
+        guard !documents.isEmpty else {
+            AppLog.write(.info, "session", "named merge empty path=\(url.path)")
+            return 0
+        }
+        let wasRestoring = isRestoringSession
+        isRestoringSession = true
+        defer { isRestoringSession = wasRestoring }
+        var knownURLs = documentControllers.compactMap(\.documentURL)
+        var targetWorkspace: DocumentWorkspace? = activeWorkspace
+        var createdWorkspace = false
+        var added: [DocumentWindowController] = []
+        var missing: [String] = []
+        for document in documents {
+            let fileURL = URL(fileURLWithPath: document.path)
+            guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                missing.append(fileURL.lastPathComponent)
+                continue
+            }
+            if knownURLs.contains(where: { FileIdentity.sameFile($0, fileURL) }) {
+                continue
+            }
+            knownURLs.append(fileURL)
+            if targetWorkspace == nil {
+                let firstFrame = named.workspaces.first.flatMap {
+                    AppDelegate.reachableFrame(NSRectFromString($0.frame))
+                } ?? NSRect(x: 0, y: 0, width: 1020, height: 780)
+                targetWorkspace = makeWorkspace(frame: firstFrame)
+                createdWorkspace = true
+            }
+            guard let workspace = targetWorkspace else { continue }
+            let controller = DocumentWindowController(
+                workspace: workspace,
+                url: fileURL,
+                mode: RenderMode(rawValue: document.mode) ?? .live
+            )
+            wire(controller)
+            workspace.add(controller, activate: false)
+            added.append(controller)
+        }
+        if createdWorkspace, let workspace = targetWorkspace, let first = added.first {
+            workspace.activate(first, recordView: false)
+            workspace.showWindow(nil)
+            workspace.window?.makeKeyAndOrderFront(nil)
+            if let window = workspace.window { WindowTrace.shown(window) }
+        }
+        if !added.isEmpty { saveSession() }
+        reportSkippedMergeFiles(missing)
+        AppLog.write(
+            .info, "session",
+            "named merge added=\(added.count) missing=\(missing.count) path=\(url.path)"
+        )
+        return added.count
+    }
+
     private func confirmReplacingLiveSession() -> Bool {
         for controller in documentControllers where controller.markdownDocument.isDirty {
             controller.workspace?.activate(controller)
@@ -1015,6 +1077,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func presentMergeSessionPanel() {
+        let panel = NSOpenPanel()
+        if let yaml = UTType(filenameExtension: "yaml") {
+            panel.allowedContentTypes = [yaml]
+        }
+        panel.directoryURL = AppPaths.ensure(AppPaths.sessionsDirectory)
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = L10n.tr("Choose a named session to merge")
+        panel.prompt = L10n.tr("Merge Session")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            _ = try mergeNamedSession(from: url)
+        } catch {
+            warn(L10n.tr("Couldn't merge session"), error.localizedDescription)
+        }
+    }
+
     private func handleCommandLineSession(_ request: CommandLineSessionRequest) {
         switch request.action {
         case .save:
@@ -1031,6 +1111,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 _ = try loadNamedSession(from: url)
             } catch {
                 warn(L10n.tr("Couldn't load session"), error.localizedDescription)
+            }
+        case .merge:
+            guard let url = request.file else { return }
+            do {
+                _ = try mergeNamedSession(from: url)
+            } catch {
+                warn(L10n.tr("Couldn't merge session"), error.localizedDescription)
             }
         }
     }
@@ -1444,6 +1531,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .loadSession:
             presentLoadSessionPanel()
             return true
+        case .mergeSession:
+            presentMergeSessionPanel()
+            return true
         // No document to close, so ⌘W means the window in front — the start
         // window included, which otherwise ignored the key entirely.
         case .close:
@@ -1641,6 +1731,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ? L10n.tr("One file from your last session is gone")
                 : L10n.tr("Some files from your last session are gone"),
             L10n.tr("These weren't reopened because they're no longer where they were:\n\n%@%@", list, more)
+        )
+    }
+
+    private func reportSkippedMergeFiles(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        let list = names.prefix(6).map { "• \($0)" }.joined(separator: "\n")
+        let more = names.count > 6 ? L10n.tr("\n• and %lld more", names.count - 6) : ""
+        warn(
+            names.count == 1
+                ? L10n.tr("One file from the session is missing")
+                : L10n.tr("Some files from the session are missing"),
+            L10n.tr("These weren't merged because they're no longer where they were:\n\n%@%@", list, more)
         )
     }
 

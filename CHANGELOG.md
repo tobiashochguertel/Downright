@@ -12,6 +12,12 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Merge Session adds a saved session's documents to the current workspace.**
+  File → Merge Session… and `down session merge PATH` add documents from a
+  named YAML session without replacing open documents, skip files already open
+  (and duplicates inside the session), keep the active document, report missing
+  files once, and save the updated automatic session.
+
 - **Light/Dark switching updates every open surface.** Toolbar segmented
   labels, the floating inspector's appearance and panel wash, task rows and
   empty states, sidebar widgets, the document text and the density gutter all

@@ -433,7 +433,7 @@ case .session(let options):
             CommandLineSessionRequest(action: .save, file: destination, name: name),
             app: app, activates: false
         ))
-    case .load:
+    case .load, .merge:
         let rawPath = options.file ?? ""
         let path = (rawPath as NSString).expandingTildeInPath
         let url = URL(fileURLWithPath: path).standardizedFileURL
@@ -443,7 +443,7 @@ case .session(let options):
             writeError(error.localizedDescription, status: 65)
         }
         exit(launchSession(
-            CommandLineSessionRequest(action: .load, file: url, name: nil),
+            CommandLineSessionRequest(action: options.mode == .merge ? .merge : .load, file: url, name: nil),
             app: app, activates: true
         ))
     }

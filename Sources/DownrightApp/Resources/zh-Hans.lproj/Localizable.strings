@@ -1216,6 +1216,7 @@
 
 "Save Session…" = "存储会话…";
 "Load Session…" = "载入会话…";
+"Merge Session…" = "合并会话…";
 "There are no open windows to save." = "没有可存储的打开窗口。";
 "Save the current windows as a named session" = "将当前窗口存储为命名会话";
 "Save Session" = "存储会话";
@@ -1223,6 +1224,12 @@
 "Couldn't load session" = "无法载入会话";
 "Choose a named session to load" = "选择要载入的命名会话";
 "Load Session" = "载入会话";
+"Couldn't merge session" = "无法合并会话";
+"Choose a named session to merge" = "选择要合并的命名会话";
+"Merge Session" = "合并会话";
+"One file from the session is missing" = "会话中有一个文件缺失";
+"Some files from the session are missing" = "会话中有一些文件缺失";
+"These weren't merged because they're no longer where they were:\n\n%@%@" = "这些文件未被合并，因为它们已不在原位置：\n\n%@%@";
 
 "Non-project" = "非项目";
 "Refresh" = "刷新";

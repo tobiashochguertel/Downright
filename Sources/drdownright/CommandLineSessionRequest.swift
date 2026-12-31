@@ -1,13 +1,14 @@
 import Darwin
 import Foundation
 
-/// A request from `down session save|load` to Downright. Uses the same
+/// A request from `down session save|load|merge` to Downright. Uses the same
 /// owner-only one-shot handoff as `CommandLineOpenRequest`: the delivered URL
 /// carries only a random ID, never a path or name.
 public struct CommandLineSessionRequest: Equatable, Sendable {
     public enum Action: String, Equatable, Sendable {
         case save
         case load
+        case merge
     }
 
     static let scheme = "downright-cli"
@@ -194,7 +195,7 @@ public struct CommandLineSessionRequest: Equatable, Sendable {
             }
         }
         guard let action else { return nil }
-        if action == .load, file == nil { return nil }
+        if (action == .load || action == .merge), file == nil { return nil }
         self.action = action
         self.file = file
         self.name = name

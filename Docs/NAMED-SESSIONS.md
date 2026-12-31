@@ -22,9 +22,9 @@ Terminology follows [GLOSSARY.md](GLOSSARY.md): **Session**, **Workspace**,
   suggestion is `Session.yaml` or `<date>-session.yaml`. Names may contain
   spaces; path separators are supplied by the save panel, not by the format.
 - The **Save Session…** command opens a native save panel rooted at the
-  Sessions directory; **Load Session…** opens a native file panel there. The
-  reader may choose another `.yaml` path; arbitrary paths are allowed but
-  Downright never scans outside the directory it was given.
+  Sessions directory; **Load Session…** and **Merge Session…** open a native
+  file panel there. The reader may choose another `.yaml` path; arbitrary paths
+  are allowed but Downright never scans outside the directory it was given.
 - `name` in the file is the session's display name (the save panel's file stem
   by default; it may differ from the file path if the file was renamed by
   hand). Loading uses the YAML `name`, not the filename.
@@ -154,6 +154,27 @@ workspaces:
    normal debounced session save to reflect the newly loaded live workspaces;
    the named YAML file itself is read-only to Load.
 
+### Merge Session…
+
+1. Loads and validates the chosen YAML file completely before touching the
+   current live session. Malformed YAML, wrong version, missing required
+   fields, relative document paths, or empty `workspaces` show a readable error
+   and leave the current session unchanged.
+2. **Adds the documents from every workspace in the file to the current live
+   workspace** in file/document order. Existing documents are kept, the active
+   document stays active, and no window is closed; no unsaved-change prompt is
+   needed because nothing is replaced or discarded.
+3. Documents already open anywhere in the app are skipped (matched by file
+   identity, not only spelling). New documents are registered lazily with their
+   saved mode, exactly like a restore, and duplicates within the named file are
+   skipped.
+4. If there is no live workspace, one is created using the first named
+   workspace's frame and the merged documents are shown in it.
+5. Missing files are reported once with a warning listing the missing names;
+   the remaining documents are still merged. The named YAML file is never
+   modified. The automatic `session.json` snapshot is updated after a merge
+   that adds documents.
+
 ## CLI contract (`down`)
 
 `down` uses the same `downright-cli:` owner-only handoff mechanism as `open`,
@@ -166,8 +187,11 @@ so no path or command travels in a URL:
 - `down session load PATH` asks Downright to load the named session file using
   the Load behaviour above; missing/unreadable/malformed files exit non-zero
   with a readable error before replacing the current session.
+- `down session merge PATH` asks Downright to merge the named session file using
+  the Merge behaviour above; missing/unreadable/malformed files exit non-zero
+  with a readable error before touching the current session.
 
-Both CLI forms are local-only and never modify Markdown source files.
+All CLI forms are local-only and never modify Markdown source files.
 
 ## Acceptance checks for implementation
 
@@ -175,10 +199,15 @@ Both CLI forms are local-only and never modify Markdown source files.
   active index, tab groups, document order, paths and modes.
 - Hand-written example parses; unknown fields are ignored; malformed/unsupported
   files fail with line-oriented readable errors and do not mutate live state.
-- Save/Load commands are in the File menu and `Command` table, have accessible
-  titles and localization entries, and round-trip windows/documents/tab groups.
+- Save/Load/Merge commands are in the File menu and `Command` table, have
+  accessible titles and localization entries, and round-trip
+  windows/documents/tab groups.
 - Load handles missing paths with one warning, clamps frames/full-screen as
   above, preserves unsaved-change cancellation, and never edits named files or
   `session.json` other than the normal automatic snapshot.
-- `down session save` and `down session load` follow the CLI contract and have
-  parser tests.
+- Merge adds only missing documents to the active workspace, preserves the
+  active document and existing entries, skips duplicates by file identity,
+  creates a workspace when none exists, reports missing paths once, and leaves
+  state untouched for malformed files.
+- `down session save`, `down session load`, and `down session merge` follow the
+  CLI contract and have parser tests.
