@@ -289,10 +289,12 @@ larger text size.
 
 ## Themes and appearance
 
-Downright follows macOS Light and Dark appearances by default. Light and dark
-palettes are chosen separately under **Settings → Appearance** or
-**View → Theme**. Turning off **Follow macOS Appearance** deliberately keeps
-the selected light palette active.
+Downright follows macOS Light and Dark appearances by default. The right side
+of the window header has a System / Light / Dark switch with a dropdown that
+selects a mode directly and highlights the active one. Light and dark palettes
+are chosen separately under **Settings → Appearance** or **View → Theme**;
+choosing an explicit Light or Dark mode pins that appearance until System is
+selected again.
 
 Eight themes ship with the app (including GitHub Light and GitHub Dark). VS
 Code and Shiki themes can be imported, and custom JSON themes hot-reload from:

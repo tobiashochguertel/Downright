@@ -468,6 +468,17 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
             )
             rightSidebarButton.styleSheet = activeStyleSheet
             toolbarRightSidebarButton = rightSidebarButton
+            let appearanceButton = ToolbarActionButton(
+                symbol: Preferences.shared.values.appearanceMode.symbolName,
+                label: appearanceButtonLabel(),
+                help: L10n.tr("Choose System, Light or Dark appearance"),
+                target: self,
+                action: #selector(toolbarShowAppearanceMenu(_:)),
+                usesGlassSurface: true
+            )
+            appearanceButton.styleSheet = activeStyleSheet
+            toolbarAppearanceButton = appearanceButton
+            refreshAppearanceButton()
             refreshSidebarToggleButtons()
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = ToolbarTrailingCluster(views: [
@@ -475,6 +486,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
                 findButton,
                 progressRing,
                 pill,
+                appearanceButton,
                 rightSidebarButton,
                 overflowButton,
             ])
@@ -706,6 +718,63 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
         toggleSidebar(on: .right)
     }
 
+    private func appearanceButtonLabel() -> String {
+        let mode = Preferences.shared.values.appearanceMode
+        return L10n.tr("Appearance: %@", L10n.appearanceModeTitle(mode))
+    }
+
+    func refreshAppearanceButton() {
+        let mode = Preferences.shared.values.appearanceMode
+        let label = appearanceButtonLabel()
+        let help = L10n.tr("Choose System, Light or Dark appearance")
+        toolbarAppearanceButton?.styleSheet = activeStyleSheet
+        toolbarAppearanceButton?.setSymbol(mode.symbolName)
+        toolbarAppearanceButton?.toolTip = help
+        toolbarAppearanceButton?.setAccessibilityLabel(label)
+        toolbarAppearanceButton?.setAccessibilityHelp(help)
+    }
+
+    /// The dropdown lists the three modes directly and marks the active one.
+    func makeAppearanceMenu() -> NSMenu {
+        let menu = NSMenu(title: L10n.tr("Appearance"))
+        let current = Preferences.shared.values.appearanceMode
+        for mode in AppearanceMode.allCases {
+            let item = NSMenuItem(
+                title: L10n.appearanceModeTitle(mode),
+                action: #selector(selectAppearanceMode(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = mode.rawValue
+            item.identifier = NSUserInterfaceItemIdentifier("appearance.\(mode.rawValue)")
+            item.image = NSImage(systemSymbolName: mode.symbolName, accessibilityDescription: nil)
+            item.state = mode == current ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc func toolbarShowAppearanceMenu(_ sender: Any?) {
+        let menu = makeAppearanceMenu()
+        let anchor = (sender as? NSView) ?? toolbarAppearanceButton
+        guard let anchor else { return }
+        if let appearanceMenuPresenter {
+            appearanceMenuPresenter(menu, anchor)
+            return
+        }
+        menu.popUp(
+            positioning: nil,
+            at: NSPoint(x: anchor.bounds.minX, y: anchor.bounds.minY - 2),
+            in: anchor
+        )
+    }
+
+    @objc func selectAppearanceMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let mode = AppearanceMode(rawValue: raw) else { return }
+        Preferences.shared.update { $0.appearanceMode = mode }
+    }
+
     @objc private func toolbarToggleSourceFocus(_ sender: Any?) {
         changePresentation(to: primaryContainer.textView.sourceFocus == .none ? 1 : 0)
     }
@@ -817,6 +886,7 @@ extension DocumentWindowController: NSToolbarDelegate, NSMenuDelegate, NSToolbar
     func refreshToolbarSelectionState() {
         refreshSourceFocusToolbar()
         refreshToolbarPanelButtons()
+        refreshAppearanceButton()
     }
 
     /// Keeps the promoted panel buttons lit in step with the panels they open,

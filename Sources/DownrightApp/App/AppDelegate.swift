@@ -1331,10 +1331,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// preferences on every change — rather than only while the theme pair
     /// follows the system — is what makes the Appearance popups take effect
     /// without a relaunch.
-    private func applySelectedTheme() {
-        let appearance = Preferences.shared.values.followsSystemAppearance
-            ? Self.macOSAppearance
-            : NSApp.effectiveAppearance
+    func applySelectedTheme() {
+        let values = Preferences.shared.values
+        let appearance: NSAppearance
+        switch values.appearanceMode {
+        case .system:
+            appearance = Self.macOSAppearance
+        case .light:
+            appearance = NSAppearance(named: .aqua) ?? Self.macOSAppearance
+        case .dark:
+            appearance = NSAppearance(named: .darkAqua) ?? Self.macOSAppearance
+        }
         ThemeStore.shared.select(named: Preferences.shared.themeName(for: appearance))
     }
 
@@ -1504,20 +1511,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// opening Settings.  When following system appearance, it picks the
     /// opposite half of the pair and stops following.
     private func toggleLightDarkTheme() {
-        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let mode = Preferences.shared.values.appearanceMode
+        let isDark: Bool
+        switch mode {
+        case .dark:
+            isDark = true
+        case .light:
+            isDark = false
+        case .system:
+            let appearance = Self.macOSAppearance
+            isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        }
         Preferences.shared.update { values in
-            values.followsSystemAppearance = false
-            if isDark {
-                // Currently dark → switch to light.
-                if ThemeStore.shared.themes.first(where: { $0.name == values.themeName })?.appearance == .dark {
-                    values.themeName = "Paper Light"
-                }
-            } else {
-                // Currently light → switch to dark.
-                if ThemeStore.shared.themes.first(where: { $0.name == values.themeName })?.appearance != .dark {
-                    values.themeName = values.darkThemeName
-                }
-            }
+            values.appearanceMode = isDark ? .light : .dark
         }
         // applySelectedTheme picks up the change from the notification.
     }

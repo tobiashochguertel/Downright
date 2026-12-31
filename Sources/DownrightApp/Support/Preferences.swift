@@ -20,6 +20,30 @@ enum VerticalTabsPosition: String, Codable, CaseIterable, Sendable {
     case left, right
 }
 
+/// The app's light/dark appearance decision: follow macOS, always light, or
+/// always dark. The light and dark palette choices stay separate preferences.
+enum AppearanceMode: String, Codable, CaseIterable, Sendable {
+    case system
+    case light
+    case dark
+
+    var symbolName: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max"
+        case .dark: return "moon"
+        }
+    }
+
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 /// Where document tabs live. One value instead of "sidebar on/off" plus a
 /// side, so the native tab bar and the sidebar cannot both be on: the strip is
 /// only visible for `.horizontal`.
@@ -50,8 +74,14 @@ final class Preferences {
     struct Values: Codable, Equatable {
         var themeName: String = "Paper Light"
         var darkThemeName: String = "Warm Dark"
-        /// When true the light/dark theme pair follows the system appearance.
-        var followsSystemAppearance: Bool = true
+        /// The header appearance switch's three-state mode. System follows
+        /// macOS; Light and Dark pin both the palette slot and the appearance.
+        var appearanceMode: AppearanceMode = .system
+        /// Backwards-compatible projection of `appearanceMode` (System = true).
+        var followsSystemAppearance: Bool {
+            get { appearanceMode == .system }
+            set { appearanceMode = newValue ? .system : .light }
+        }
         /// Tracks the one-time repair for settings written before following
         /// macOS appearance became the stable default. Keeping the marker
         /// lets a user opt out again after the repair without losing that
@@ -208,6 +238,12 @@ final class Preferences {
             case verticalTabsPosition
         }
 
+        /// The pre-three-mode boolean is still read once when `appearanceMode`
+        /// is absent, so older settings files migrate without losing intent.
+        private enum LegacyAppearanceCodingKeys: String, CodingKey {
+            case followsSystemAppearance
+        }
+
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
@@ -221,10 +257,18 @@ final class Preferences {
             }
             themeName = get(.themeName, "Paper Light")
             darkThemeName = get(.darkThemeName, "Warm Dark")
-            followsSystemAppearance = get(.followsSystemAppearance, true)
+            if let mode = try? c.decode(AppearanceMode.self, forKey: .appearanceMode) {
+                appearanceMode = mode
+            } else {
+                let legacyBox = try? decoder.container(keyedBy: LegacyAppearanceCodingKeys.self)
+                let legacyFollows = (try? legacyBox?.decodeIfPresent(
+                    Bool.self, forKey: .followsSystemAppearance
+                )) ?? nil
+                appearanceMode = (legacyFollows ?? true) ? .system : .light
+            }
             appearancePreferenceVersion = get(.appearancePreferenceVersion, 0)
             if appearancePreferenceVersion < 1 {
-                followsSystemAppearance = true
+                appearanceMode = .system
                 appearancePreferenceVersion = 1
             }
             previewAppearance = get(.previewAppearance, .system)
@@ -455,9 +499,15 @@ final class Preferences {
     var largeFileThresholdBytes: Int { values.largeFileThresholdMegabytes * 1024 * 1024 }
 
     func themeName(for appearance: NSAppearance) -> String {
-        guard values.followsSystemAppearance else { return values.themeName }
-        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        return isDark ? values.darkThemeName : values.themeName
+        switch values.appearanceMode {
+        case .system:
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return isDark ? values.darkThemeName : values.themeName
+        case .light:
+            return values.themeName
+        case .dark:
+            return values.darkThemeName
+        }
     }
 }
 

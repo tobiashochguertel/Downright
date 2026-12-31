@@ -16,14 +16,13 @@ extension NSWindow {
     /// sever the native appearance chain even when the theme changes correctly.
     func applyThemeAppearance(for theme: Theme) {
         let wanted: NSAppearance?
-        if Preferences.shared.values.followsSystemAppearance {
+        switch Preferences.shared.values.appearanceMode {
+        case .system:
             wanted = nil
-        } else {
-            switch theme.appearance {
-            case .light: wanted = NSAppearance(named: .aqua)
-            case .dark: wanted = NSAppearance(named: .darkAqua)
-            case .auto: wanted = nil
-            }
+        case .light:
+            wanted = NSAppearance(named: .aqua)
+        case .dark:
+            wanted = NSAppearance(named: .darkAqua)
         }
         // Callers apply this from `viewDidChangeEffectiveAppearance`, which an
         // assignment here would re-enter.  Settling for the value already in
