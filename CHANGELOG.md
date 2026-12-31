@@ -26,6 +26,10 @@ every release; Sparkle orders updates by it.
   routes clicks on labels, icons, previews and padding to the widget row, so
   anywhere inside a widget item adds it to the sidebar.
 
+- **Pointing-hand cursor across the Add Widget picker.** Row labels are no
+  longer selectable text fields with an I-beam cursor; every part of a row now
+  shows the pointer hand.
+
 - **Header appearance switch.** The right side of the window header now has a
   System / Light / Dark control showing the active mode, with a dropdown that
   selects any mode directly and checks the current one. The choice persists and
