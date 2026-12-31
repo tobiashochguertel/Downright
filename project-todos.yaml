@@ -4897,3 +4897,239 @@ todos:
       date: '2026-12-31'
       time: 14:18:05
       timezone: +01:00
+  - id: fix-action-bar-search-lag
+    title: Make the Action Bar search button open Find immediately on first click
+    description:
+      short: |
+        The search control in the Action Bar is slow to open and sometimes requires
+        a second click before search appears. Make the first click reliably show and
+        focus search with low latency.
+      long: |
+        toolbarShowFind currently branches on findBar/searchInspector state and
+        calls perform(.find)/showFindBar or showFindInspector. Trace the first and
+        repeated clicks, toolbar button mouseDown/action path, menu validation and
+        focused responder chain, especially after sidebar/theme changes. Determine
+        why the first click can be lost or delayed (button hit/action vs search
+        presentation animation, findBar retained/inspector handoff, viewport repair
+        or panel animation) and fix it so clicking the toolbar search action
+        immediately shows the search bar focused with no second click. Keep toggle
+        behavior consistent with the keyboard shortcut and Escape/close paths.
+    status: todo
+    priority: high
+    tags: [toolbar, search, find, performance, interaction, bug]
+    created:
+      date: "2026-12-31"
+      time: "15:06:55"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - A single click on the toolbar/Action Bar search button always opens the Find surface and focuses its field immediately, in Document, Source and Read modes, with and without an active sidebar/panel, and after previously closing search.
+      - Repeated clicks toggle or refocus predictably without losing the query or requiring a double click; Cmd+F and toolbar paths share one deterministic dispatch path.
+      - Measure the open path with PerformanceTrace; remove any blocking layout/animation/focus work from the click-to-visible critical path and verify the search field accepts typing immediately.
+      - Unit/integration tests cover toolbar action state/focus and query retention; an e2e test sends a real first click via WindowInput on the toolbar button and asserts the Find bar appears and is first responder without a second click; existing search tests continue to pass. CHANGELOG updated.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController+Actions.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Commands.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/Panels/FindBarView.swift
+      - Tests/DownrightAppTests/FocusSearchShortcutTests.swift
+      - Tests/DownrightAppTests/InteractionPerformanceTraceTests.swift
+    references:
+      - target: focus-search-with-shortcut
+        kind: todo
+        relation: relates-to
+        title: Earlier search focus fix
+  - id: fix-dark-mode-switch-defects
+    title: Fix dark-mode UI defects after switching from System/Light appearance
+    description:
+      short: |
+        After switching from light/System to Dark, panels, the Document/Source
+        control and document content show stale/illegible colours and layering
+        defects (glass bleed-through, dark-on-dark labels, clipped/misaligned
+        content). Audit the theme-switch propagation and fix every affected surface.
+      long: |
+        Switching appearance with the new System/Light/Dark header control exposes
+        defects that only appear after the live switch: the floating inspector/tasks
+        panel lets underlying sidebar/document text compete with its content and
+        shows dark/low-contrast labels, the toolbar Document/Source capsule has
+        unreadable segment colours, and document content/labels around the density
+        gutter appear shifted or low contrast. Audit all surfaces that receive
+        styleSheet updates (InspectorHostView, FloatingPanelSurface/ChromeGlass,
+        PanelBackdrop, TaskPanelView, toolbar controls, document chrome, text
+        content) for stale colours, wrong appearance propagation, glass/material
+        update order, contrast and geometry changes on live light<->dark switches.
+        Add a contrast/legibility check and fix the concrete defects without
+        regressing light mode.
+    status: todo
+    priority: high
+    tags: [theme, dark-mode, appearance, glass, contrast, toolbar, layout, bug]
+    created:
+      date: "2026-12-31"
+      time: "15:06:55"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - After live switching System/Light -> Dark (and back), every open window/panel/toolbar/document uses the active theme tokens: no stale dark-on-dark or light-on-light segment labels, no unreadable body/panel text, and no underlying text bleeding through floating panel content at the cost of legibility.
+      - The Document/Source toolbar control, Tasks/History/Profiles/Document inspector header and content, floating panel backdrop/glass, outline sidebar, and document prose/links/density gutter all remain legible in both themes; content geometry does not shift or clip after the switch.
+      - Theme/material/appearance changes propagate immediately to already-created views (including detached/floating panels and ChromeGlass/NSGlassEffectView/fallback layers) without recomputing only at construction; contrast floors are verified for changed tokens.
+      - Unit tests cover live styleSheet/appearance propagation and contrast for the affected controls; integration tests switch mode on an existing DocumentWindowController with open inspector/sidebar and assert colours/opacity/geometry; an e2e UIDriver test switches System/Light -> Dark via the header control and snapshots/asserts key text contrast and view frames. CHANGELOG/architecture notes updated if ownership changes.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/ToolbarControls.swift
+      - Sources/DownrightApp/Panels/InspectorHostView.swift
+      - Sources/DownrightApp/Panels/FloatingPanelSurface.swift
+      - Sources/DownrightApp/Panels/ChromeGlass.swift
+      - Sources/DownrightApp/Panels/TaskPanelView.swift
+      - Sources/DownrightApp/App/SidebarOutlineWidget.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Tests/DownrightAppTests/PresentationControlContrastTests.swift
+      - Tests/DownrightAppTests/HeaderAppearanceSwitchTests.swift
+    references:
+      - target: audit-central-theme-colour-usage
+        kind: todo
+        relation: relates-to
+        title: Central theme ownership contract
+      - target: header-appearance-mode-switch
+        kind: todo
+        relation: relates-to
+        title: New header control that triggers live mode switches
+  - id: fix-density-gutter-hover-titles
+    title: Restore section-title hover previews on the density gutter widget
+    description:
+      short: |
+        Hovering the density-gutter document-map marks in the left margin no longer
+        shows the section names/outline hover preview that previously appeared.
+        Restore the hover outline/section-title behavior and its hover card.
+      long: |
+        The density gutter (the little bar "widget" in the left document margin)
+        used to reveal an outline of section titles on hover. After recent theme/
+        sidebar/layout changes, hovering marks no longer shows the section names.
+        Trace DensityGutterView's hover activation (updateHoveredBand/showPreview/
+        outline timers and pointer tracking), DensityGutterPreviewWindow and
+        DensityOutlineWindow presentation, delegate preview data from
+        DocumentWindowController, and whether styleSheet/appearance/sidebar overlay
+        changes dismiss or suppress the hover windows. Ensure hover shows the
+        section-title outline/preview again in both themes and with sidebars open,
+        while click/drag jumping and normal scrolling stay intact.
+    status: todo
+    priority: medium
+    tags: [document, density-gutter, hover, outline, widget, bug]
+    created:
+      date: "2026-12-31"
+      time: "15:06:55"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Hovering a heading mark (and the hover activation slop around it) in the density gutter shows the section preview/outline with the section title(s), in light and dark themes and with left/right sidebars open.
+      - Leaving the gutter or pressing/dragging hides the hover card normally; clicks still jump to the heading/section and dragging still scrubs without leaving stale preview windows.
+      - Works after live theme switching and after sidebar width/layout changes; no stale/misplaced child windows or focus changes.
+      - Unit tests cover the hover target/hysteresis and delegate preview payload; integration tests present the gutter preview/outline windows and assert titles/visibility; an e2e test moves the pointer over real gutter marks in a document window and asserts the section names appear/disappear without focus stealing. CHANGELOG updated.
+    related_files:
+      - Sources/MarkdownRender/View/DensityGutterView.swift
+      - Sources/MarkdownRender/View/DensityGutterPreviewWindow.swift
+      - Sources/MarkdownRender/View/DensityOutlineWindow.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Delegates.swift
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Tests/MarkdownRenderTests/DensityRailTests.swift
+    references:
+      - target: fix-header-content-gap
+        kind: todo
+        relation: relates-to
+        title: Recent window layout changes affecting document chrome
+      - target: fix-dark-mode-switch-defects
+        kind: todo
+        relation: relates-to
+        title: Theme-switch work that may affect hover windows
+  - id: fix-widget-height-resize-lag-cursor
+    title: Make widget-height resizing smooth and reset the cursor on drag end
+    description:
+      short: |
+        Finishing a widget-height drag leaves the pointer in the up/down resize
+        cursor for a visible moment, and the resize transition feels laggy. Remove
+        the layout/compositor stall on drag and restore/refresh the cursor promptly
+        on mouse-up and cancel.
+      long: |
+        SidebarWidgetHeightHandle resizes a widget card during mouseDragged by
+        changing an Auto Layout height constraint and invalidating card/host/sidebar
+        layout, while the drag also runs through the Outline table/layer tree. On
+        drag end the mouse-up path persists preferences and re-applies sidebar
+        configuration; the pointer can stay as resizeUpDown because cursor rects
+        are not invalidated for the moved handle and AppKit keeps the
+        mouse-enter/exit cursor state. Profile the live drag and mouse-up path,
+        reduce/coalesce expensive layout/rebuild work (avoid full-window/root
+        relayout and unnecessary widget refreshes; preserve Outline scrolling), and
+        explicitly invalidate cursor rects/reset the pointer cursor on mouse-up,
+        cancel and mouse-exit. Keep persisted height and clamping semantics.
+    status: todo
+    priority: high
+    tags: [sidebar, widgets, resize, performance, cursor, bug]
+    created:
+      date: "2026-12-31"
+      time: "15:06:55"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Dragging a widget-height handle updates the card height and Outline scroll area smoothly in a real window; the post-drag layout/resize completion no longer causes a perceptible lag (measure drag and mouse-up with PerformanceTrace/Instruments and record before/after).
+      - On mouse-up and cancelled drag the cursor immediately stops being the resize cursor (no lingering up/down cursor while stationary); moving over the handle shows resizeUpDown, moving off/onto other controls shows the appropriate cursor.
+      - The persisted height is written once on drag end, restored across rebuild/collapse/relaunch, and bounds clamping remains intact; Outline rows remain visible/scrollable and the document pane/list below reflows correctly.
+      - Unit tests cover height clamping and cursor/cursor-rect invalidation; integration tests drag via handle seam and assert live layout and persisted height; an e2e WindowInput drag test (starting on the handle, dragging, releasing, and checking cursor/handle state plus final frame) passes without focus stealing. CHANGELOG/benchmark notes updated.
+    related_files:
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/App/SidebarOutlineWidget.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Tests/DownrightAppTests/WidgetHeightResizeTests.swift
+    references:
+      - target: resizable-sidebar-widget-height
+        kind: todo
+        relation: relates-to
+        title: Feature that introduced the handle and drag path
+  - id: profile-fix-sidebar-open-gpu-lag
+    title: Profile and fix the slow sidebar open transition and WindowServer GPU load
+    description:
+      short: |
+        Opening or showing the vertical sidebar is visibly laggy and drives a large
+        WindowServer GPU spike that only appears at compositor level. Profile the
+        real interaction and remove the expensive work/layers from the transition.
+      long: |
+        Opening the sidebars (primary and secondary, toolbar toggle and preference
+        path) is not fast and produces a large GPU load visible only in WindowServer.
+        Investigate the real sidebar show/hide path: sidebar layout and constraint
+        invalidation, full-window/root view layout propagation, widget host rebuilds,
+        outline refresh, scroll views, NSGlassEffectView/ChromeGlass materials and
+        shadows, layer tree compositing, and any animations/time-driven layout.
+        Measure before/after with in-process PerformanceTrace timings plus a
+        WindowServer/Instruments GPU observation and fix the concrete hot path while
+        keeping sidebar state, widths, widgets and themes intact.
+    status: todo
+    priority: high
+    tags: [performance, gpu, windowserver, sidebar, layout, bug]
+    created:
+      date: "2026-12-31"
+      time: "15:06:55"
+      timezone: "+01:00"
+    notes: |
+      Acceptance criteria:
+      - Baseline the real open/close path (toolbar left/right toggles, dual sidebars, widgets present/absent, 20+ documents and 200+ documents) with PerformanceTrace spans and a WindowServer GPU/Instruments measurement; record the before numbers and the concrete hot path.
+      - The dominant cost is fixed (for example redundant full-window layout, repeated widget/outline rebuilds, expensive glass/shadow compositing, or over-invalidated constraint/layer passes), with no functional/theme/widget regression.
+      - Opening the sidebar is visibly immediate and measured in-process work + WindowServer GPU load drops materially from baseline; a deterministic regression/budget check covers the sidebar toggle path.
+      - Unit/integration tests cover sidebar show/hide state/layout invariants; an e2e/UI-driver test toggles the sidebar through the real toolbar/control path and asserts bounds, rows/widgets and no focus steal. CHANGELOG/benchmark doc updated with before/after evidence.
+    related_files:
+      - Sources/DownrightApp/App/DocumentWindowController.swift
+      - Sources/DownrightApp/App/DocumentWindowController+Actions.swift
+      - Sources/DownrightApp/App/VerticalTabsSidebarView.swift
+      - Sources/DownrightApp/App/SecondarySidebarView.swift
+      - Sources/DownrightApp/App/SidebarWidgets.swift
+      - Sources/DownrightApp/Panels/ChromeGlass.swift
+      - Sources/DownrightApp/Debugging/PerformanceTrace.swift
+      - Tests/DownrightAppTests/InteractionPerformanceTraceTests.swift
+      - Docs/Benchmarks/2026-12-29/interaction-baseline.md
+    references:
+      - target: profile-sidebar-panel-interactions
+        kind: todo
+        relation: relates-to
+        title: Earlier interaction baseline that found sidebar fold timings
+      - target: sidebar-widget-picker-and-section-headers
+        kind: todo
+        relation: relates-to
+        title: Sidebar widget host/cards involved in open layout
