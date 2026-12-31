@@ -159,8 +159,15 @@ it, and **Sidebar side** moves it to the left (default) or right. Selecting a ro
 activates that window/tab; the close control uses the normal save/discard flow.
 Drag the sidebar's inner edge to resize it between 160 and 420 points; the width
 is remembered across launches, and a narrow window still collapses it to the
-46-point rail until there is room again. Tree tabs are planned as a later,
-separate opt-in.
+46-point rail until there is room again. With **Show second sidebar** enabled,
+both vertical sidebars keep their own drag handle, width and collapse state.
+Tree tabs are planned as a later, separate opt-in.
+
+An empty expanded sidebar shows **Add Widget**; the picker lists widgets with
+their icons, summaries and previews, and clicking anywhere on a row adds it to
+that side. Widget cards have a bottom-edge drag handle for resizing their height
+(64-420 points, remembered per widget); Outline scrolls its heading list inside
+the chosen height.
 
 **Settings → General → Projects** can group the list by Git project: each
 project gets a collapsible header, documents without a Git root sit under

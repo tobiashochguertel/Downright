@@ -3,15 +3,7 @@ board:
     - name: backlog
       todos: []
     - name: next
-      todos:
-        - header-appearance-mode-switch
-        - resize-both-sidebars
-        - fix-outline-widget-layout
-        - widget-picker-full-row-click
-        - widget-picker-pointer-cursor
-        - polish-widget-picker-ux
-        - center-sidebar-count-badge
-        - resizable-sidebar-widget-height
+      todos: []
       wip_limit: 8
     - name: in-progress
       todos: []
@@ -116,5 +108,13 @@ board:
         - render-all-html-tags
         - fix-scrollbar-top-offset
         - sidebar-widget-picker-and-section-headers
+        - header-appearance-mode-switch
+        - resize-both-sidebars
+        - fix-outline-widget-layout
+        - widget-picker-full-row-click
+        - widget-picker-pointer-cursor
+        - polish-widget-picker-ux
+        - center-sidebar-count-badge
+        - resizable-sidebar-widget-height
       started: true
       finished: true

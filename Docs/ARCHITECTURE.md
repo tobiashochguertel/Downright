@@ -220,6 +220,12 @@ resolve their sheet through `AppTheme`. A preference or theme change must flow
 through `ThemeStore` observation or `applyStyleSheet()` and reapply colours to
 existing controls, never only at construction time.
 
+`Preferences.Values.appearanceMode` is the single System / Light / Dark choice
+driving the theme slot and window appearance; `followsSystemAppearance` remains
+a compatibility projection of it. The header's appearance control resolves the
+same value, and `NSWindow.applyThemeAppearance(for:)` pins the matching
+appearance for explicit Light/Dark modes while leaving System unpinned.
+
 Fixed black/white/alpha values remain only for effects that are intentionally
 not palette tokens: focus-dimming scrims, the lightbox backdrop, glass rims and
 specular highlights, and the start-window icon shadow. New semantic UI colours
@@ -614,7 +620,11 @@ upgrading never disrupts an existing arrangement. Empty expanded sidebars show
 and added state); adding persists the setting for that side. Each card owns a
 `SidebarWidgetSectionHeaderView` (disclosure chevron, icon, title, overflow
 menu for add/move/remove) and can collapse its body independently while keeping
-the header.
+the header. Card header/body/separator and the host column pin their widths
+explicitly (vertical NSStackView `.width` alignment is ignored by AppKit), and
+each expanded card exposes a bottom resize handle that stores an optional body
+height on `SidebarWidgetSetting` (64-420 pt); a missing height keeps content-
+fitted sizing, while Outline fills and scrolls inside a chosen height.
 
 `SidebarOutlineWidget` (Sources/DownrightApp/App/SidebarOutlineWidget.swift)
 builds a collapsible heading tree from `ParsedDocument.headings` via

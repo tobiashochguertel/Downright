@@ -4495,7 +4495,7 @@ todos:
         both axes, keeping the existing red/accent colours, pill sizing, theme
         updates, accessibility labels and zero-count hiding. Audit the optional
         activity badge and the row opening-order badge for the same centering issue.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, badge, alignment, ui, bug]
     created:
@@ -4516,6 +4516,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Badge implementation that introduced the label
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:58
+          timezone: +01:00
+        text: 'Implemented on branch fix/center-sidebar-count-badge (ea54d7e, merged into chore/sidebar-header-next-batch): new SidebarCountBadgeView draws digits from an explicitly centered text rect; used for project/folder count, activity and row opening-order badges with preserved colours, radii, hiding and accessibility. Tests: SidebarBadgeCenteringTests (1/2/multi-digit centered rect bounds, header count+activity geometry, real-window UIDriver grouped sidebar) plus VerticalSidebarProjectTests. Full source gate passed: 2094 executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:08
+      timezone: +01:00
   - id: fix-outline-widget-layout
     title: Fix the Outline widget's narrow header, empty body and collapse/expand layout
     description:
@@ -4536,7 +4546,7 @@ todos:
         in both sidebars), the Outline body shows its heading rows or the correct
         empty message with no orphan scrollbar, scrolling appears only when rows
         exceed the body height, and no stray border/seam appears below the body.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, widgets, outline, layout, bug]
     created:
@@ -4561,6 +4571,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Widget card layout that introduced the defect
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:54
+          timezone: +01:00
+        text: 'Implemented on branch fix/outline-widget-layout (a77721f, merged into chore/sidebar-header-next-batch): replaced ignored vertical .width stack alignments with valid leading alignment and explicit width pins along sidebar column -> widget host -> card stack, and lowered Outline height priority so card sizing wins. Header and body now span the sidebar width, heading rows render, scrollbars appear only for overflow, and collapse/expand stays aligned. Tests: OutlineWidgetLayoutTests (full-width geometry, rows/empty states, scrolling, dual sidebars/resize, real-window UIDriver). Full source gate passed: 2094 tests executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:02
+      timezone: +01:00
   - id: header-appearance-mode-switch
     title: Add a System/Light/Dark appearance switch to the header
     description:
@@ -4578,7 +4598,7 @@ todos:
         apply a change immediately to every open window, panel, sidebar and the
         selected palette. Keep the existing Light/Dark theme pickers and Toggle
         Light-Dark command consistent with the chosen mode.
-    status: todo
+    status: done
     priority: high
     tags: [header, toolbar, theme, appearance, settings, feature]
     created:
@@ -4611,6 +4631,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Central theme resolution this builds on
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:53
+          timezone: +01:00
+        text: 'Implemented on branch feat/header-appearance-mode-switch (b37cd0d, merged into chore/sidebar-header-next-batch): AppearanceMode system/light/dark with legacy followsSystemAppearance migration, right-side toolbar control showing the active symbol/tooltip and an appearance menu with the current mode checked, central AppDelegate/ThemedWindowAppearance resolution. Tests: HeaderAppearanceSwitchTests (preferences/legacy mapping, toolbar + menu, real-window UIDriver). Full source gate passed: 2094 tests executed (1175 app tests in 155 suites; 99 Python script tests).'
+    updated:
+      date: '2026-12-31'
+      time: 14:17:59
+      timezone: +01:00
   - id: polish-widget-picker-ux
     title: Redesign the Add Widget picker layout and row hierarchy
     description:
@@ -4629,7 +4659,7 @@ todos:
         hover/added states, and correct dynamic preferred height in light/dark
         themes and zh-Hans. Keep the existing direct row-click model (no extra
         action button per row).
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, widgets, picker, layout, ui, ux, bug]
     created:
@@ -4652,6 +4682,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Picker introduced in the previous batch
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:57
+          timezone: +01:00
+        text: 'Implemented on branch feat/polish-widget-picker-ux (9313fac, merged into chore/sidebar-header-next-batch): picker uses a valid leading vertical stack with full-width header/rows, consistent insets, left-aligned icon/title/summary hierarchy, full-width wrapped preview plates, uniform bordered hover rows and a content-fitted preferred height; light/dark themed. Tests: WidgetPickerLayoutTests (geometry/no-overlap, added state, content-fit height, light/dark styling, real-window click stability). Full source gate passed: 2094 executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:07
+      timezone: +01:00
   - id: resizable-sidebar-widget-height
     title: Make sidebar widgets resizable in height and persist the chosen height
     description:
@@ -4669,7 +4709,7 @@ todos:
         height, Outline scrolls its rows inside it, collapsed sections hide the
         body/handle, other widgets and the document list reflow, and theme/collapse
         strategies keep working.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, widgets, resize, layout, persistence, feature]
     created:
@@ -4697,6 +4737,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Width and card layout prerequisite
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:59
+          timezone: +01:00
+        text: 'Implemented on branch feat/resizable-sidebar-widget-height (172f4e0, merged into chore/sidebar-header-next-batch): optional height on SidebarWidgetSetting; each expanded card has a bottom-edge 64-420 pt resize handle with up-down cursor and accessibility, live drag, persisted height restored across rebuilds/collapse, and Outline scrolls inside it. Tests: WidgetHeightResizeTests (Codable/legacy, drag/clamp/rebuild persistence, stats widget, real WindowInput pointer drag on Outline handle) + zh-Hans strings. Full source gate passed: 2094 executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:10
+      timezone: +01:00
   - id: resize-both-sidebars
     title: Make both vertical sidebars resizable by dragging their boundary
     description:
@@ -4714,7 +4764,7 @@ todos:
         hide it only when collapsed and disallowed by the strategy, and verify both
         sidebars (left/right/dual/swapped placements) resize through real pointer
         events and persist their widths without breaking rail/collapse/auto-collapse.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, layout, resize, bug]
     created:
@@ -4744,6 +4794,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Collapse presentation that regressed handle visibility
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:53
+          timezone: +01:00
+        text: 'Implemented on branch fix/resize-both-sidebars (77460b0, merged into chore/sidebar-header-next-batch): collapse strategy now hides the resize handle only when collapsed, so expanded primary/secondary sidebars expose their inner-edge handle; real pointer drags update width live, clamp 160-420 and persist. Tests: SidebarResizeInteractionTests (WindowInput drags on both left and right handles, swapped sidebars, clamps) plus existing dual/collapse/narrow suites. Full source gate passed: 2094 tests executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:01
+      timezone: +01:00
   - id: widget-picker-full-row-click
     title: Make the entire widget picker row clickable to add the widget
     description:
@@ -4760,7 +4820,7 @@ todos:
         click anywhere in the card adds the widget exactly once and dismisses the
         picker. Keep the row-click model rather than adding a separate button per
         widget.
-    status: todo
+    status: done
     priority: high
     tags: [sidebar, widgets, picker, click, hit-testing, bug]
     created:
@@ -4781,6 +4841,16 @@ todos:
         kind: todo
         relation: relates-to
         title: Picker UX batch
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:55
+          timezone: +01:00
+        text: 'Implemented on branch fix/widget-picker-full-row-click (d4b00f0, merged into chore/sidebar-header-next-batch): picker rows route hit testing across all descendant views back to the row so the entire card is one click target. Tests: WidgetPickerRowClickTests (hit-test grid + every subview center, real WindowInput clicks across each subregion, keyboard/VoiceOver activation). Full source gate passed: 2094 tests executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:04
+      timezone: +01:00
   - id: widget-picker-pointer-cursor
     title: Show the pointing-hand cursor over the whole Add Widget picker row
     description:
@@ -4796,7 +4866,7 @@ todos:
         ensure the row's pointing-hand cursor covers icons, titles, summaries,
         preview boxes, padding and empty space, updating after layout/theme changes.
         Keyboard and VoiceOver activation of the row must stay intact.
-    status: todo
+    status: done
     priority: medium
     tags: [sidebar, widgets, picker, cursor, ui, bug]
     created:
@@ -4817,3 +4887,13 @@ todos:
         kind: todo
         relation: relates-to
         title: Picker rows whose cursor is fixed
+    comments:
+      - date:
+          date: '2026-12-31'
+          time: 14:17:56
+          timezone: +01:00
+        text: 'Implemented on branch fix/widget-picker-pointer-cursor (571b4e2, merged into chore/sidebar-header-next-batch): display-only picker labels are non-selectable/non-editable/non-focusable and every row descendant (labels, icon, preview plate, row) registers the pointing-hand cursor; no I-beam path remains. Tests: WidgetPickerCursorTests (label configuration, cursor-rect policy over all subviews, real WindowInput mouse movement). Full source gate passed: 2094 executed.'
+    updated:
+      date: '2026-12-31'
+      time: 14:18:05
+      timezone: +01:00
