@@ -12,6 +12,11 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Smooth widget-height resizing with an immediate cursor reset.** Dragging a
+  widget card's handle updates its height constraint without duplicating layout
+  invalidation or reapplying the sidebar, persists the height once on release,
+  and restores the arrow cursor on mouse-up, cancel (Escape) and exit.
+
 - **Opening and closing the sidebar is immediate again.** Toggling a sidebar
   now updates only its collapsed state instead of rebuilding the open-document
   list, re-arranging the window stack, recreating widgets and required theme

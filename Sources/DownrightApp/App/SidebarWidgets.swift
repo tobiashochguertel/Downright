@@ -414,18 +414,27 @@ final class SidebarWidgetHostView: NSStackView {
     }
 
     private func updateWidgetHeight(id: String, height: CGFloat, persist: Bool) {
-        let clamped = SidebarWidgetCardView.clampedBodyHeight(height)
-        if let index = settings.firstIndex(where: { $0.id == id }) {
-            settings[index].height = clamped
+        PerformanceTrace.span(
+            "ui.sidebar.widget", persist ? "drag-end" : "drag-update",
+            metadata: ["widget": id]
+        ) {
+            let clamped = SidebarWidgetCardView.clampedBodyHeight(height)
+            let previousHeight = settings.first { $0.id == id }?.height
+            if let index = settings.firstIndex(where: { $0.id == id }) {
+                settings[index].height = clamped
+            }
+            if let card = cards[id], card.preferredBodyHeight != clamped {
+                card.setPreferredBodyHeight(clamped)
+            }
+            if previousHeight != clamped {
+                invalidateIntrinsicContentSize()
+            }
+            guard persist else { return }
+            let updated = SidebarWidgetPreferences.settingHeight(
+                settings, id: id, height: clamped, registry: registry
+            )
+            Preferences.shared.update { $0.sidebarWidgets = updated }
         }
-        cards[id]?.setPreferredBodyHeight(clamped)
-        invalidateIntrinsicContentSize()
-        guard persist else { return }
-        let updated = SidebarWidgetPreferences.settingHeight(
-            settings, id: id, height: clamped, registry: registry
-        )
-        Preferences.shared.update { $0.sidebarWidgets = updated }
-        configure(settings: Preferences.shared.values.sidebarWidgets, side: side, registry: registry)
     }
 
     private func applyHeights() {
@@ -870,6 +879,7 @@ final class SidebarWidgetCardView: NSView {
     var resizeHandleWindowFrameForTesting: NSRect? {
         resizeHandle.window == nil ? nil : resizeHandle.convert(resizeHandle.bounds, to: nil)
     }
+    var resizeHandleForTesting: SidebarWidgetHeightHandle { resizeHandle }
 
     init(
         definition: SidebarWidgetDefinition,
@@ -973,11 +983,14 @@ final class SidebarWidgetCardView: NSView {
 
     func setPreferredBodyHeight(_ height: CGFloat?) {
         let clamped = height.map(Self.clampedBodyHeight)
+        guard preferredBodyHeight != clamped || (clamped != nil && bodyHeightConstraint == nil) else {
+            return
+        }
         preferredBodyHeight = clamped
         if let clamped {
             if let constraint = bodyHeightConstraint {
-                constraint.constant = clamped
-                constraint.isActive = true
+                if constraint.constant != clamped { constraint.constant = clamped }
+                if !constraint.isActive { constraint.isActive = true }
             } else {
                 let constraint = bodyContainer.heightAnchor.constraint(equalToConstant: clamped)
                 constraint.isActive = true
@@ -993,19 +1006,23 @@ final class SidebarWidgetCardView: NSView {
     }
 
     private func applyHeightDuringDrag(_ height: CGFloat) {
-        let clamped = Self.clampedBodyHeight(height)
-        preferredBodyHeight = clamped
-        if let constraint = bodyHeightConstraint {
-            constraint.constant = clamped
-        } else {
-            let constraint = bodyContainer.heightAnchor.constraint(equalToConstant: clamped)
-            constraint.isActive = true
-            bodyHeightConstraint = constraint
+        PerformanceTrace.span("ui.sidebar.widget", "drag-apply") {
+            let clamped = Self.clampedBodyHeight(height)
+            guard preferredBodyHeight != clamped
+                || bodyHeightConstraint?.constant != clamped else { return }
+            preferredBodyHeight = clamped
+            if let constraint = bodyHeightConstraint {
+                constraint.constant = clamped
+            } else {
+                let constraint = bodyContainer.heightAnchor.constraint(equalToConstant: clamped)
+                constraint.isActive = true
+                bodyHeightConstraint = constraint
+            }
+            needsLayout = true
+            superview?.needsLayout = true
+            superview?.superview?.needsLayout = true
+            invalidateIntrinsicContentSize()
         }
-        needsLayout = true
-        superview?.needsLayout = true
-        superview?.superview?.needsLayout = true
-        invalidateIntrinsicContentSize()
     }
 
 #if DEBUG
@@ -1039,41 +1056,136 @@ final class SidebarWidgetHeightHandle: NSView {
     private var startY: CGFloat = 0
     private var startHeight: CGFloat = SidebarWidgetCardView.minimumBodyHeight
     private var latestHeight: CGFloat = SidebarWidgetCardView.minimumBodyHeight
+    private var isDragging = false
+    private var trackingAreaRef: NSTrackingArea?
+    private var escapeMonitor: Any?
+    private var cursorResetCount = 0
+    private(set) var cursorRectUsesResizeForTesting = false
 
     override var isFlipped: Bool { false }
+    var isDraggingForTesting: Bool { isDragging }
+    var cursorResetCountForTesting: Int { cursorResetCount }
+
+    deinit {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+    }
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .resizeUpDown)
+        cursorRectUsesResizeForTesting = true
     }
 
     override func mouseDown(with event: NSEvent) {
-        startY = event.locationInWindow.y
-        startHeight = currentHeight()
-        latestHeight = startHeight
+        beginDrag(atWindowY: event.locationInWindow.y)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        // Window coordinates grow upward; dragging the bottom edge down means
-        // a smaller window y and therefore a taller widget body.
-        let delta = startY - event.locationInWindow.y
-        latestHeight = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
-        onResize?(latestHeight)
+        updateDrag(toWindowY: event.locationInWindow.y)
     }
 
     override func mouseUp(with event: NSEvent) {
-        if event.locationInWindow.y != startY {
-            let delta = startY - event.locationInWindow.y
-            latestHeight = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
-            onResize?(latestHeight)
+        PerformanceTrace.span("ui.sidebar.widget", "mouse-up") {
+            finishDrag(atWindowY: event.locationInWindow.y)
         }
-        onResizeEnded?(latestHeight)
+    }
+
+    private func beginDrag(atWindowY y: CGFloat) {
+        startY = y
+        startHeight = currentHeight()
+        latestHeight = startHeight
+        isDragging = true
+        installEscapeMonitor()
+    }
+
+    private func updateDrag(toWindowY y: CGFloat) {
+        guard isDragging else { return }
+        // Window coordinates grow upward; dragging the bottom edge down means
+        // a smaller window y and therefore a taller widget body.
+        let delta = startY - y
+        let next = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
+        guard next != latestHeight else { return }
+        latestHeight = next
+        onResize?(latestHeight)
+    }
+
+    private func finishDrag(atWindowY y: CGFloat) {
+        guard isDragging else { return }
+        isDragging = false
+        removeEscapeMonitor()
+        let finalHeight: CGFloat
+        if y != startY {
+            let delta = startY - y
+            finalHeight = SidebarWidgetCardView.clampedBodyHeight(startHeight + delta)
+        } else {
+            finalHeight = latestHeight
+        }
+        if finalHeight != latestHeight {
+            latestHeight = finalHeight
+            onResize?(finalHeight)
+        }
+        onResizeEnded?(finalHeight)
+        resetCursorAfterDrag()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        guard !isDragging else { return }
+        window?.invalidateCursorRects(for: self)
+        NSCursor.arrow.set()
+        cursorResetCount += 1
+    }
+
+    /// Escape or a cancelled gesture abandons the in-flight height without
+    /// persisting it and restores the pointer immediately.
+    func cancelDrag() {
+        guard isDragging else { return }
+        isDragging = false
+        removeEscapeMonitor()
+        latestHeight = startHeight
+        onResize?(startHeight)
+        resetCursorAfterDrag()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        cancelDrag()
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.invalidateCursorRects(for: self)
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
+        refreshTrackingArea(
+            &trackingAreaRef,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect]
+        )
         window?.invalidateCursorRects(for: self)
+    }
+
+    private func installEscapeMonitor() {
+        removeEscapeMonitor()
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.isDragging, event.keyCode == 53 else { return event }
+            self.cancelDrag()
+            return nil
+        }
+    }
+
+    private func removeEscapeMonitor() {
+        if let escapeMonitor {
+            NSEvent.removeMonitor(escapeMonitor)
+            self.escapeMonitor = nil
+        }
+    }
+
+    private func resetCursorAfterDrag() {
+        window?.invalidateCursorRects(for: self)
+        NSCursor.arrow.set()
+        cursorResetCount += 1
     }
 
     private func applyStyle() {
@@ -1083,10 +1195,24 @@ final class SidebarWidgetHeightHandle: NSView {
 
 #if DEBUG
     func dragForTesting(by delta: CGFloat, finished: Bool) {
-        latestHeight = SidebarWidgetCardView.clampedBodyHeight(currentHeight() + delta)
-        onResize?(latestHeight)
-        if finished { onResizeEnded?(latestHeight) }
+        let next = SidebarWidgetCardView.clampedBodyHeight(currentHeight() + delta)
+        let moved = next != latestHeight
+        latestHeight = next
+        if moved { onResize?(latestHeight) }
+        if finished {
+            onResizeEnded?(latestHeight)
+            resetCursorAfterDrag()
+        }
     }
+
+    func beginDragForTesting(atWindowY y: CGFloat) { beginDrag(atWindowY: y) }
+    func dragToWindowYForTesting(_ y: CGFloat) { updateDrag(toWindowY: y) }
+    func finishDragForTesting(atWindowY y: CGFloat) {
+        PerformanceTrace.span("ui.sidebar.widget", "mouse-up") {
+            finishDrag(atWindowY: y)
+        }
+    }
+    func cancelDragForTesting() { cancelDrag() }
 #endif
 }
 

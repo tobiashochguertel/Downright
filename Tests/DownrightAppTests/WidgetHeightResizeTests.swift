@@ -141,6 +141,33 @@ struct WidgetHeightResizeTests {
         }
     }
 
+    @Test func cancellingAWidgetHeightDragRestoresHeightAndCursor() throws {
+        try withController { controller, window, _ in
+            let sidebar = try #require(controller.verticalTabsSidebar)
+            let host = sidebar.widgetHost
+            sidebar.layoutSubtreeIfNeeded()
+            let card = try #require(
+                host.cardForTesting(SidebarWidgetSetting.outlineID) as? SidebarWidgetCardView
+            )
+            let handle = card.resizeHandleForTesting
+            let initial = card.bodyHeightForTesting
+            handle.beginDragForTesting(atWindowY: 300)
+            handle.dragToWindowYForTesting(240)
+            window.layoutIfNeeded(); sidebar.layoutSubtreeIfNeeded()
+            #expect(card.bodyHeightForTesting > initial + 40)
+            #expect(handle.isDraggingForTesting)
+            handle.cancelDragForTesting()
+            window.layoutIfNeeded(); sidebar.layoutSubtreeIfNeeded()
+            #expect(abs(card.bodyHeightForTesting - initial) < 1)
+            #expect(!handle.isDraggingForTesting)
+            #expect(handle.cursorResetCountForTesting >= 1)
+            let saved = Preferences.shared.values.sidebarWidgets.first {
+                $0.id == SidebarWidgetSetting.outlineID
+            }
+            #expect(saved?.height == nil, "a cancelled drag must not persist a height")
+        }
+    }
+
     @Test func documentStatsWidgetAlsoResizesFromTheSameHandle() throws {
         try withController(configure: {
             $0.sidebarWidgets = [
