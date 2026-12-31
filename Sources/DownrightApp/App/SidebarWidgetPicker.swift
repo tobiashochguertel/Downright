@@ -205,6 +205,81 @@ final class SidebarWidgetPickerView: NSView {
     }
 }
 
+/// Text inside a picker row is display-only: it never takes first responder
+/// and contributes the same pointing-hand cursor as the clickable row.
+@MainActor
+final class SidebarWidgetPickerLabel: NSTextField {
+    private(set) var cursorRectUsesPointingHandForTesting = false
+
+    init(labelWithString string: String) {
+        super.init(frame: .zero)
+        configureDisplayOnly(string, wraps: false)
+    }
+
+    init(wrappingLabelWithString string: String) {
+        super.init(frame: .zero)
+        configureDisplayOnly(string, wraps: true)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func configureDisplayOnly(_ string: String, wraps: Bool) {
+        stringValue = string
+        isEditable = false
+        isSelectable = false
+        isBordered = false
+        isBezeled = false
+        drawsBackground = false
+        refusesFirstResponder = true
+        focusRingType = .none
+        cell?.isScrollable = false
+        cell?.wraps = wraps
+        cell?.lineBreakMode = wraps ? .byWordWrapping : .byClipping
+        maximumNumberOfLines = wraps ? 0 : 1
+    }
+
+    override var acceptsFirstResponder: Bool { false }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+        cursorRectUsesPointingHandForTesting = true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.pointingHand.set()
+    }
+}
+
+/// Non-label row chrome (icon, preview plate) also carries the pointing-hand
+/// cursor so no descendant can contribute an I-beam or arrow cursor.
+@MainActor
+class SidebarWidgetPickerCursorView: NSView {
+    private(set) var cursorRectUsesPointingHandForTesting = false
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+        cursorRectUsesPointingHandForTesting = true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.pointingHand.set()
+    }
+}
+
+@MainActor
+final class SidebarWidgetPickerImageView: NSImageView {
+    private(set) var cursorRectUsesPointingHandForTesting = false
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+        cursorRectUsesPointingHandForTesting = true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.pointingHand.set()
+    }
+}
+
 @MainActor
 final class SidebarWidgetPickerRowView: NSView {
     let titleForTesting: String
@@ -212,15 +287,31 @@ final class SidebarWidgetPickerRowView: NSView {
     private let definition: SidebarWidgetDefinition
     private let styleSheet: StyleSheet
     private let onSelect: () -> Void
-    private let iconView = NSImageView()
-    private let titleLabel = NSTextField(labelWithString: "")
-    private let addedLabel = NSTextField(labelWithString: L10n.tr("Added"))
-    private let summaryLabel = NSTextField(wrappingLabelWithString: "")
-    private let previewBox = NSView()
-    private let previewLabel = NSTextField(wrappingLabelWithString: "")
+    private let iconView = SidebarWidgetPickerImageView()
+    private let titleLabel = SidebarWidgetPickerLabel(labelWithString: "")
+    private let addedLabel = SidebarWidgetPickerLabel(labelWithString: L10n.tr("Added"))
+    private let summaryLabel = SidebarWidgetPickerLabel(wrappingLabelWithString: "")
+    private let previewBox = SidebarWidgetPickerCursorView()
+    private let previewLabel = SidebarWidgetPickerLabel(wrappingLabelWithString: "")
     private let rowStack = NSStackView()
     private var hovering = false
     private var trackingArea: NSTrackingArea?
+    private(set) var cursorRectUsesPointingHandForTesting = false
+
+    var labelViewsForTesting: [SidebarWidgetPickerLabel] {
+        [titleLabel, addedLabel, summaryLabel, previewLabel]
+    }
+    var iconViewForTesting: SidebarWidgetPickerImageView { iconView }
+    var previewBoxForTesting: SidebarWidgetPickerCursorView { previewBox }
+
+    func resetCursorRectsForTesting() {
+        for label in labelViewsForTesting {
+            label.resetCursorRects()
+        }
+        iconView.resetCursorRects()
+        previewBox.resetCursorRects()
+        resetCursorRects()
+    }
 
     init(
         definition: SidebarWidgetDefinition,
@@ -364,6 +455,11 @@ final class SidebarWidgetPickerRowView: NSView {
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .pointingHand)
+        cursorRectUsesPointingHandForTesting = true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.pointingHand.set()
     }
 
     override func mouseEntered(with event: NSEvent) {
