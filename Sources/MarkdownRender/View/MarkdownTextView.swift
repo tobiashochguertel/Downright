@@ -844,6 +844,12 @@ public final class MarkdownTextView: NSTextView {
     private var pendingShrinkRepair = false
     private var pendingShrinkRepairWorkItem: DispatchWorkItem?
     private var applyingPendingShrinkRepair = false
+    /// Replacing a block object's element can change the fragment height
+    /// without changing the source. TextKit can then keep returning the old
+    /// `usageBoundsForTextContainer` even after the replacement fragment is
+    /// laid out, so the next document resize measures the laid-out fragments
+    /// directly instead.
+    private var needsFragmentHeightMeasurement = false
     /// Coalesced scroll handler: during a momentum scroll the bounds change
     /// notification fires 30–60×/s, but the gutter, breadcrumb, and density
     /// rail only need to update once per display refresh. We coalesce via
@@ -1872,7 +1878,17 @@ public final class MarkdownTextView: NSTextView {
         }
         layoutManager.ensureLayout(for: layoutManager.documentRange)
 
-        let used = layoutManager.usageBoundsForTextContainer
+        let measuredMaxY: CGFloat
+        if needsFragmentHeightMeasurement {
+            needsFragmentHeightMeasurement = false
+            measuredMaxY = measuredContentMaxY(using: layoutManager)
+        } else {
+            measuredMaxY = layoutManager.usageBoundsForTextContainer.maxY
+        }
+        let used = CGRect(
+            origin: .zero,
+            size: NSSize(width: layoutManager.usageBoundsForTextContainer.width, height: measuredMaxY)
+        )
         let viewportHeight = enclosingScrollView?.contentView.bounds.height ?? 0
         let footerHeight = citationFooterHeight(forWidth: citationFooterWidth)
         let footerBottomPad = footerHeight > 0 ? styleSheet.lineHeight * 2 : 0
@@ -1893,6 +1909,20 @@ public final class MarkdownTextView: NSTextView {
         }
         setFrameSize(NSSize(width: frameWidthContainingText, height: height), preservingReadingPosition: preservingReadingPosition && height < frame.height)
         updateCitationFooterLayout()
+    }
+
+    /// The union of the actual laid-out fragments. Used after a block object
+    /// replacement when TextKit's cached usage bounds can lag the new geometry.
+    private func measuredContentMaxY(using layoutManager: NSTextLayoutManager) -> CGFloat {
+        let start = layoutManager.documentRange.location
+        var maxY: CGFloat = 0
+        layoutManager.enumerateTextLayoutFragments(
+            from: start, options: [.ensuresLayout]
+        ) { fragment in
+            maxY = max(maxY, fragment.layoutFragmentFrame.maxY)
+            return true
+        }
+        return maxY
     }
 
     private func deferShrinkRepair() {
@@ -2760,6 +2790,14 @@ public final class MarkdownTextView: NSTextView {
             textStorage?.edited(.editedAttributes, range: range, changeInLength: 0)
         }
         invalidateFragments(in: range, includingRendering: true)
+        let textKit = displayMap.textKitRange(forSource: range)
+        let origin = contentStorage.documentRange.location
+        if let start = contentStorage.location(origin, offsetBy: textKit.location),
+           let end = contentStorage.location(origin, offsetBy: textKit.upperBound),
+           let textKitRange = NSTextRange(location: start, end: end) {
+            markdownLayoutManager.ensureLayout(for: textKitRange)
+        }
+        needsFragmentHeightMeasurement = true
     }
 
     /// Palette, Lens and review navigation, history and document replacement

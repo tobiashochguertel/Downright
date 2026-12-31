@@ -46,6 +46,7 @@ final class DensityGutterPreviewWindow: NSWindow {
     private let entranceDuration: TimeInterval = 0.10
     private let exitDuration: TimeInterval = 0.08
     private var presentationGeneration = 0
+    private var hideCompletionWorkItem: DispatchWorkItem?
 
     init(styleSheet: StyleSheet) {
         self.styleSheet = styleSheet
@@ -84,6 +85,8 @@ final class DensityGutterPreviewWindow: NSWindow {
         interactive: Bool
     ) {
         presentationGeneration &+= 1
+        hideCompletionWorkItem?.cancel()
+        hideCompletionWorkItem = nil
         let titleChanged = content.update(title: title, snippet: snippet, footer: footer)
         let alreadyPresented = isVisible && self.parent === parent
         // Pointer movement should not trigger a new text measurement on every
@@ -181,14 +184,12 @@ final class DensityGutterPreviewWindow: NSWindow {
     func hide(immediately: Bool = false) {
         guard isVisible || parent != nil else { return }
         presentationGeneration &+= 1
+        hideCompletionWorkItem?.cancel()
+        hideCompletionWorkItem = nil
         let generation = presentationGeneration
 
         guard !immediately, !styleSheet.reduceMotion else {
-            ignoresMouseEvents = true
-            parent?.removeChildWindow(self)
-            orderOut(nil)
-            alphaValue = 1
-            content.revealSnippetImmediately()
+            finishHide(generation: generation)
             return
         }
 
@@ -198,18 +199,37 @@ final class DensityGutterPreviewWindow: NSWindow {
         GutterChrome.animate(reduceMotion: false, duration: exitDuration, { _ in
             self.animator().alphaValue = 0
         }, completion: { [weak self] in
-            guard let self, self.presentationGeneration == generation else { return }
-            self.ignoresMouseEvents = true
-            self.parent?.removeChildWindow(self)
-            self.orderOut(nil)
-            self.alphaValue = 1
-            self.content.revealSnippetImmediately()
+            self?.finishHide(generation: generation)
         })
+        // NSAnimationContext completion depends on the compositor advancing
+        // animations. Off-screen or asleep displays can stall that callback,
+        // which would leave an invisible child window attached; settle the
+        // teardown on the main queue as a bounded fallback.
+        let fallback = DispatchWorkItem { [weak self] in
+            self?.finishHide(generation: generation)
+        }
+        hideCompletionWorkItem = fallback
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + exitDuration + 0.05, execute: fallback
+        )
+    }
+
+    private func finishHide(generation: Int) {
+        guard presentationGeneration == generation, isVisible || parent != nil else { return }
+        hideCompletionWorkItem?.cancel()
+        hideCompletionWorkItem = nil
+        ignoresMouseEvents = true
+        parent?.removeChildWindow(self)
+        orderOut(nil)
+        alphaValue = 1
+        content.revealSnippetImmediately()
     }
 
     func cancelHideAnimation() {
         guard isVisible else { return }
         presentationGeneration &+= 1
+        hideCompletionWorkItem?.cancel()
+        hideCompletionWorkItem = nil
         alphaValue = 1
     }
 }

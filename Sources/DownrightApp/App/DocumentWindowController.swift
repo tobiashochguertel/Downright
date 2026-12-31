@@ -1127,6 +1127,19 @@ final class DocumentWindowController: NSWindowController {
     private func buildInterface() {
         lastSidebarConfiguration = nil
         sidebarRowArrangement = nil
+        // Resolve the initial sheet from the same appearance-aware theme the
+        // live switch path uses. Falling back to ThemeStore.current here left a
+        // System-mode window on the light theme until the next preference
+        // notification when macOS was in dark appearance.
+        if let window {
+            window.applyThemeAppearance(for: ThemeStore.shared.current)
+            let appearance = window.effectiveAppearance
+            activeStyleSheet = makeStyleSheet(
+                theme: resolvedTheme(for: appearance),
+                appearance: appearance
+            )
+            window.backgroundColor = activeStyleSheet.background
+        }
         primaryContainer = MarkdownContainerView(storage: markdownDocument.storage)
         primaryContainer.textView.plantUMLRenderer = LocalPlantUMLRenderer()
         primaryContainer.textView.markdownDelegate = self
@@ -1996,6 +2009,7 @@ final class DocumentWindowController: NSWindowController {
             applyVerticalTabsPreference()
             updateSidebarForWindowWidth()
             refreshThemeResolution()
+            refreshAppearanceButton()
             applyRenderConfiguration()
             applyFocusMode(Preferences.shared.values.focusMode, animated: true)
             applyStatusBarPreference()
