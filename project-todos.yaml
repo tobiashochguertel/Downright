@@ -5179,7 +5179,7 @@ todos:
         title: Sidebar widget host/cards involved in open layout
     updated:
       date: '2026-12-31'
-      time: 18:02:20
+      time: 20:14:07
       timezone: +01:00
     comments:
       - date:
@@ -5187,3 +5187,9 @@ todos:
           time: 18:02:20
           timezone: +01:00
         text: 'Implemented on branch profile-fix-sidebar-open-gpu-lag (d6748e7, merged a5bcc82 as part of chore/sidebar-perf-darkmode-next-batch): sidebar toggle no longer reapplies the unchanged style sheet, rebuilds rows/widgets or restacks the content row; snapshot/topology guards and idempotent arrangement keep the existing card identities; updateTabSurfaces, toolbar/glass/sidebar/stack updates skip unchanged sheets. Added PerformanceTrace spans and Tests/DownrightAppTests/SidebarOpenPerformanceTests.swift. Before/after on 200 docs + 2 widgets: median toggle span 1365 ms -> 35.7 ms (after 24-57 ms), wall 1456 ms -> 98.4 ms (82-129 ms); benchmark doc updated with baseline and after evidence (baseline WindowServer GPU peak 65%, +54 pp over idle; after build 979 measured with the display unlocked: peak 30-35%, +11-14 pp over ambient idle while background GPU load was 16-19%). Full source gate passed: 2107 tests executed.'
+
+      - date:
+          date: '2026-12-31'
+          time: 20:14:07
+          timezone: +01:00
+        text: 'Follow-up on branch fix/toolbar-feedback-gpu-animation (77a9cb7): the residual GPU peak on real toolbar clicks came from implicit 0.25 s Core Animation actions on ToolbarInteractiveButton hover/press/isOn feedback layers, not sidebar layout. Feedback layer opacity and transform updates now run inside CATransaction.setDisableActions(true), keeping the visual state immediate without starting WindowServer animations. A non-intrusive in-process probe (no cursor movement or focus steal; sidebar toggle loop with simulated hover/press feedback) measured +8.8 pp over adjacent idle before the fix versus +1.4 to +6.1 pp (avg +3.1 pp over five runs) after, with a +2.0 pp no-sidebar/no-feedback control. Added ToolbarFeedbackTransactionTests; CHANGELOG and benchmark doc updated. Full source gate passed: 2111 tests executed.'
