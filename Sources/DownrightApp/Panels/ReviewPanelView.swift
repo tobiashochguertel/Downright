@@ -15,7 +15,12 @@ final class ReviewPanelView: NSView, PanelSurface {
     weak var delegate: ReviewPanelViewDelegate?
 
     var styleSheet: StyleSheet {
-        didSet { backdrop.styleSheet = styleSheet; applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            emptyState.styleSheet = styleSheet
+            applyStyle()
+        }
     }
 
     var reviews: [ReviewItem] = [] { didSet { reload() } }

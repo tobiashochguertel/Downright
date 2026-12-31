@@ -18,7 +18,9 @@ final class RenderTargetsView: NSView, PanelSurface {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             backdrop.styleSheet = styleSheet
+            emptyState.styleSheet = styleSheet
             applyStyle()
         }
     }

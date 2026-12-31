@@ -12,7 +12,13 @@ protocol LocalAIPanelViewDelegate: AnyObject {
 final class LocalAIPanelView: NSView, PanelSurface {
     weak var delegate: LocalAIPanelViewDelegate?
 
-    var styleSheet: StyleSheet { didSet { backdrop.styleSheet = styleSheet; applyStyle() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            applyStyle()
+        }
+    }
     var availability: LocalAIAvailability = .systemUnavailable { didSet { updateStatus() } }
     var result: LocalAIResult? { didSet { updateResult() } }
     var isRunning = false { didSet { updateStatus() } }

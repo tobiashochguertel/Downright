@@ -110,9 +110,10 @@ extension DocumentWindowController: ReaderProfilePickerDelegate {
         // Always compose from the theme itself. `activeStyleSheet` already
         // carries the profile's scaled type, so deriving a "base" from it made
         // repeated previews compound the scale.
+        let appearance = window?.effectiveAppearance ?? NSApp.effectiveAppearance
         activeStyleSheet = makeStyleSheet(
-            theme: ThemeStore.shared.current,
-            appearance: window?.effectiveAppearance ?? NSApp.effectiveAppearance
+            theme: resolvedTheme(for: appearance),
+            appearance: appearance
         )
         applyStyleSheet()
 

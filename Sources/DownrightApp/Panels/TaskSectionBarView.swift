@@ -30,7 +30,10 @@ final class TaskSectionBarView: NSView {
     }
 
     var styleSheet: StyleSheet {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
     }
 
     /// A click on a segment: the panel scrolls the matching section into view.

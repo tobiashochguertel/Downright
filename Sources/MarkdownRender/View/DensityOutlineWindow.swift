@@ -24,7 +24,15 @@ final class DensityOutlineWindow: NSPanel, NSTableViewDataSource, NSTableViewDel
     static let showDuration: TimeInterval = 0.12
     static let hideDuration: TimeInterval = 0.09
 
-    var styleSheet: StyleSheet { didSet { backdrop.styleSheet = styleSheet; table.reloadData() } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            appearance = styleSheet.appearance
+            backdrop.appearance = styleSheet.appearance
+            backdrop.styleSheet = styleSheet
+            table.reloadData()
+        }
+    }
     var entries: [DensityOutlineEntry] = [] {
         didSet {
             guard isVisible || entries.isEmpty != oldValue.isEmpty else { return }
@@ -284,7 +292,13 @@ private final class DensityOutlineRow: NSTableCellView {
 }
 
 private final class OutlineBackdrop: NSVisualEffectView {
-    var styleSheet: StyleSheet { didSet { needsDisplay = true } }
+    var styleSheet: StyleSheet {
+        didSet {
+            guard styleSheet != oldValue else { return }
+            appearance = styleSheet.appearance
+            needsDisplay = true
+        }
+    }
     var onPointerPresence: ((Bool) -> Void)?
     private var trackingArea: NSTrackingArea?
 

@@ -19,7 +19,9 @@ final class FrontMatterEditorView: NSView, PanelSurface, FloatingContentMeasurin
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             backdrop.styleSheet = styleSheet
+            emptyState.styleSheet = styleSheet
             applyStyle()
         }
     }

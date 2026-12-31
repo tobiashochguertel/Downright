@@ -14,6 +14,7 @@ final class VisualDebuggerView: NSView, PanelSurface {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             backdrop.styleSheet = styleSheet
             applyStyle()
         }

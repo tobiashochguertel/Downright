@@ -159,9 +159,10 @@ final class ChromeGlass: Motion.SpringSurfaceView {
     }
 
     private func updateMaterial() {
-        appearance = Self.materialAppearance(styleSheet)
-        contentView.appearance = appearance
-        fallback.appearance = appearance
+        let materialAppearance = Self.materialAppearance(styleSheet)
+        appearance = materialAppearance
+        contentView.appearance = materialAppearance
+        fallback.appearance = materialAppearance
         let wantsGlass = Self.supportsGlass(styleSheet)
         if wantsGlass {
             if !usesGlass, #available(macOS 26.0, *) { mountGlass() }
@@ -171,13 +172,14 @@ final class ChromeGlass: Motion.SpringSurfaceView {
                 // style in sync too; recolouring an old `.clear` effect alone
                 // still lets document copy compete with the controls.
                 glassEffect?.style = tint == .panel ? .clear : .regular
-                glassEffect?.appearance = Self.materialAppearance(styleSheet)
+                glassEffect?.appearance = materialAppearance
                 glassEffect?.tintColor = Self.glassTint(styleSheet, tint: tint)
             }
         } else if usesGlass || contentView.superview !== self {
             mountFallback()
         }
         fallback.styleSheet = styleSheet
+        fallback.appearance = materialAppearance
         fallback.usesSurfaceFill = styleSheet.reduceTransparency || styleSheet.increaseContrast
         fallback.opaqueSurfaceColor = Self.opaqueFallbackColor(styleSheet, tint: tint)
         applyStyle()

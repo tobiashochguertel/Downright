@@ -1605,12 +1605,19 @@ final class DocumentWindowController: NSWindowController {
     /// whole window between light and dark.  Nothing document-specific belongs
     /// in this value: it is always ThemeStore + the window's appearance + the
     /// app-wide reader settings.
+    func resolvedTheme(for appearance: NSAppearance) -> Theme {
+        let name = Preferences.shared.themeName(for: appearance)
+        return ThemeStore.shared.themes.first { $0.name == name }
+            ?? ThemeStore.shared.current
+    }
+
     func refreshThemeResolution() {
         guard let window else { return }
         PerformanceTrace.span("ui.theme", "resolve") {
             window.applyThemeAppearance(for: ThemeStore.shared.current)
+            let theme = resolvedTheme(for: window.effectiveAppearance)
             let resolved = makeStyleSheet(
-                theme: ThemeStore.shared.current,
+                theme: theme,
                 appearance: window.effectiveAppearance
             )
             guard resolved != activeStyleSheet else { return }
@@ -2092,6 +2099,7 @@ final class DocumentWindowController: NSWindowController {
             progressRing.styleSheet = activeStyleSheet
             taskPanel?.styleSheet = activeStyleSheet
             floatingSurface?.styleSheet = activeStyleSheet
+            floatingPanelWindow?.appearance = ChromeGlass.materialAppearance(activeStyleSheet)
             findBar?.styleSheet = activeStyleSheet
             searchInspector?.styleSheet = activeStyleSheet
             historyInspector?.styleSheet = activeStyleSheet
@@ -2105,8 +2113,10 @@ final class DocumentWindowController: NSWindowController {
             inspectorHost?.styleSheet = activeStyleSheet
             (rootView as? DocumentRootView)?.backgroundColor = activeStyleSheet.background
             toolbarGlassBand?.styleSheet = activeStyleSheet
+            toolbarPresentationControl?.styleSheet = activeStyleSheet
+            toolbarOverflowButton?.styleSheet = activeStyleSheet
             window?.backgroundColor = activeStyleSheet.background
-            refreshAppearanceButton()
+            refreshToolbarSelectionState()
             applyRenderConfiguration()
         }
     }

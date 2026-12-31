@@ -57,6 +57,7 @@ final class TaskPanelView: NSView, PanelSurface, FloatingContentMeasuring {
 
     var styleSheet: StyleSheet {
         didSet {
+            guard styleSheet != oldValue else { return }
             sectionBar.styleSheet = styleSheet
             undoPill.styleSheet = styleSheet
             applyStyle()
@@ -163,6 +164,13 @@ final class TaskPanelView: NSView, PanelSurface, FloatingContentMeasuring {
         return preferredWidth
     }
     var emptyAddButtonForTesting: NSButton { emptyAddButton }
+    var emptyStateTitleColorForTesting: NSColor? { emptyState.titleColorForTesting }
+    var emptyStateSubtitleColorForTesting: NSColor? { emptyState.subtitleColorForTesting }
+    func taskTextColorForTesting(row: Int) -> NSColor? {
+        guard row >= 0, row < table.numberOfRows else { return nil }
+        let cell = table.view(atColumn: 0, row: row, makeIfNecessary: true) as? TaskRowView
+        return cell?.labelColorForTesting
+    }
     var quickAddEditingForTesting: Bool { editingAddSection != nil }
     func performAddRowAccessibilityPressForTesting() -> Bool {
         guard let row = rows.firstIndex(where: {
@@ -391,6 +399,7 @@ final class TaskPanelView: NSView, PanelSurface, FloatingContentMeasuring {
     // MARK: - Style
 
     private func applyStyle() {
+        emptyState.styleSheet = styleSheet
         if !emptyState.isHidden { configureEmptyState() }
         // Cell views own their theme colours. A live theme switch must
         // reconfigure the visible cells; updating only the panel chrome left
@@ -398,18 +407,21 @@ final class TaskPanelView: NSView, PanelSurface, FloatingContentMeasuring {
         // the next parse happened to rebuild the table.
         guard table.numberOfRows > 0 else { return }
         let visible = table.rows(in: table.visibleRect)
-        guard visible.location != NSNotFound, visible.length > 0 else { return }
-        table.reloadData(
-            forRowIndexes: IndexSet(
-                integersIn: visible.location..<min(NSMaxRange(visible), table.numberOfRows)
-            ),
-            columnIndexes: IndexSet(integer: 0)
-        )
+        if visible.location != NSNotFound, visible.length > 0 {
+            table.reloadData(
+                forRowIndexes: IndexSet(
+                    integersIn: visible.location..<min(NSMaxRange(visible), table.numberOfRows)
+                ),
+                columnIndexes: IndexSet(integer: 0)
+            )
+        } else {
+            table.reloadData()
+        }
     }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        styleSheet = .current
+        applyStyle()
     }
 
     // MARK: - Content
@@ -1321,6 +1333,11 @@ private final class TaskRowView: TaskRowSurfaceView {
     private var isSelected = false
 
     override func hoverDidChange() { updateSurface(animated: true) }
+    var labelColorForTesting: NSColor? {
+        label.attributedStringValue.attribute(
+            .foregroundColor, at: 0, effectiveRange: nil
+        ) as? NSColor ?? label.textColor
+    }
 
     /// The height the panel's `heightOfRow` reports, measured from the same
     /// metrics the live row constrains from.
@@ -2029,7 +2046,10 @@ private final class TaskUndoPillView: NSView {
     var onUndo: (() -> Void)?
     var onVisibilityChange: (() -> Void)?
     var styleSheet: StyleSheet = .current {
-        didSet { applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            applyStyle()
+        }
     }
 
     private let label = NSTextField(labelWithString: "")

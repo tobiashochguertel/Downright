@@ -12,6 +12,13 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Light/Dark switching updates every open surface.** Toolbar segmented
+  labels, the floating inspector's appearance and panel wash, task rows and
+  empty states, sidebar widgets, the document text and the density gutter all
+  now take the new theme tokens immediately after a live switch. Floating
+  panels use a near-opaque wash so document text cannot ghost through them,
+  and disabled/unselected inspector tabs meet their contrast floors.
+
 - **Density-gutter hover previews show their section titles again.** The hover
   card no longer hides itself when a sidebar or larger text leaves a narrow
   margin; it falls back to a compact overlay over the prose and clears the rail

@@ -40,11 +40,16 @@ final class InspectorHostView: NSView {
     var contentProvider: ((InspectorSection) -> NSView?)?
 
     /// The header is chrome like any other panel's, so it follows the theme
-    /// rather than the system label colours (§11.3).  A host may assign this;
-    /// left alone it tracks the current theme and appearance on its own.
+    /// rather than the system label colours (§11.3). Assigning a new sheet
+    /// also updates every already-created panel inside the host.
     var styleSheet: StyleSheet = .current {
         didSet {
+            guard styleSheet != oldValue else { return }
             sectionControl.styleSheet = styleSheet
+            content.appearance = styleSheet.appearance
+            for view in views.values {
+                (view as? StyleSheetThemed)?.styleSheet = styleSheet
+            }
             applyStyle()
         }
     }
@@ -72,6 +77,11 @@ final class InspectorHostView: NSView {
 
     /// Test seam for the header shape.
     var switcherIsVisibleForTesting: Bool { !sectionControl.isHidden }
+    var titleColorForTesting: NSColor? { titleLabel.textColor }
+    var sectionControlForTesting: PanelSegmentedControl { sectionControl }
+    func installedStyleSheetForTesting(_ section: InspectorSection) -> StyleSheet? {
+        (views[section] as? StyleSheetThemed)?.styleSheet
+    }
     var switcherEnabledStatesForTesting: [Bool] {
         (0..<Self.switcherSections.count).map { sectionControl.isEnabled(segment: $0) }
     }
@@ -191,6 +201,7 @@ final class InspectorHostView: NSView {
             content.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
 
+        content.appearance = styleSheet.appearance
         setAccessibilityRole(.group)
         setAccessibilityLabel(L10n.tr("Inspector"))
         applyStyle()
@@ -269,6 +280,7 @@ final class InspectorHostView: NSView {
     private func install(_ view: NSView, section: InspectorSection, title: String? = nil) {
         if let old = views[section], old !== view { old.removeFromSuperview() }
         views[section] = view
+        (view as? StyleSheetThemed)?.styleSheet = styleSheet
         if let title { sectionTitles[section] = title }
         if let index = Self.switcherSections.firstIndex(of: section) {
             sectionControl.setEnabled(true, forSegment: index)
@@ -422,7 +434,7 @@ final class InspectorHostView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        styleSheet = .current
+        applyStyle()
     }
 
     private func installIfNeeded(_ view: NSView) {

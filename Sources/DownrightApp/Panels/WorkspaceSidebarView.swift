@@ -13,7 +13,12 @@ final class WorkspaceSidebarView: NSView, PanelSurface {
     weak var delegate: WorkspaceSidebarViewDelegate?
 
     var styleSheet: StyleSheet {
-        didSet { backdrop.styleSheet = styleSheet; applyStyle() }
+        didSet {
+            guard styleSheet != oldValue else { return }
+            backdrop.styleSheet = styleSheet
+            emptyState.styleSheet = styleSheet
+            applyStyle()
+        }
     }
 
     var entries: [WorkspaceIndexEntry] = [] {

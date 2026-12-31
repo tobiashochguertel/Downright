@@ -4,7 +4,6 @@ import MarkdownRender
 import ObjectiveC
 
 private var documentLensPanelKey: UInt8 = 0
-private var documentLensThemeKey: UInt8 = 0
 
 /// Document Lens is kept in an extension so the existing window controller
 /// stays focused on the document surface.  Associated storage gives the
@@ -21,7 +20,6 @@ extension DocumentWindowController: DocumentLensViewDelegate {
            inspectorHost?.content(for: .context) === panel {
             dismissTrailing(panel)
             documentLensPanel = nil
-            objc_setAssociatedObject(self, &documentLensThemeKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             return
         }
         installTrailing(ensureDocumentLensPanel(), title: Command.documentLens.panelTitle)
@@ -39,11 +37,6 @@ extension DocumentWindowController: DocumentLensViewDelegate {
             let created = DocumentLensView(styleSheet: activeStyleSheet)
             created.delegate = self
             documentLensPanel = created
-            let observation = ThemeStore.shared.observe { [weak self, weak created] theme in
-                guard let self, let created, let window = self.window else { return }
-                created.styleSheet = AppTheme.styleSheet(theme: theme, appearance: window.effectiveAppearance)
-            }
-            objc_setAssociatedObject(self, &documentLensThemeKey, observation, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             panel = created
         }
         configureDocumentLens(panel)
