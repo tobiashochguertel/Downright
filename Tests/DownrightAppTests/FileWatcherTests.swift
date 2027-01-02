@@ -316,6 +316,54 @@ struct FileWatcherTests {
         #expect(events.isChanged(at: 0))
     }
 
+    @Test("an external atomic replacement reaches the callback through the event source")
+    func externalAtomicReplacementUsesDirectoryEventSource() async throws {
+        let fixture = try Fixture(contents: "before")
+        defer { fixture.remove() }
+        let events = EventCollector()
+        let watcher = FileWatcher(url: fixture.url) { events.append($0) }
+        defer { watcher.stop() }
+
+        try fixture.atomicReplace(Data("after".utf8))
+        try #require(await events.waitForEvent(after: 0, timeout: .seconds(2)),
+                     "the parent-directory vnode event must schedule the check")
+        #expect(events.count == 1)
+        #expect(events.isChanged(at: 0))
+    }
+
+    /// Regression for the settings-save failure (`NSCocoaErrorDomain` 512)
+    /// reported with hundreds of restored documents open. Each FSEvents file
+    /// watcher opened a descriptor on every ancestor of its watched path; with
+    /// ~220 watchers the process hit its 2,560-descriptor limit and the next
+    /// atomic preferences write failed with `EMFILE`. A parent-directory vnode
+    /// source costs exactly one descriptor regardless of path depth.
+    @Test("file watchers hold one descriptor per document regardless of path depth")
+    func fileWatcherDescriptorBudgetIsFlatInPathDepth() async throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("downright-fd-budget-\(UUID().uuidString)", isDirectory: true)
+        var directory = root
+        for index in 0..<12 {
+            directory.appendPathComponent("level-\(index)", isDirectory: true)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let urls = (0..<24).map { directory.appendingPathComponent("doc-\($0).md") }
+        for url in urls {
+            try Data("hello\n".utf8).write(to: url)
+        }
+
+        let baseline = openDescriptorCount()
+        let watchers = urls.map { FileWatcher(url: $0) { _ in } }
+        defer { for watcher in watchers { watcher.stop() } }
+        let active = openDescriptorCount()
+        #expect(active - baseline <= urls.count + 8,
+                "each file watcher should open one directory descriptor, not one per ancestor")
+    }
+
+    private func openDescriptorCount() -> Int {
+        (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1
+    }
+
     private func expectEventCount(_ events: EventCollector, _ count: Int) async throws {
         try #require(await events.waitForEvent(after: count - 1),
                      "Expected \(count) file-watcher event(s), got \(events.count)")

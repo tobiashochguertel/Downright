@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Darwin
 
 /// Watches a single file for external rewrites (§8.1).
 ///
@@ -7,12 +8,20 @@ import CryptoKit
 /// exists in this shape: **every agent CLI writes atomically** — write a temp
 /// file, then `rename()` it over the target.  The original inode is unlinked,
 /// so a vnode watch on the file silently stops firing and the app quietly stops
-/// noticing changes.  So we watch the *parent directory* with FSEvents and
-/// match on filename, and we re-stat the file after every event rather than
-/// trusting any handle we held before it.
+/// noticing changes.  So we watch the *parent directory* and re-stat the file
+/// after every event rather than trusting any handle we held before it.
 ///
-/// A slow mtime poll runs alongside as a safety net.  FSEvents is reliable on
-/// local volumes but degrades on network and virtualised filesystems, and
+/// Per-file watchers use a `DispatchSourceFileSystemObject` on the parent
+/// directory: one descriptor per open document.  FSEvents is reserved for
+/// recursive directory watches (which need its subtree coverage) because each
+/// `FSEventStream` opens a descriptor on every ancestor of its watched path.
+/// A restored session with hundreds of documents otherwise exhausts the
+/// process's descriptor limit; opening a temporary settings file then fails
+/// with `EMFILE` (`NSCocoaErrorDomain` 512) and new event streams fail with
+/// "could not open kqueue".
+///
+/// A slow mtime poll runs alongside as a safety net.  Vnode events are reliable
+/// on local volumes but degrade on network and virtualised filesystems, and
 /// people keep agent output in Dropbox folders whether or not we sync (§2).
 final class FileWatcher {
     struct Snapshot: Equatable {
@@ -61,6 +70,7 @@ final class FileWatcher {
 
     private var stream: FSEventStreamRef?
     private var streamContext: StreamContext?
+    private var parentDirectorySource: DispatchSourceFileSystemObject?
     private var pollTimer: DispatchSourceTimer?
     private var lastSnapshot: Snapshot
     private var coalesceWorkItem: DispatchWorkItem?
@@ -103,7 +113,7 @@ final class FileWatcher {
     /// Metadata is the cheap path for ordinary polls. Every few polls we
     /// still hash unchanged metadata so an in-place rewrite that preserves
     /// inode, size, and timestamps is detected even on filesystems whose
-    /// event stream is unavailable. FSEvents and test probes force a hash.
+    /// event source is unavailable. Vnode events and test probes force a hash.
     private var pollProbeCount: UInt64 = 0
     private let contentDigestPollStride: UInt64 = 4
     /// Bumped on every `stop()` so in-flight coalesced work becomes a no-op.
@@ -146,7 +156,7 @@ final class FileWatcher {
     // MARK: - Lifecycle
 
     private func start() {
-        startStream()
+        startEventSource()
         startPolling()
     }
 
@@ -164,6 +174,11 @@ final class FileWatcher {
         }
         streamContext?.watcher = nil
         streamContext = nil
+        if let parentDirectorySource {
+            parentDirectorySource.setEventHandler {}
+            parentDirectorySource.cancel()
+            self.parentDirectorySource = nil
+        }
         pollTimer?.cancel()
         pollTimer = nil
         coalesceWorkItem?.cancel()
@@ -255,10 +270,44 @@ final class FileWatcher {
         return queue.sync(execute: body)
     }
 
-    // MARK: - FSEvents
+    // MARK: - Event sources
 
-    private func startStream() {
-        let directory = (watchesDirectory ? url : url.deletingLastPathComponent()).path
+    private func startEventSource() {
+        if watchesDirectory {
+            startFSEventStream()
+        } else {
+            startParentDirectorySource()
+        }
+    }
+
+    /// One vnode source on the containing directory.  The directory receives
+    /// `.write` for entry creation, removal and rename (including atomic
+    /// replacements), and `.delete`/`.rename`/`.revoke` if the directory itself
+    /// moves or disappears.  In-place content writes do not touch the directory
+    /// entry; the bounded poll catches those.
+    private func startParentDirectorySource() {
+        let directory = url.deletingLastPathComponent().path
+        let descriptor = open(directory, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor,
+            eventMask: [.write, .delete, .rename, .revoke],
+            queue: queue
+        )
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.recordCurrentSnapshotIfSuppressed()
+            self.scheduleCheck()
+        }
+        source.setCancelHandler {
+            close(descriptor)
+        }
+        parentDirectorySource = source
+        source.resume()
+    }
+
+    private func startFSEventStream() {
+        let directory = url.path
         let box = StreamContext()
         box.watcher = self
         streamContext = box
@@ -405,9 +454,9 @@ final class FileWatcher {
     }
 
     /// Synchronous filesystem probe used by deterministic integration tests.
-    /// Production notifications still arrive through FSEvents and the polling
-    /// safety net; this hook only avoids making race tests depend on scheduler
-    /// timing.
+    /// Production notifications still arrive through the event sources and the
+    /// polling safety net; this hook only avoids making race tests depend on
+    /// scheduler timing.
     func checkNowForTesting() {
         onQueue { check(forceContentDigest: true) }
     }

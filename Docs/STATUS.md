@@ -86,7 +86,8 @@ tags (`<Foo` still colours as a type); Ruby and shell heredocs are not tracked.
 `swift-markdown` (cmark-gfm) for parsing, `SwiftMath` for math (vendored at
 `Vendor/SwiftMath`; see its `PATCHES.md`),
 `beautiful-mermaid-swift` for diagrams, `NLTokenizer` for sentence segmentation,
-and FSEvents (directory-level) for watching. No WebView is used. The Xcode
+and a vnode `DispatchSourceFileSystemObject` for per-document watches plus
+FSEvents for recursive directory watches. No WebView is used. The Xcode
 release path includes Quick Look and the classic filesystem Spotlight
 importer. It does not include a Share extension.
 

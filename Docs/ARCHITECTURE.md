@@ -462,8 +462,12 @@ changed draft and reveals the original table only while its revision is current.
 
 ## File watching and snapshots
 
-Watch the parent directory with FSEvents. Do not watch only the inode; atomic
-writes replace the inode. On an external write:
+Watch the parent directory; do not watch only the inode, because atomic writes replace the inode. Per-document
+watchers use a vnode `DispatchSourceFileSystemObject` on the containing directory so each open document costs one
+descriptor regardless of path depth; recursive directory watches (sibling scanning) keep FSEvents. Do not use one
+FSEvents stream per document: each stream opens a descriptor on every ancestor of its watched path, and a restored
+session with hundreds of documents exhausts the process descriptor limit (failing atomic preferences writes with
+`NSCocoaErrorDomain` 512 and new streams with "could not open kqueue"). On an external write:
 
 1. Read and validate the new bytes.
 2. Create a content-addressed snapshot.

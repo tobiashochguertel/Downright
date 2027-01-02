@@ -12,6 +12,15 @@ every release; Sparkle orders updates by it.
 
 ## [Unreleased]
 
+- **Settings save again with hundreds of restored documents open.** Each
+  per-document file watcher now uses one vnode source on its containing
+  directory instead of an FSEvents stream that opened a descriptor for every
+  ancestor of the watched path. Around 220 watched documents the old streams
+  exhausted the process's 2,560-descriptor limit, so changing a setting warned
+  that Downright couldn't save it (`NSCocoaErrorDomain error 512`) and new
+  watches failed with "could not open kqueue". Recursive directory watches
+  keep FSEvents; stopping a watcher releases its descriptor.
+
 - **Merge Session adds a saved session's documents to the current workspace.**
   File → Merge Session… and `down session merge PATH` add documents from a
   named YAML session without replacing open documents, skip files already open
